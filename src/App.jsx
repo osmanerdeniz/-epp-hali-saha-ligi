@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { isSupabaseConfigured, supabase } from './supabase';
 
 const sections = ['Ana Sayfa', 'Oyuncular', 'Maçlar', 'Sıralamalar'];
