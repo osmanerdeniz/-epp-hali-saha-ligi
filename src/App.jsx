@@ -19,6 +19,10 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [periodsLoading, setPeriodsLoading] = useState(false);
 
+  const [editingPlayer, setEditingPlayer] = useState(null);
+  const [editFirstName, setEditFirstName] = useState('');
+  const [editLastName, setEditLastName] = useState('');
+
   useEffect(() => {
     if (!supabase) return;
 
@@ -130,6 +134,47 @@ export default function App() {
     await loadPlayers();
   }
 
+  function startEditing(player) {
+    setEditingPlayer(player);
+    setEditFirstName(player.first_name);
+    setEditLastName(player.last_name);
+    setMessage('');
+  }
+
+  async function savePlayerEdits(event) {
+    event.preventDefault();
+
+    if (!supabase || !session || !editingPlayer) return;
+
+    if (!editFirstName.trim() || !editLastName.trim()) {
+      setMessage('Ad ve soyad boş bırakılamaz.');
+      return;
+    }
+
+    setLoading(true);
+    setMessage('');
+
+    const { error } = await supabase
+      .from('players')
+      .update({
+        first_name: editFirstName.trim(),
+        last_name: editLastName.trim(),
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', editingPlayer.id)
+      .eq('league_id', LEAGUE_ID);
+
+    if (error) {
+      setMessage(`Oyuncu düzenlenemedi: ${error.message}`);
+    } else {
+      setMessage('Oyuncu bilgileri güncellendi.');
+      setEditingPlayer(null);
+      await loadPlayers();
+    }
+
+    setLoading(false);
+  }
+
   async function togglePlayer(player) {
     if (!supabase || !session) return;
 
@@ -176,6 +221,7 @@ export default function App() {
     const { error } = await supabase.auth.signOut();
     setPlayers([]);
     setPeriods([]);
+    setEditingPlayer(null);
     setMessage(error ? error.message : 'Oturum kapatıldı.');
   }
 
@@ -356,13 +402,46 @@ export default function App() {
                     Misafir oyuncu
                   </label>
 
-                  <button
-                    className="primary"
-                    disabled={loading}
-                  >
+                  <button className="primary" disabled={loading}>
                     {loading ? 'İşleniyor…' : 'Oyuncu ekle'}
                   </button>
                 </form>
+
+                {editingPlayer && (
+                  <form onSubmit={savePlayerEdits} className="panel">
+                    <h3>Oyuncuyu düzenle</h3>
+
+                    <label>
+                      Oyuncu adı
+                      <input
+                        value={editFirstName}
+                        onChange={e => setEditFirstName(e.target.value)}
+                        required
+                      />
+                    </label>
+
+                    <label>
+                      Oyuncu soyadı
+                      <input
+                        value={editLastName}
+                        onChange={e => setEditLastName(e.target.value)}
+                        required
+                      />
+                    </label>
+
+                    <button className="primary" disabled={loading}>
+                      {loading ? 'Kaydediliyor…' : 'Değişiklikleri kaydet'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setEditingPlayer(null)}
+                      disabled={loading}
+                    >
+                      İptal
+                    </button>
+                  </form>
+                )}
 
                 <div className="player-list">
                   <h3>Kayıtlı oyuncular</h3>
@@ -383,11 +462,18 @@ export default function App() {
                         {player.is_guest ? 'Misafir oyuncu' : 'Normal oyuncu'}
                       </p>
 
-                      <p>
-                        {player.is_active ? 'Aktif' : 'Pasif'}
-                      </p>
+                      <p>{player.is_active ? 'Aktif' : 'Pasif'}</p>
 
                       <button
+                        type="button"
+                        onClick={() => startEditing(player)}
+                        disabled={loading}
+                      >
+                        Düzenle
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => togglePlayer(player)}
                         disabled={loading}
                       >
