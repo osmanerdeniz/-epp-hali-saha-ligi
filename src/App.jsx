@@ -1,15 +1,13 @@
-
 import React, { useEffect, useState } from 'react';
 import { isSupabaseConfigured, supabase } from './supabase';
 import AuthPanel from './AuthPanel';
+
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 const sections = ['Ana Sayfa', 'Oyuncular', 'Sahalar', 'Maçlar', 'Sıralamalar'];
 
 export default function App() {
   const [section, setSection] = useState('Ana Sayfa');
   const [session, setSession] = useState(null);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
 
   const [players, setPlayers] = useState([]);
@@ -393,7 +391,6 @@ export default function App() {
     setLoading(true);
     setMessage('');
 
-    // Önce bu sahaya bağlı maç olup olmadığını kontrol et.
     const { count, error: checkError } = await supabase
       .from('matches')
       .select('id', { count: 'exact', head: true })
@@ -624,23 +621,6 @@ export default function App() {
     }));
   }
 
-  async function signIn(event) {
-    event.preventDefault();
-
-    if (!supabase) return;
-
-    setLoading(true);
-    setMessage('');
-
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password
-    });
-
-    setLoading(false);
-    setMessage(error ? `Giriş yapılamadı: ${error.message}` : 'Giriş başarılı.');
-  }
-
   async function signOut() {
     const { error } = await supabase.auth.signOut();
     setPlayers([]);
@@ -707,47 +687,10 @@ export default function App() {
         </section>
 
         {section === 'Yönetici Girişi' ? (
-          <section className="panel">
-            <h2>Yönetici girişi</h2>
-
-            {!session ? (
-              <form onSubmit={signIn}>
-                <label>
-                  E-posta
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={e => setEmail(e.target.value)}
-                    required
-                  />
-                </label>
-
-                <label>
-                  Şifre
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    required
-                  />
-                </label>
-
-                <button
-                  className="primary"
-                  disabled={!isSupabaseConfigured || loading}
-                >
-                  {loading ? 'Kontrol ediliyor…' : 'Giriş yap'}
-                </button>
-              </form>
-            ) : (
-              <>
-                <p>Oturum açık: {session.user.email}</p>
-                <button onClick={signOut}>Çıkış yap</button>
-              </>
-            )}
-
-            <p className="muted">Supabase Auth e-posta/şifre girişi.</p>
-          </section>
+          <AuthPanel
+            session={session}
+            onSignOut={signOut}
+          />
         ) : section === 'Ana Sayfa' ? (
           <>
             <section className="panel">
