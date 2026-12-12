@@ -30,6 +30,7 @@ export default function App() {
   const [mapsUrl, setMapsUrl] = useState('');
   const [latitude, setLatitude] = useState('');
   const [longitude, setLongitude] = useState('');
+  const [editingVenue, setEditingVenue] = useState(null);
 
   const [matchDate, setMatchDate] = useState('');
   const [startTime, setStartTime] = useState('');
@@ -261,6 +262,29 @@ export default function App() {
     setLoading(false);
   }
 
+  function resetVenueForm() {
+    setVenueName('');
+    setVenueAddress('');
+    setMapsUrl('');
+    setLatitude('');
+    setLongitude('');
+    setEditingVenue(null);
+  }
+
+  function startEditingVenue(venue) {
+    setEditingVenue(venue);
+    setVenueName(venue.name || '');
+    setVenueAddress(venue.address || '');
+    setMapsUrl(venue.maps_url || '');
+    setLatitude(
+      venue.latitude != null ? String(venue.latitude) : ''
+    );
+    setLongitude(
+      venue.longitude != null ? String(venue.longitude) : ''
+    );
+    setMessage('');
+  }
+
   async function addVenue(event) {
     event.preventDefault();
 
@@ -279,6 +303,14 @@ export default function App() {
       return;
     }
 
+    if (
+      (latitude.trim() && !Number.isFinite(Number(latitude))) ||
+      (longitude.trim() && !Number.isFinite(Number(longitude)))
+    ) {
+      setMessage('Koordinat bilgileri geçerli sayı olmalıdır.');
+      return;
+    }
+
     setLoading(true);
     setMessage('');
 
@@ -294,12 +326,120 @@ export default function App() {
     if (error) {
       setMessage(`Saha eklenemedi: ${error.message}`);
     } else {
-      setVenueName('');
-      setVenueAddress('');
-      setMapsUrl('');
-      setLatitude('');
-      setLongitude('');
+      resetVenueForm();
       setMessage('Saha başarıyla eklendi.');
+      await loadVenues();
+    }
+
+    setLoading(false);
+  }
+
+  async function saveVenueEdits(event) {
+    event.preventDefault();
+
+    if (!supabase || !session || !editingVenue) return;
+
+    if (!venueName.trim()) {
+      setMessage('Saha adı zorunludur.');
+      return;
+    }
+
+    if (
+      (latitude.trim() && !longitude.trim()) ||
+      (!latitude.trim() && longitude.trim())
+    ) {
+      setMessage('Enlem ve boylam birlikte girilmelidir.');
+      return;
+    }
+
+    if (
+      (latitude.trim() && !Number.isFinite(Number(latitude))) ||
+      (longitude.trim() && !Number.isFinite(Number(longitude)))
+    ) {
+      setMessage('Koordinat bilgileri geçerli sayı olmalıdır.');
+      return;
+    }
+
+    setLoading(true);
+    setMessage('');
+
+    const { error } = await supabase
+      .from('venues')
+      .update({
+        name: venueName.trim(),
+        address: venueAddress.trim() || null,
+        maps_url: mapsUrl.trim() || null,
+        latitude: latitude.trim() ? Number(latitude) : null,
+        longitude: longitude.trim() ? Number(longitude) : null
+      })
+      .eq('id', editingVenue.id)
+      .eq('league_id', LEAGUE_ID);
+
+    if (error) {
+      setMessage(`Saha güncellenemedi: ${error.message}`);
+    } else {
+      resetVenueForm();
+      setMessage('Saha bilgileri başarıyla güncellendi.');
+      await loadVenues();
+      await loadMatches();
+    }
+
+    setLoading(false);
+  }
+
+  async function deleteVenue(venue) {
+    if (!supabase || !session) return;
+
+    setLoading(true);
+    setMessage('');
+
+    // Önce bu sahaya bağlı maç olup olmadığını kontrol et.
+    const { count, error: checkError } = await supabase
+      .from('matches')
+      .select('id', { count: 'exact', head: true })
+      .eq('venue_id', venue.id);
+
+    if (checkError) {
+      setMessage(`Maç kontrolü yapılamadı: ${checkError.message}`);
+      setLoading(false);
+      return;
+    }
+
+    if (count > 0) {
+      setMessage(
+        `Bu sahaya bağlı ${count} maç kaydı bulundu. Maç kayıtları korunması için saha silinmedi.`
+      );
+      setLoading(false);
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `"${venue.name}" sahasını silmek istediğine emin misin? Bu işlem geri alınamaz.`
+    );
+
+    if (!confirmed) {
+      setLoading(false);
+      return;
+    }
+
+    const { error } = await supabase
+      .from('venues')
+      .delete()
+      .eq('id', venue.id)
+      .eq('league_id', LEAGUE_ID);
+
+    if (error) {
+      setMessage(`Saha silinemedi: ${error.message}`);
+    } else {
+      if (selectedVenue === venue.id) {
+        setSelectedVenue('');
+      }
+
+      if (editingVenue?.id === venue.id) {
+        resetVenueForm();
+      }
+
+      setMessage('Saha başarıyla silindi.');
       await loadVenues();
     }
 
@@ -508,6 +648,7 @@ export default function App() {
     setVenues([]);
     setMatches([]);
     setEditingPlayer(null);
+    setEditingVenue(null);
     setMessage(error ? error.message : 'Oturum kapatıldı.');
   }
 
@@ -776,8 +917,8 @@ export default function App() {
               <p>Saha yönetimi için giriş yapmalısın.</p>
             ) : (
               <>
-                <form onSubmit={addVenue}>
-                  <h3>Yeni saha ekle</h3>
+                <form onSubmit={editingVenue ? saveVenueEdits : addVenue}>
+                  <h3>{editingVenue ? 'Sahayı düzenle' : 'Yeni saha ekle'}</h3>
 
                   <label>
                     Saha adı
@@ -835,8 +976,22 @@ export default function App() {
                   </p>
 
                   <button className="primary" disabled={loading}>
-                    {loading ? 'Kaydediliyor…' : 'Sahayı kaydet'}
+                    {loading
+                      ? 'Kaydediliyor…'
+                      : editingVenue
+                        ? 'Saha değişikliklerini kaydet'
+                        : 'Sahayı kaydet'}
                   </button>
+
+                  {editingVenue && (
+                    <button
+                      type="button"
+                      onClick={resetVenueForm}
+                      disabled={loading}
+                    >
+                      Düzenlemeyi iptal et
+                    </button>
+                  )}
                 </form>
 
                 <div className="player-list">
@@ -849,6 +1004,7 @@ export default function App() {
                       <article className="tile" key={venue.id}>
                         <strong>{venue.name}</strong>
                         <p>{venue.address || 'Adres belirtilmedi'}</p>
+
                         {venue.maps_url && (
                           <p>
                             <a
@@ -860,11 +1016,30 @@ export default function App() {
                             </a>
                           </p>
                         )}
+
                         <small>
                           {venue.latitude != null && venue.longitude != null
                             ? 'Konum bilgisi kayıtlı'
                             : 'Hava durumu için koordinat bekleniyor'}
                         </small>
+
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => startEditingVenue(venue)}
+                            disabled={loading}
+                          >
+                            Düzenle
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => deleteVenue(venue)}
+                            disabled={loading}
+                          >
+                            Sil
+                          </button>
+                        </div>
                       </article>
                     ))
                   )}
@@ -998,9 +1173,7 @@ export default function App() {
                     matches.map(match => (
                       <article className="tile" key={match.id}>
                         <strong>{match.venues?.name || 'Saha bilgisi yok'}</strong>
-                        <p>
-                          Tarih: {match.match_date}
-                        </p>
+                        <p>Tarih: {match.match_date}</p>
                         <p>
                           Saat: {match.start_time?.slice(0, 5)}
                           {match.end_time
