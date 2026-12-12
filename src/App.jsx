@@ -668,8 +668,8 @@ export default function App() {
             {item}
           </button>
         ))}
-        <button onClick={() => setSection('Yönetici Girişi')}>
-          Yönetici Girişi
+        <button onClick={() => setSection('Giriş')}>
+          Giriş
         </button>
       </nav>
 
@@ -686,7 +686,7 @@ export default function App() {
           <p>Lig yönetimi için ilk web arayüzü hazır.</p>
         </section>
 
-        {section === 'Yönetici Girişi' ? (
+        {section === 'Giriş' ? (
           <AuthPanel
             session={session}
             onSignOut={signOut}
@@ -697,7 +697,7 @@ export default function App() {
               <h2>Lig sezonu</h2>
 
               {!session ? (
-                <p>Sezon bilgilerini görmek için yönetici girişi yapmalısın.</p>
+                <p>Sezon bilgilerini görmek için giriş yapmalısın.</p>
               ) : periodsLoading ? (
                 <p>Sezon bilgileri yükleniyor...</p>
               ) : currentPeriod ? (
@@ -740,7 +740,7 @@ export default function App() {
             </div>
 
             {!session ? (
-              <p>Oyuncuları yönetmek için yönetici girişi yapmalısın.</p>
+              <p>Oyuncuları yönetmek için giriş yapmalısın.</p>
             ) : (
               <>
                 <form onSubmit={addPlayer}>
