@@ -37,6 +37,7 @@ export default function App() {
   const [selectedPeriod, setSelectedPeriod] = useState('');
   const [description, setDescription] = useState('');
   const [selectedPlayers, setSelectedPlayers] = useState([]);
+  const [editingMatch, setEditingMatch] = useState(null);
 
   const [weatherByMatch, setWeatherByMatch] = useState({});
   const [weatherLoading, setWeatherLoading] = useState({});
@@ -147,7 +148,7 @@ export default function App() {
   useEffect(() => {
     if (!session) return;
 
-    if (section === 'Oyuncular' || section === 'Maçlar') {
+    if (section === 'Oyuncular' || section === 'Maçlar' || section === 'Ana Sayfa') {
       loadPlayers();
     }
 
@@ -155,7 +156,7 @@ export default function App() {
       loadVenues();
     }
 
-    if (section === 'Maçlar') {
+    if (section === 'Maçlar' || section === 'Ana Sayfa') {
       loadMatches();
     }
   }, [section, session]);
@@ -274,23 +275,15 @@ export default function App() {
     setVenueName(venue.name || '');
     setVenueAddress(venue.address || '');
     setMapsUrl(venue.maps_url || '');
-    setLatitude(
-      venue.latitude != null ? String(venue.latitude) : ''
-    );
-    setLongitude(
-      venue.longitude != null ? String(venue.longitude) : ''
-    );
+    setLatitude(venue.latitude != null ? String(venue.latitude) : '');
+    setLongitude(venue.longitude != null ? String(venue.longitude) : '');
     setMessage('');
   }
 
-  async function addVenue(event) {
-    event.preventDefault();
-
-    if (!supabase || !session) return;
-
+  function validateVenue() {
     if (!venueName.trim()) {
       setMessage('Saha adı zorunludur.');
-      return;
+      return false;
     }
 
     if (
@@ -298,7 +291,7 @@ export default function App() {
       (!latitude.trim() && longitude.trim())
     ) {
       setMessage('Enlem ve boylam birlikte girilmelidir.');
-      return;
+      return false;
     }
 
     if (
@@ -306,19 +299,33 @@ export default function App() {
       (longitude.trim() && !Number.isFinite(Number(longitude)))
     ) {
       setMessage('Koordinat bilgileri geçerli sayı olmalıdır.');
-      return;
+      return false;
     }
+
+    return true;
+  }
+
+  function venuePayload() {
+    return {
+      name: venueName.trim(),
+      address: venueAddress.trim() || null,
+      maps_url: mapsUrl.trim() || null,
+      latitude: latitude.trim() ? Number(latitude) : null,
+      longitude: longitude.trim() ? Number(longitude) : null
+    };
+  }
+
+  async function addVenue(event) {
+    event.preventDefault();
+
+    if (!supabase || !session || !validateVenue()) return;
 
     setLoading(true);
     setMessage('');
 
     const { error } = await supabase.from('venues').insert({
       league_id: LEAGUE_ID,
-      name: venueName.trim(),
-      address: venueAddress.trim() || null,
-      maps_url: mapsUrl.trim() || null,
-      latitude: latitude.trim() ? Number(latitude) : null,
-      longitude: longitude.trim() ? Number(longitude) : null
+      ...venuePayload()
     });
 
     if (error) {
@@ -335,41 +342,14 @@ export default function App() {
   async function saveVenueEdits(event) {
     event.preventDefault();
 
-    if (!supabase || !session || !editingVenue) return;
-
-    if (!venueName.trim()) {
-      setMessage('Saha adı zorunludur.');
-      return;
-    }
-
-    if (
-      (latitude.trim() && !longitude.trim()) ||
-      (!latitude.trim() && longitude.trim())
-    ) {
-      setMessage('Enlem ve boylam birlikte girilmelidir.');
-      return;
-    }
-
-    if (
-      (latitude.trim() && !Number.isFinite(Number(latitude))) ||
-      (longitude.trim() && !Number.isFinite(Number(longitude)))
-    ) {
-      setMessage('Koordinat bilgileri geçerli sayı olmalıdır.');
-      return;
-    }
+    if (!supabase || !session || !editingVenue || !validateVenue()) return;
 
     setLoading(true);
     setMessage('');
 
     const { error } = await supabase
       .from('venues')
-      .update({
-        name: venueName.trim(),
-        address: venueAddress.trim() || null,
-        maps_url: mapsUrl.trim() || null,
-        latitude: latitude.trim() ? Number(latitude) : null,
-        longitude: longitude.trim() ? Number(longitude) : null
-      })
+      .update(venuePayload())
       .eq('id', editingVenue.id)
       .eq('league_id', LEAGUE_ID);
 
@@ -377,7 +357,7 @@ export default function App() {
       setMessage(`Saha güncellenemedi: ${error.message}`);
     } else {
       resetVenueForm();
-      setMessage('Saha bilgileri başarıyla güncellendi.');
+      setMessage('Saha bilgileri güncellendi.');
       await loadVenues();
       await loadMatches();
     }
@@ -387,6 +367,12 @@ export default function App() {
 
   async function deleteVenue(venue) {
     if (!supabase || !session) return;
+
+    const confirmed = window.confirm(
+      `"${venue.name}" sahasını silmek istediğine emin misin?`
+    );
+
+    if (!confirmed) return;
 
     setLoading(true);
     setMessage('');
@@ -403,18 +389,7 @@ export default function App() {
     }
 
     if (count > 0) {
-      setMessage(
-        `Bu sahaya bağlı ${count} maç kaydı bulundu. Maç kayıtları korunması için saha silinmedi.`
-      );
-      setLoading(false);
-      return;
-    }
-
-    const confirmed = window.confirm(
-      `"${venue.name}" sahasını silmek istediğine emin misin? Bu işlem geri alınamaz.`
-    );
-
-    if (!confirmed) {
+      setMessage(`Bu sahaya bağlı ${count} maç var. Önce maç kayıtlarını düzenlemelisin.`);
       setLoading(false);
       return;
     }
@@ -428,15 +403,9 @@ export default function App() {
     if (error) {
       setMessage(`Saha silinemedi: ${error.message}`);
     } else {
-      if (selectedVenue === venue.id) {
-        setSelectedVenue('');
-      }
-
-      if (editingVenue?.id === venue.id) {
-        resetVenueForm();
-      }
-
-      setMessage('Saha başarıyla silindi.');
+      if (selectedVenue === venue.id) setSelectedVenue('');
+      if (editingVenue?.id === venue.id) resetVenueForm();
+      setMessage('Saha silindi.');
       await loadVenues();
     }
 
@@ -449,6 +418,120 @@ export default function App() {
         ? previous.filter(id => id !== playerId)
         : [...previous, playerId]
     );
+  }
+
+  function resetMatchForm() {
+    setMatchDate('');
+    setStartTime('');
+    setEndTime('');
+    setSelectedVenue('');
+    setSelectedPeriod('');
+    setDescription('');
+    setSelectedPlayers([]);
+    setEditingMatch(null);
+  }
+
+  async function startEditingMatch(match) {
+    if (!supabase || !session) return;
+
+    setLoading(true);
+    setMessage('');
+
+    const { data, error } = await supabase
+      .from('match_players')
+      .select('player_id')
+      .eq('match_id', match.id);
+
+    if (error) {
+      setMessage(`Maç oyuncuları alınamadı: ${error.message}`);
+      setLoading(false);
+      return;
+    }
+
+    setEditingMatch(match);
+    setMatchDate(match.match_date || '');
+    setStartTime(match.start_time?.slice(0, 5) || '');
+    setEndTime(match.end_time?.slice(0, 5) || '');
+    setSelectedVenue(match.venue_id || '');
+    setSelectedPeriod(match.season_id || '');
+    setDescription(match.description || '');
+    setSelectedPlayers((data || []).map(item => item.player_id));
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setLoading(false);
+  }
+
+  async function saveMatch(event) {
+    event.preventDefault();
+
+    if (!supabase || !session || !editingMatch) return;
+
+    if (!matchDate || !startTime || !selectedVenue) {
+      setMessage('Maç tarihi, saati ve sahası zorunludur.');
+      return;
+    }
+
+    if (endTime && endTime <= startTime) {
+      setMessage('Bitiş saati başlangıç saatinden sonra olmalıdır.');
+      return;
+    }
+
+    setLoading(true);
+    setMessage('');
+
+    const { error: updateError } = await supabase
+      .from('matches')
+      .update({
+        season_id: selectedPeriod || null,
+        venue_id: selectedVenue,
+        match_date: matchDate,
+        start_time: startTime,
+        end_time: endTime || null,
+        description: description.trim() || null
+      })
+      .eq('id', editingMatch.id)
+      .eq('league_id', LEAGUE_ID);
+
+    if (updateError) {
+      setMessage(`Maç güncellenemedi: ${updateError.message}`);
+      setLoading(false);
+      return;
+    }
+
+    const { error: deletePlayersError } = await supabase
+      .from('match_players')
+      .delete()
+      .eq('match_id', editingMatch.id);
+
+    if (deletePlayersError) {
+      setMessage(`Maç bilgileri güncellendi ancak eski oyuncu listesi temizlenemedi: ${deletePlayersError.message}`);
+      setLoading(false);
+      await loadMatches();
+      return;
+    }
+
+    if (selectedPlayers.length > 0) {
+      const rows = selectedPlayers.map(playerId => ({
+        match_id: editingMatch.id,
+        player_id: playerId
+      }));
+
+      const { error: insertPlayersError } = await supabase
+        .from('match_players')
+        .insert(rows);
+
+      if (insertPlayersError) {
+        setMessage(`Maç güncellendi ancak oyuncular eklenemedi: ${insertPlayersError.message}`);
+        setLoading(false);
+        await loadMatches();
+        return;
+      }
+    }
+
+    resetMatchForm();
+    setMessage('Maç bilgileri ve katılımcılar güncellendi.');
+    await loadMatches();
+    setLoading(false);
   }
 
   async function addMatch(event) {
@@ -501,22 +584,55 @@ export default function App() {
         .insert(rows);
 
       if (playerError) {
-        setMessage(
-          `Maç oluşturuldu ancak oyuncular eklenemedi: ${playerError.message}`
-        );
-      } else {
-        setMessage('Maç ve oyuncu katılımları başarıyla kaydedildi.');
+        setMessage(`Maç oluşturuldu ancak oyuncular eklenemedi: ${playerError.message}`);
+        setLoading(false);
+        await loadMatches();
+        return;
       }
-    } else {
-      setMessage('Maç başarıyla oluşturuldu.');
     }
 
-    setMatchDate('');
-    setStartTime('');
-    setEndTime('');
-    setDescription('');
-    setSelectedPlayers([]);
+    resetMatchForm();
+    setMessage('Maç başarıyla oluşturuldu.');
     await loadMatches();
+    setLoading(false);
+  }
+
+  async function deleteMatch(match) {
+    if (!supabase || !session) return;
+
+    const confirmed = window.confirm(
+      `${match.match_date} tarihli maçı silmek istediğine emin misin? Bu işlem geri alınamaz.`
+    );
+
+    if (!confirmed) return;
+
+    setLoading(true);
+    setMessage('');
+
+    const { error: playersError } = await supabase
+      .from('match_players')
+      .delete()
+      .eq('match_id', match.id);
+
+    if (playersError) {
+      setMessage(`Maç katılımcıları silinemedi: ${playersError.message}`);
+      setLoading(false);
+      return;
+    }
+
+    const { error } = await supabase
+      .from('matches')
+      .delete()
+      .eq('id', match.id)
+      .eq('league_id', LEAGUE_ID);
+
+    if (error) {
+      setMessage(`Maç silinemedi: ${error.message}`);
+    } else {
+      if (editingMatch?.id === match.id) resetMatchForm();
+      setMessage('Maç başarıyla silindi.');
+      await loadMatches();
+    }
 
     setLoading(false);
   }
@@ -524,18 +640,12 @@ export default function App() {
   async function loadWeather(match) {
     const venue = match.venues;
 
-    if (
-      venue?.latitude == null ||
-      venue?.longitude == null
-    ) {
+    if (venue?.latitude == null || venue?.longitude == null) {
       setMessage('Hava durumu için sahanın enlem ve boylam bilgileri gerekli.');
       return;
     }
 
-    setWeatherLoading(previous => ({
-      ...previous,
-      [match.id]: true
-    }));
+    setWeatherLoading(previous => ({ ...previous, [match.id]: true }));
 
     try {
       const params = new URLSearchParams({
@@ -550,9 +660,7 @@ export default function App() {
         `https://api.open-meteo.com/v1/forecast?${params.toString()}`
       );
 
-      if (!response.ok) {
-        throw new Error('Hava durumu servisine ulaşılamadı.');
-      }
+      if (!response.ok) throw new Error('Hava durumu servisine ulaşılamadı.');
 
       const result = await response.json();
       const target = `${match.match_date}T${match.start_time.slice(0, 5)}`;
@@ -608,27 +716,25 @@ export default function App() {
     } catch (error) {
       setWeatherByMatch(previous => ({
         ...previous,
-        [match.id]: {
-          unavailable: true,
-          text: error.message
-        }
+        [match.id]: { unavailable: true, text: error.message }
       }));
     }
 
-    setWeatherLoading(previous => ({
-      ...previous,
-      [match.id]: false
-    }));
+    setWeatherLoading(previous => ({ ...previous, [match.id]: false }));
   }
 
   async function signOut() {
+    if (!supabase) return;
+
     const { error } = await supabase.auth.signOut();
+
     setPlayers([]);
     setPeriods([]);
     setVenues([]);
     setMatches([]);
     setEditingPlayer(null);
     setEditingVenue(null);
+    resetMatchForm();
     setMessage(error ? error.message : 'Oturum kapatıldı.');
   }
 
@@ -668,9 +774,7 @@ export default function App() {
             {item}
           </button>
         ))}
-        <button onClick={() => setSection('Giriş')}>
-          Giriş
-        </button>
+        <button onClick={() => setSection('Giriş')}>Giriş</button>
       </nav>
 
       <main>
@@ -683,14 +787,11 @@ export default function App() {
         <section className="hero">
           <p className="eyebrow">EPP • HALI SAHA LİGİ</p>
           <h1>{section}</h1>
-          <p>Lig yönetimi için ilk web arayüzü hazır.</p>
+          <p>Lig yönetim sistemi</p>
         </section>
 
         {section === 'Giriş' ? (
-          <AuthPanel
-            session={session}
-            onSignOut={signOut}
-          />
+          <AuthPanel session={session} onSignOut={signOut} />
         ) : section === 'Ana Sayfa' ? (
           <>
             <section className="panel">
@@ -718,13 +819,11 @@ export default function App() {
                 <b>{players.length}</b>
                 <small>Oyuncu havuzu</small>
               </article>
-
               <article className="tile">
                 <span>Maçlar</span>
                 <b>{matches.length}</b>
                 <small>Maç kayıtları</small>
               </article>
-
               <article className="tile">
                 <span>Lig durumu</span>
                 <b>{currentPeriod ? statusText(currentPeriod.status) : 'Kurulum'}</b>
@@ -746,33 +845,16 @@ export default function App() {
                 <form onSubmit={addPlayer}>
                   <label>
                     Oyuncu adı
-                    <input
-                      value={firstName}
-                      onChange={e => setFirstName(e.target.value)}
-                      placeholder="Ad"
-                      required
-                    />
+                    <input value={firstName} onChange={e => setFirstName(e.target.value)} placeholder="Ad" required />
                   </label>
-
                   <label>
                     Oyuncu soyadı
-                    <input
-                      value={lastName}
-                      onChange={e => setLastName(e.target.value)}
-                      placeholder="Soyad"
-                      required
-                    />
+                    <input value={lastName} onChange={e => setLastName(e.target.value)} placeholder="Soyad" required />
                   </label>
-
                   <label>
-                    <input
-                      type="checkbox"
-                      checked={isGuest}
-                      onChange={e => setIsGuest(e.target.checked)}
-                    />
+                    <input type="checkbox" checked={isGuest} onChange={e => setIsGuest(e.target.checked)} />
                     Misafir oyuncu
                   </label>
-
                   <button className="primary" disabled={loading}>
                     {loading ? 'İşleniyor…' : 'Oyuncu ekle'}
                   </button>
@@ -781,69 +863,28 @@ export default function App() {
                 {editingPlayer && (
                   <form onSubmit={savePlayerEdits} className="panel">
                     <h3>Oyuncuyu düzenle</h3>
-
                     <label>
                       Oyuncu adı
-                      <input
-                        value={editFirstName}
-                        onChange={e => setEditFirstName(e.target.value)}
-                        required
-                      />
+                      <input value={editFirstName} onChange={e => setEditFirstName(e.target.value)} required />
                     </label>
-
                     <label>
                       Oyuncu soyadı
-                      <input
-                        value={editLastName}
-                        onChange={e => setEditLastName(e.target.value)}
-                        required
-                      />
+                      <input value={editLastName} onChange={e => setEditLastName(e.target.value)} required />
                     </label>
-
-                    <button className="primary" disabled={loading}>
-                      {loading ? 'Kaydediliyor…' : 'Değişiklikleri kaydet'}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setEditingPlayer(null)}
-                      disabled={loading}
-                    >
-                      İptal
-                    </button>
+                    <button className="primary" disabled={loading}>Değişiklikleri kaydet</button>
+                    <button type="button" onClick={() => setEditingPlayer(null)} disabled={loading}>İptal</button>
                   </form>
                 )}
 
                 <div className="player-list">
                   <h3>Kayıtlı oyuncular</h3>
-
-                  {loading && <p>Yükleniyor...</p>}
-
-                  {!loading && players.length === 0 && (
-                    <p>Henüz oyuncu kaydı yok.</p>
-                  )}
-
-                  {players.map(player => (
+                  {players.length === 0 ? <p>Henüz oyuncu kaydı yok.</p> : players.map(player => (
                     <article className="tile" key={player.id}>
-                      <strong>
-                        {player.first_name} {player.last_name}
-                      </strong>
+                      <strong>{player.first_name} {player.last_name}</strong>
                       <p>{player.is_guest ? 'Misafir oyuncu' : 'Normal oyuncu'}</p>
                       <p>{player.is_active ? 'Aktif' : 'Pasif'}</p>
-
-                      <button
-                        type="button"
-                        onClick={() => startEditing(player)}
-                        disabled={loading}
-                      >
-                        Düzenle
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => togglePlayer(player)}
-                        disabled={loading}
-                      >
+                      <button type="button" onClick={() => startEditing(player)} disabled={loading}>Düzenle</button>
+                      <button type="button" onClick={() => togglePlayer(player)} disabled={loading}>
                         {player.is_active ? 'Pasif yap' : 'Aktif yap'}
                       </button>
                     </article>
@@ -862,130 +903,46 @@ export default function App() {
               <>
                 <form onSubmit={editingVenue ? saveVenueEdits : addVenue}>
                   <h3>{editingVenue ? 'Sahayı düzenle' : 'Yeni saha ekle'}</h3>
-
                   <label>
                     Saha adı
-                    <input
-                      value={venueName}
-                      onChange={e => setVenueName(e.target.value)}
-                      placeholder="Örn. EPP Halı Saha"
-                      required
-                    />
+                    <input value={venueName} onChange={e => setVenueName(e.target.value)} required />
                   </label>
-
                   <label>
                     Adres
-                    <input
-                      value={venueAddress}
-                      onChange={e => setVenueAddress(e.target.value)}
-                      placeholder="Sahanın açık adresi"
-                    />
+                    <input value={venueAddress} onChange={e => setVenueAddress(e.target.value)} />
                   </label>
-
                   <label>
                     Google Maps bağlantısı
-                    <input
-                      type="url"
-                      value={mapsUrl}
-                      onChange={e => setMapsUrl(e.target.value)}
-                      placeholder="https://maps.google.com/..."
-                    />
+                    <input type="url" value={mapsUrl} onChange={e => setMapsUrl(e.target.value)} />
                   </label>
-
                   <label>
-                    Enlem (latitude)
-                    <input
-                      type="number"
-                      step="any"
-                      value={latitude}
-                      onChange={e => setLatitude(e.target.value)}
-                      placeholder="Örn. 40.98"
-                    />
+                    Enlem
+                    <input type="number" step="any" value={latitude} onChange={e => setLatitude(e.target.value)} />
                   </label>
-
                   <label>
-                    Boylam (longitude)
-                    <input
-                      type="number"
-                      step="any"
-                      value={longitude}
-                      onChange={e => setLongitude(e.target.value)}
-                      placeholder="Örn. 29.12"
-                    />
+                    Boylam
+                    <input type="number" step="any" value={longitude} onChange={e => setLongitude(e.target.value)} />
                   </label>
-
-                  <p className="muted">
-                    Hava durumu için enlem ve boylam bilgileri gereklidir.
-                  </p>
-
+                  <p className="muted">Hava durumu için enlem ve boylam gereklidir.</p>
                   <button className="primary" disabled={loading}>
-                    {loading
-                      ? 'Kaydediliyor…'
-                      : editingVenue
-                        ? 'Saha değişikliklerini kaydet'
-                        : 'Sahayı kaydet'}
+                    {editingVenue ? 'Saha değişikliklerini kaydet' : 'Sahayı kaydet'}
                   </button>
-
                   {editingVenue && (
-                    <button
-                      type="button"
-                      onClick={resetVenueForm}
-                      disabled={loading}
-                    >
-                      Düzenlemeyi iptal et
-                    </button>
+                    <button type="button" onClick={resetVenueForm} disabled={loading}>İptal</button>
                   )}
                 </form>
 
                 <div className="player-list">
                   <h3>Kayıtlı sahalar</h3>
-
-                  {venues.length === 0 ? (
-                    <p>Henüz saha kaydı yok.</p>
-                  ) : (
-                    venues.map(venue => (
-                      <article className="tile" key={venue.id}>
-                        <strong>{venue.name}</strong>
-                        <p>{venue.address || 'Adres belirtilmedi'}</p>
-
-                        {venue.maps_url && (
-                          <p>
-                            <a
-                              href={venue.maps_url}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              Haritada aç
-                            </a>
-                          </p>
-                        )}
-
-                        <small>
-                          {venue.latitude != null && venue.longitude != null
-                            ? 'Konum bilgisi kayıtlı'
-                            : 'Hava durumu için koordinat bekleniyor'}
-                        </small>
-
-                        <div>
-                          <button
-                            type="button"
-                            onClick={() => startEditingVenue(venue)}
-                            disabled={loading}
-                          >
-                            Düzenle
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => deleteVenue(venue)}
-                            disabled={loading}
-                          >
-                            Sil
-                          </button>
-                        </div>
-                      </article>
-                    ))
-                  )}
+                  {venues.length === 0 ? <p>Henüz saha kaydı yok.</p> : venues.map(venue => (
+                    <article className="tile" key={venue.id}>
+                      <strong>{venue.name}</strong>
+                      <p>{venue.address || 'Adres belirtilmedi'}</p>
+                      {venue.maps_url && <p><a href={venue.maps_url} target="_blank" rel="noreferrer">Haritada aç</a></p>}
+                      <button type="button" onClick={() => startEditingVenue(venue)} disabled={loading}>Düzenle</button>
+                      <button type="button" onClick={() => deleteVenue(venue)} disabled={loading}>Sil</button>
+                    </article>
+                  ))}
                 </div>
               </>
             )}
@@ -998,203 +955,122 @@ export default function App() {
               <p>Maç yönetimi için giriş yapmalısın.</p>
             ) : (
               <>
-                <form onSubmit={addMatch}>
-                  <h3>Yeni maç oluştur</h3>
+                <form onSubmit={editingMatch ? saveMatch : addMatch}>
+                  <h3>{editingMatch ? 'Maçı düzenle' : 'Yeni maç oluştur'}</h3>
 
                   <label>
                     Maç tarihi
-                    <input
-                      type="date"
-                      value={matchDate}
-                      onChange={e => setMatchDate(e.target.value)}
-                      required
-                    />
+                    <input type="date" value={matchDate} onChange={e => setMatchDate(e.target.value)} required />
                   </label>
-
                   <label>
                     Başlangıç saati
-                    <input
-                      type="time"
-                      value={startTime}
-                      onChange={e => setStartTime(e.target.value)}
-                      required
-                    />
+                    <input type="time" value={startTime} onChange={e => setStartTime(e.target.value)} required />
                   </label>
-
                   <label>
                     Bitiş saati
-                    <input
-                      type="time"
-                      value={endTime}
-                      onChange={e => setEndTime(e.target.value)}
-                    />
+                    <input type="time" value={endTime} onChange={e => setEndTime(e.target.value)} />
                   </label>
-
                   <label>
                     Saha
-                    <select
-                      value={selectedVenue}
-                      onChange={e => setSelectedVenue(e.target.value)}
-                      required
-                    >
+                    <select value={selectedVenue} onChange={e => setSelectedVenue(e.target.value)} required>
                       <option value="">Saha seç</option>
-                      {venues.map(venue => (
-                        <option key={venue.id} value={venue.id}>
-                          {venue.name}
-                        </option>
-                      ))}
+                      {venues.map(venue => <option key={venue.id} value={venue.id}>{venue.name}</option>)}
                     </select>
                   </label>
-
                   <label>
                     Sezon
-                    <select
-                      value={selectedPeriod}
-                      onChange={e => setSelectedPeriod(e.target.value)}
-                    >
+                    <select value={selectedPeriod} onChange={e => setSelectedPeriod(e.target.value)}>
                       <option value="">Sezon seçilmedi</option>
-                      {periods.map(period => (
-                        <option key={period.id} value={period.id}>
-                          {period.name}
-                        </option>
-                      ))}
+                      {periods.map(period => <option key={period.id} value={period.id}>{period.name}</option>)}
                     </select>
                   </label>
-
                   <label>
                     Açıklama
-                    <textarea
-                      value={description}
-                      onChange={e => setDescription(e.target.value)}
-                      placeholder="Maçla ilgili notlar..."
-                    />
+                    <textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Maçla ilgili notlar..." />
                   </label>
 
                   <h3>Maça katılacak oyuncular</h3>
-
                   {players.filter(player => player.is_active).length === 0 ? (
                     <p>Önce aktif oyuncu eklemelisin.</p>
-                  ) : (
-                    players
-                      .filter(player => player.is_active)
-                      .map(player => (
-                        <label key={player.id}>
-                          <input
-                            type="checkbox"
-                            checked={selectedPlayers.includes(player.id)}
-                            onChange={() => toggleSelectedPlayer(player.id)}
-                          />
-                          {player.first_name} {player.last_name}
-                        </label>
-                      ))
-                  )}
+                  ) : players.filter(player => player.is_active).map(player => (
+                    <label key={player.id}>
+                      <input
+                        type="checkbox"
+                        checked={selectedPlayers.includes(player.id)}
+                        onChange={() => toggleSelectedPlayer(player.id)}
+                      />
+                      {player.first_name} {player.last_name}
+                    </label>
+                  ))}
 
-                  <p className="muted">
-                    Seçilen oyuncu sayısı: {selectedPlayers.length}
-                  </p>
+                  <p className="muted">Seçilen oyuncu sayısı: {selectedPlayers.length}</p>
 
-                  <button
-                    className="primary"
-                    disabled={loading || venues.length === 0}
-                  >
-                    {loading ? 'Kaydediliyor…' : 'Maçı oluştur'}
+                  <button className="primary" disabled={loading || venues.length === 0}>
+                    {loading ? 'Kaydediliyor…' : editingMatch ? 'Maç değişikliklerini kaydet' : 'Maçı oluştur'}
                   </button>
 
-                  {venues.length === 0 && (
-                    <p className="muted">
-                      Maç oluşturmak için önce Saha Yönetimi bölümünden saha eklemelisin.
-                    </p>
+                  {editingMatch && (
+                    <button type="button" onClick={resetMatchForm} disabled={loading}>Düzenlemeyi iptal et</button>
                   )}
                 </form>
 
                 <div className="player-list">
                   <h3>Maç takvimi</h3>
+                  {matches.length === 0 ? <p>Henüz maç kaydı yok.</p> : matches.map(match => (
+                    <article className="tile" key={match.id}>
+                      <strong>{match.venues?.name || 'Saha bilgisi yok'}</strong>
+                      <p>Tarih: {match.match_date}</p>
+                      <p>
+                        Saat: {match.start_time?.slice(0, 5)}
+                        {match.end_time ? ` - ${match.end_time.slice(0, 5)}` : ''}
+                      </p>
+                      <p>Durum: {statusText(match.status)}</p>
+                      {match.description && <p>{match.description}</p>}
 
-                  {matches.length === 0 ? (
-                    <p>Henüz maç kaydı yok.</p>
-                  ) : (
-                    matches.map(match => (
-                      <article className="tile" key={match.id}>
-                        <strong>{match.venues?.name || 'Saha bilgisi yok'}</strong>
-                        <p>Tarih: {match.match_date}</p>
-                        <p>
-                          Saat: {match.start_time?.slice(0, 5)}
-                          {match.end_time
-                            ? ` - ${match.end_time.slice(0, 5)}`
-                            : ''}
-                        </p>
-                        <p>Durum: {statusText(match.status)}</p>
+                      {match.venues?.maps_url && (
+                        <p><a href={match.venues.maps_url} target="_blank" rel="noreferrer">Saha konumunu haritada aç</a></p>
+                      )}
 
-                        {match.description && <p>{match.description}</p>}
+                      <button type="button" onClick={() => startEditingMatch(match)} disabled={loading}>Maçı düzenle</button>
+                      <button type="button" onClick={() => deleteMatch(match)} disabled={loading}>Maçı sil</button>
 
-                        {match.venues?.maps_url && (
-                          <p>
-                            <a
-                              href={match.venues.maps_url}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              Saha konumunu haritada aç
-                            </a>
-                          </p>
-                        )}
+                      <button type="button" onClick={() => loadWeather(match)} disabled={weatherLoading[match.id]}>
+                        {weatherLoading[match.id] ? 'Hava durumu alınıyor…' : 'Maç saati hava durumunu göster'}
+                      </button>
 
-                        <button
-                          type="button"
-                          onClick={() => loadWeather(match)}
-                          disabled={weatherLoading[match.id]}
-                        >
-                          {weatherLoading[match.id]
-                            ? 'Hava durumu alınıyor…'
-                            : 'Maç saati hava durumunu göster'}
-                        </button>
-
-                        {weatherByMatch[match.id] && (
-                          <div className="notice">
-                            {weatherByMatch[match.id].unavailable ? (
-                              <p>{weatherByMatch[match.id].text}</p>
-                            ) : (
-                              <>
-                                <strong>
-                                  {weatherByMatch[match.id].description}
-                                </strong>
-                                <p>
-                                  Sıcaklık: {weatherByMatch[match.id].temperature} °C
-                                </p>
-                                <p>
-                                  Yağış ihtimali: {weatherByMatch[match.id].rainChance ?? 'Bilinmiyor'}%
-                                </p>
-                                <p>
-                                  Yağış miktarı: {weatherByMatch[match.id].precipitation} mm
-                                </p>
-                                <p>
-                                  Rüzgâr: {weatherByMatch[match.id].wind} km/sa
-                                </p>
-                                <small>
-                                  Saatlik tahmin; maç saati için gösterilir.
-                                </small>
-                              </>
-                            )}
-                          </div>
-                        )}
-                      </article>
-                    ))
-                  )}
+                      {weatherByMatch[match.id] && (
+                        <div className="notice">
+                          {weatherByMatch[match.id].unavailable ? (
+                            <p>{weatherByMatch[match.id].text}</p>
+                          ) : (
+                            <>
+                              <strong>{weatherByMatch[match.id].description}</strong>
+                              <p>Sıcaklık: {weatherByMatch[match.id].temperature} °C</p>
+                              <p>Yağış ihtimali: {weatherByMatch[match.id].rainChance ?? 'Bilinmiyor'}%</p>
+                              <p>Yağış miktarı: {weatherByMatch[match.id].precipitation} mm</p>
+                              <p>Rüzgâr: {weatherByMatch[match.id].wind} km/sa</p>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </article>
+                  ))}
                 </div>
               </>
             )}
           </section>
         ) : (
           <section className="panel">
-            <h2>{section}</h2>
-            <p>Bu bölüm sonraki geliştirme aşamasında hazırlanacak.</p>
+            <h2>Sıralamalar</h2>
+            <p>Lig puan tablosu henüz veritabanı alanları doğrulanmadığı için bu sürümde etkinleştirilmedi.</p>
+            <p className="muted">Gol, asist, takım puanları ve sezon istatistikleri için ilgili tabloların kontrolü gerekiyor.</p>
           </section>
         )}
 
         {message && <div className="notice">{message}</div>}
       </main>
 
-      <footer>© EPP Halı Saha Ligi · İlk sürüm</footer>
+      <footer>© EPP Halı Saha Ligi · Geliştirme sürümü</footer>
     </div>
   );
-}
+                                                       }
