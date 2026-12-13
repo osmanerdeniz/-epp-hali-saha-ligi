@@ -1,0 +1,754 @@
+import React, { useEffect, useState } from 'react';
+import { supabase } from './supabase';
+
+const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
+
+const rankingTypes = [
+  { id: 'skill', name: 'Yetenek' },
+  { id: 'performance', name: 'Performans' },
+  { id: 'consistency', name: 'İstikrar' },
+  { id: 'goals', name: 'Gol Krallığı' },
+  { id: 'assists', name: 'Asist Krallığı' }
+];
+
+function checkResult(result) {
+  if (result.error) throw result.error;
+  return result.data || [];
+}
+
+function formatNumber(value) {
+  if (value === null || value === undefined) {
+    return '—';
+  }
+
+  return Number(value).toLocaleString('tr-TR', {
+    maximumFractionDigits: 2
+  });
+}
+
+function fullName(player) {
+  return `${player.first_name || ''} ${player.last_name || ''}`.trim();
+}
+
+function RankingTable({ columns, rows, scoreKey }) {
+  if (rows.length === 0) {
+    return (
+      <div className="empty">
+        Henüz sıralamaya uygun kayıt bulunmuyor.
+      </div>
+    );
+  }
+
+  return (
+    <div className="table-wrap">
+      <table className="ranking-table">
+        <thead>
+          <tr>
+            <th>Sıra</th>
+            <th>Oyuncu</th>
+
+            {columns.map(column => (
+              <th key={column.key}>
+                {column.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+
+        <tbody>
+          {rows.map((row, index) => {
+            const rank =
+              rows.findIndex(
+                item =>
+                  Number(item[scoreKey]) ===
+                  Number(row[scoreKey])
+              ) + 1;
+
+            return (
+              <tr
+                key={row.player_id}
+                className={index < 3 ? 'ranking-top' : ''}
+              >
+                <td>
+                  {rank === 1
+                    ? '🥇'
+                    : rank === 2
+                      ? '🥈'
+                      : rank === 3
+                        ? '🥉'
+                        : rank}
+                </td>
+
+                <td>{fullName(row)}</td>
+
+                {columns.map(column => (
+                  <td key={column.key}>
+                    {formatNumber(row[column.key])}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export default function Rankings({ session }) {
+  const [rankingType, setRankingType] = useState('skill');
+
+  const [periods, setPeriods] = useState([]);
+  const [selectedPeriod, setSelectedPeriod] = useState('');
+
+  const [players, setPlayers] = useState([]);
+  const [skillRatings, setSkillRatings] = useState([]);
+  const [performance, setPerformance] = useState([]);
+  const [consistency, setConsistency] = useState([]);
+  const [seasonStats, setSeasonStats] = useState([]);
+
+  const [minimumVotes, setMinimumVotes] = useState(15);
+
+  const [loading, setLoading] = useState(false);
+  const [seasonLoading, setSeasonLoading] = useState(false);
+
+  const [message, setMessage] = useState('');
+
+  const [showStatistics, setShowStatistics] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    setPeriods([]);
+    setSelectedPeriod('');
+    setPlayers([]);
+    setSkillRatings([]);
+    setPerformance([]);
+    setConsistency([]);
+    setSeasonStats([]);
+    setMessage('');
+    setLoading(false);
+    setSeasonLoading(false);
+
+    if (!supabase || !session) return;
+
+    async function initialize() {
+      setLoading(true);
+
+      try {
+        const results = await Promise.all([
+          supabase
+            .from('league_periods')
+            .select('id, name, status, start_date, end_date')
+            .eq('league_id', LEAGUE_ID)
+            .order('created_at', { ascending: false }),
+
+          supabase
+            .from('players')
+            .select(
+              'id, first_name, last_name, is_active, is_guest'
+            )
+            .eq('league_id', LEAGUE_ID),
+
+          supabase.rpc('get_initial_rating_groups', {
+            p_league_id: LEAGUE_ID
+          }),
+
+          supabase
+            .from('leagues')
+            .select('minimum_rating_votes')
+            .eq('id', LEAGUE_ID)
+            .single()
+        ]);
+
+        if (cancelled) return;
+
+        const [
+          periodData,
+          playerData,
+          skillData,
+          leagueData
+        ] = results.map(checkResult);
+
+        setPeriods(periodData);
+        setPlayers(playerData);
+        setSkillRatings(skillData);
+
+        setMinimumVotes(
+          leagueData.minimum_rating_votes ?? 15
+        );
+
+        const currentPeriod =
+          periodData.find(
+            period => period.status === 'active'
+          ) ||
+          periodData.find(
+            period => period.status === 'planned'
+          ) ||
+          periodData[0];
+
+        setSelectedPeriod(currentPeriod?.id || '');
+
+      } catch (error) {
+        if (!cancelled) {
+          setMessage(
+            `Sıralamalar yüklenemedi: ${error.message}`
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    initialize();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.user?.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    setPerformance([]);
+    setConsistency([]);
+    setSeasonStats([]);
+    setSeasonLoading(false);
+
+    if (
+      !supabase ||
+      !session ||
+      !selectedPeriod
+    ) {
+      return;
+    }
+
+    async function loadSeasonRankings() {
+      setSeasonLoading(true);
+      setMessage('');
+
+      try {
+        const params = {
+          p_league_id: LEAGUE_ID,
+          p_season_id: selectedPeriod
+        };
+
+        const results = await Promise.all([
+          supabase.rpc(
+            'get_season_performance_rankings',
+            params
+          ),
+
+          supabase.rpc(
+            'get_season_consistency_rankings',
+            params
+          ),
+
+          supabase.rpc(
+            'get_season_player_stats',
+            params
+          )
+        ]);
+
+        if (cancelled) return;
+
+        const [
+          performanceData,
+          consistencyData,
+          statisticsData
+        ] = results.map(checkResult);
+
+        setPerformance(performanceData);
+        setConsistency(consistencyData);
+        setSeasonStats(statisticsData);
+
+      } catch (error) {
+        if (!cancelled) {
+          setMessage(
+            `Sezon istatistikleri yüklenemedi: ${error.message}`
+          );
+        }
+      } finally {
+        if (!cancelled) setSeasonLoading(false);
+      }
+    }
+
+    loadSeasonRankings();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.user?.id, selectedPeriod]);
+
+  function findPlayer(playerId) {
+    return players.find(
+      player => player.id === playerId
+    );
+  }
+
+  function sortByScore(rows, field) {
+    return [...rows].sort((a, b) => {
+      const difference =
+        Number(b[field] || 0) -
+        Number(a[field] || 0);
+
+      if (difference !== 0) return difference;
+
+      return fullName(a).localeCompare(
+        fullName(b),
+        'tr'
+      );
+    });
+  }
+
+  const skillRows = skillRatings
+    .filter(rating => rating.is_ready)
+    .map(rating => {
+      const player = findPlayer(rating.player_id);
+
+      if (!player || player.is_guest) return null;
+
+      return {
+        ...rating,
+        first_name: player.first_name,
+        last_name: player.last_name
+      };
+    })
+    .filter(Boolean);
+
+  const pendingSkillRows = skillRatings
+    .filter(rating => !rating.is_ready)
+    .map(rating => {
+      const player = findPlayer(rating.player_id);
+
+      if (!player || player.is_guest) return null;
+
+      return {
+        ...rating,
+        first_name: player.first_name,
+        last_name: player.last_name
+      };
+    })
+    .filter(Boolean);
+
+  const regularSeasonStats = seasonStats.filter(
+    row => {
+      const player = findPlayer(row.player_id);
+      return player && !player.is_guest;
+    }
+  );
+
+  const goalRows = sortByScore(
+    regularSeasonStats.filter(
+      row => Number(row.goals) > 0
+    ),
+    'goals'
+  );
+
+  const assistRows = sortByScore(
+    regularSeasonStats.filter(
+      row => Number(row.assists) > 0
+    ),
+    'assists'
+  );
+
+  const selectedSeason = periods.find(
+    period => period.id === selectedPeriod
+  );
+
+  function renderRanking() {
+    if (loading) {
+      return <p>Sıralamalar yükleniyor…</p>;
+    }
+
+    if (
+      rankingType !== 'skill' &&
+      !selectedPeriod
+    ) {
+      return (
+        <div className="empty">
+          Henüz sezon seçilmedi.
+        </div>
+      );
+    }
+
+    if (
+      rankingType !== 'skill' &&
+      seasonLoading
+    ) {
+      return <p>Sezon istatistikleri yükleniyor…</p>;
+    }
+
+    if (rankingType === 'skill') {
+      return (
+        <>
+          <h3>Yetenek sıralaması</h3>
+
+          <p className="muted">
+            Pas, şut, mücadele, savunma ve takım oyunu
+            değerlendirmelerinin eşit ağırlıklı ortalaması.
+          </p>
+
+          <p>
+            Minimum değerlendirme sayısı:
+            {' '}
+            <strong>{minimumVotes}</strong>
+          </p>
+
+          <RankingTable
+            rows={sortByScore(
+              skillRows,
+              'average_rating'
+            )}
+            scoreKey="average_rating"
+            columns={[
+              {
+                key: 'average_rating',
+                label: 'Yetenek puanı'
+              },
+              {
+                key: 'vote_count',
+                label: 'Oy'
+              },
+              {
+                key: 'rating_group',
+                label: 'Grup'
+              }
+            ]}
+          />
+
+          {pendingSkillRows.length > 0 && (
+            <section className="panel">
+              <h3>
+                Değerlendirmesi devam eden oyuncular
+              </h3>
+
+              {pendingSkillRows.map(player => (
+                <article
+                  className="tile"
+                  key={player.player_id}
+                >
+                  <strong>{fullName(player)}</strong>
+
+                  <p>
+                    {player.vote_count} / {minimumVotes}
+                    {' değerlendirme'}
+                  </p>
+
+                  <progress
+                    value={Math.min(
+                      Number(player.vote_count),
+                      minimumVotes
+                    )}
+                    max={minimumVotes}
+                  />
+
+                  <p className="muted">
+                    {Math.max(
+                      0,
+                      minimumVotes -
+                      Number(player.vote_count)
+                    )}
+                    {' değerlendirme daha gerekli'}
+                  </p>
+                </article>
+              ))}
+            </section>
+          )}
+        </>
+      );
+    }
+
+    if (rankingType === 'performance') {
+      return (
+        <>
+          <h3>Performans sıralaması</h3>
+
+          <p className="muted">
+            Tamamlanan maçlarda alınan oyuncu
+            değerlendirmelerinin ortalaması.
+          </p>
+
+          <RankingTable
+            rows={sortByScore(
+              performance,
+              'average_rating'
+            )}
+            scoreKey="average_rating"
+            columns={[
+              {
+                key: 'average_rating',
+                label: 'Performans'
+              },
+              {
+                key: 'rated_match_count',
+                label: 'Maç'
+              },
+              {
+                key: 'vote_count',
+                label: 'Oy'
+              }
+            ]}
+          />
+        </>
+      );
+    }
+
+    if (rankingType === 'consistency') {
+      const rows = [...consistency].sort(
+        (a, b) =>
+          Number(b.consistency_points) -
+          Number(a.consistency_points) ||
+          Number(b.attended_count) -
+          Number(a.attended_count) ||
+          fullName(a).localeCompare(
+            fullName(b),
+            'tr'
+          )
+      );
+
+      return (
+        <>
+          <h3>İstikrar sıralaması</h3>
+
+          <p className="muted">
+            Katılım +1, mazeretsiz katılmama −1,
+            mazeretli katılmama 0 puandır.
+            Yetersiz katılım nedeniyle iptal edilen
+            maçlarda hak edilen bonus korunur.
+          </p>
+
+          <RankingTable
+            rows={rows}
+            scoreKey="consistency_points"
+            columns={[
+              {
+                key: 'consistency_points',
+                label: 'Puan'
+              },
+              {
+                key: 'attended_count',
+                label: 'Katılım'
+              },
+              {
+                key: 'excused_count',
+                label: 'Mazeretli'
+              },
+              {
+                key: 'unexcused_count',
+                label: 'Mazeretsiz'
+              },
+              {
+                key: 'cancelled_bonus_count',
+                label: 'İptal bonusu'
+              }
+            ]}
+          />
+        </>
+      );
+    }
+
+    if (rankingType === 'goals') {
+      return (
+        <>
+          <h3>Gol krallığı</h3>
+
+          <RankingTable
+            rows={goalRows}
+            scoreKey="goals"
+            columns={[
+              {
+                key: 'goals',
+                label: 'Gol'
+              },
+              {
+                key: 'assists',
+                label: 'Asist'
+              }
+            ]}
+          />
+        </>
+      );
+    }
+
+    if (rankingType === 'assists') {
+      return (
+        <>
+          <h3>Asist krallığı</h3>
+
+          <RankingTable
+            rows={assistRows}
+            scoreKey="assists"
+            columns={[
+              {
+                key: 'assists',
+                label: 'Asist'
+              },
+              {
+                key: 'goals',
+                label: 'Gol'
+              }
+            ]}
+          />
+        </>
+      );
+    }
+
+    return null;
+  }
+
+  if (!session) {
+    return (
+      <section className="panel">
+        <h2>Sıralamalar</h2>
+
+        <p>
+          Sıralamaları görmek için giriş yapmalısın.
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="panel">
+      <div className="panelhead">
+        <h2>Lig sıralamaları</h2>
+      </div>
+
+      <div className="ranking-tabs">
+        {rankingTypes.map(type => (
+          <button
+            key={type.id}
+            type="button"
+            className={
+              rankingType === type.id
+                ? 'primary'
+                : ''
+            }
+            onClick={() => setRankingType(type.id)}
+          >
+            {type.name}
+          </button>
+        ))}
+      </div>
+
+      {rankingType !== 'skill' && (
+        <label>
+          Sezon seçimi
+
+          <select
+            value={selectedPeriod}
+            onChange={event =>
+              setSelectedPeriod(event.target.value)
+            }
+          >
+            <option value="">Sezon seç</option>
+
+            {periods.map(period => (
+              <option
+                key={period.id}
+                value={period.id}
+              >
+                {period.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {message && (
+        <div className="notice" role="status">
+          {message}
+        </div>
+      )}
+
+      {renderRanking()}
+
+      {selectedPeriod && (
+        <section className="panel">
+          <div className="panelhead">
+            <h3>Sezon oyuncu istatistikleri</h3>
+
+            <button
+              type="button"
+              onClick={() =>
+                setShowStatistics(previous => !previous)
+              }
+            >
+              {showStatistics
+                ? 'Gizle'
+                : 'Göster'}
+            </button>
+          </div>
+
+          {showStatistics && (
+            <>
+              <p className="muted">
+                {selectedSeason?.name}
+              </p>
+
+              <p className="muted">
+                Maç sonuçları mevcut kayıtlı kadrolara
+                göre hesaplanmaktadır. Gerçek katılım
+                filtresi veritabanında ayrıca
+                güncellenecektir.
+              </p>
+
+              {seasonLoading ? (
+                <p>İstatistikler yükleniyor…</p>
+              ) : seasonStats.length === 0 ? (
+                <div className="empty">
+                  Henüz istatistik bulunmuyor.
+                </div>
+              ) : (
+                <div className="table-wrap">
+                  <table className="ranking-table">
+                    <thead>
+                      <tr>
+                        <th>Oyuncu</th>
+                        <th>Maç</th>
+                        <th>G</th>
+                        <th>B</th>
+                        <th>M</th>
+                        <th>Gol</th>
+                        <th>Asist</th>
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      {sortByScore(
+                        seasonStats,
+                        'matches_played'
+                      ).map(player => (
+                        <tr key={player.player_id}>
+                          <td>
+                            {fullName(player)}
+                          </td>
+
+                          <td>
+                            {player.matches_played}
+                          </td>
+
+                          <td>{player.wins}</td>
+                          <td>{player.draws}</td>
+                          <td>{player.losses}</td>
+                          <td>{player.goals}</td>
+                          <td>{player.assists}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <p className="muted">
+                G: Galibiyet · B: Beraberlik ·
+                M: Mağlubiyet
+              </p>
+            </>
+          )}
+        </section>
+      )}
+    </section>
+  );
+}
