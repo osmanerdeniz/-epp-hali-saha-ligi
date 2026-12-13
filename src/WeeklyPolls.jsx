@@ -1,0 +1,893 @@
+import React, { useEffect, useState } from 'react';
+import { supabase } from './supabase';
+
+const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
+
+const responseOptions = {
+  accepted: 'Geliyorum',
+  declined: 'Gelemiyorum',
+  undecided: 'Kararsızım'
+};
+
+const statusLabels = {
+  planned: 'Planlandı',
+  open: 'Katılıma açık',
+  closed: 'Kapandı',
+  cancelled: 'İptal edildi'
+};
+
+const cancellationReasons = {
+  insufficient_players: 'Yetersiz oyuncu katılımı',
+  weather: 'Hava koşulları',
+  venue_unavailable: 'Saha müsait değil',
+  other: 'Diğer nedenler'
+};
+
+function checkResult(result) {
+  if (result.error) throw result.error;
+  return result.data;
+}
+
+function formatDate(value) {
+  if (!value) return 'Belirlenmedi';
+
+  return new Date(value).toLocaleString('tr-TR', {
+    timeZone: 'Europe/Istanbul',
+    dateStyle: 'short',
+    timeStyle: 'short'
+  });
+}
+
+export default function WeeklyPolls({
+  session,
+  isAdmin = false
+}) {
+  const [polls, setPolls] = useState([]);
+  const [responses, setResponses] = useState([]);
+  const [players, setPlayers] = useState([]);
+  const [matches, setMatches] = useState([]);
+  const [bonuses, setBonuses] = useState([]);
+  const [selectedPoll, setSelectedPoll] = useState('');
+  const [league, setLeague] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [adminForm, setAdminForm] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
+
+  async function fetchData() {
+    const results = await Promise.all([
+      supabase
+        .from('weekly_polls')
+        .select('*')
+        .eq('league_id', LEAGUE_ID)
+        .order('week_start', { ascending: false }),
+
+      supabase
+        .from('players')
+        .select(
+          'id, first_name, last_name, auth_user_id, is_active, is_guest'
+        )
+        .eq('league_id', LEAGUE_ID),
+
+      supabase
+        .from('matches')
+        .select(
+          'id, match_date, start_time, status, team_a_name, team_b_name'
+        )
+        .eq('league_id', LEAGUE_ID)
+        .order('match_date', { ascending: false }),
+
+      supabase
+        .from('leagues')
+        .select(
+          'weekly_player_limit, weekly_poll_day, weekly_poll_time, attendance_bonus_points'
+        )
+        .eq('id', LEAGUE_ID)
+        .single()
+    ]);
+
+    const [
+      pollData,
+      playerData,
+      matchData,
+      leagueData
+    ] = results.map(checkResult);
+
+    return {
+      polls: pollData || [],
+      players: playerData || [],
+      matches: matchData || [],
+      league: leagueData
+    };
+  }
+
+  function applyData(data) {
+    setPolls(data.polls);
+    setPlayers(data.players);
+    setMatches(data.matches);
+    setLeague(data.league);
+
+    setSelectedPoll(previous =>
+      data.polls.some(poll => poll.id === previous)
+        ? previous
+        : data.polls[0]?.id || ''
+    );
+  }
+
+  async function refresh() {
+    applyData(await fetchData());
+  }
+
+  async function fetchPollDetails(pollId) {
+    const results = await Promise.all([
+      supabase
+        .from('weekly_poll_responses')
+        .select('*')
+        .eq('poll_id', pollId)
+        .order('responded_at'),
+
+      supabase
+        .from('attendance_bonuses')
+        .select('*')
+        .eq('poll_id', pollId)
+    ]);
+
+    const [responseData, bonusData] =
+      results.map(checkResult);
+
+    return {
+      responses: responseData || [],
+      bonuses: bonusData || []
+    };
+  }
+
+  async function refreshDetails(pollId) {
+    const data = await fetchPollDetails(pollId);
+    setResponses(data.responses);
+    setBonuses(data.bonuses);
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+
+    setPolls([]);
+    setPlayers([]);
+    setMatches([]);
+    setResponses([]);
+    setBonuses([]);
+    setSelectedPoll('');
+    setLeague(null);
+    setMessage('');
+    setEditing(false);
+    setAdminForm(null);
+    setLoading(false);
+
+    if (!supabase || !session) return;
+
+    async function initialize() {
+      setLoading(true);
+
+      try {
+        const data = await fetchData();
+
+        if (!cancelled) {
+          applyData(data);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setMessage(
+            `Anketler yüklenemedi: ${error.message}`
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    initialize();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.user?.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    setResponses([]);
+    setBonuses([]);
+    setEditing(false);
+    setAdminForm(null);
+
+    if (!supabase || !session || !selectedPoll) {
+      return;
+    }
+
+    async function initializeDetails() {
+      try {
+        const data = await fetchPollDetails(selectedPoll);
+
+        if (!cancelled) {
+          setResponses(data.responses);
+          setBonuses(data.bonuses);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setMessage(error.message);
+        }
+      }
+    }
+
+    initializeDetails();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedPoll, session?.user?.id]);
+
+  const poll = polls.find(
+    item => item.id === selectedPoll
+  );
+
+  const myPlayer = players.find(
+    player =>
+      player.auth_user_id === session?.user?.id &&
+      player.is_active &&
+      !player.is_guest
+  );
+
+  const myResponse = responses.find(
+    item => item.player_id === myPlayer?.id
+  );
+
+  const accepted = responses.filter(
+    item => item.response === 'accepted'
+  );
+
+  const declined = responses.filter(
+    item => item.response === 'declined'
+  );
+
+  const undecided = responses.filter(
+    item => item.response === 'undecided'
+  );
+
+  const remaining = Math.max(
+    0,
+    Number(poll?.player_limit || 0) - accepted.length
+  );
+
+  const isOpen =
+    poll?.status === 'open' &&
+    new Date(poll.opens_at).getTime() <= Date.now() &&
+    (
+      !poll.closes_at ||
+      new Date(poll.closes_at).getTime() > Date.now()
+    );
+
+  function playerName(id) {
+    const player = players.find(item => item.id === id);
+
+    return player
+      ? `${player.first_name} ${player.last_name}`
+      : 'Oyuncu';
+  }
+
+  async function respond(response) {
+    if (
+      !session ||
+      !myPlayer ||
+      !poll ||
+      !isOpen ||
+      loading
+    ) return;
+
+    setLoading(true);
+    setMessage('');
+
+    try {
+      checkResult(
+        await supabase.rpc(
+          'respond_to_weekly_poll',
+          {
+            p_poll_id: poll.id,
+            p_response: response
+          }
+        )
+      );
+
+      await refreshDetails(poll.id);
+
+      setMessage('Katılım cevabın kaydedildi.');
+    } catch (error) {
+      setMessage(
+        `Cevap kaydedilemedi: ${error.message}`
+      );
+
+      try {
+        await refreshDetails(poll.id);
+      } catch {
+        // Asıl hata mesajı korunur.
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function startEditing() {
+    if (!poll || !isAdmin) return;
+
+    setAdminForm({
+      player_limit: poll.player_limit,
+      match_id: poll.match_id || '',
+      status: poll.status,
+      cancellation_reason:
+        poll.cancellation_reason || ''
+    });
+
+    setEditing(true);
+    setMessage('');
+  }
+
+  function changeField(field, value) {
+    setAdminForm(previous => ({
+      ...previous,
+      [field]: value
+    }));
+  }
+
+  async function savePoll(event) {
+    event.preventDefault();
+
+    if (
+      !isAdmin ||
+      !session ||
+      !poll ||
+      !adminForm ||
+      loading
+    ) return;
+
+    setLoading(true);
+    setMessage('');
+
+    try {
+      const limit = Number(adminForm.player_limit);
+
+      if (!Number.isInteger(limit) || limit < 1) {
+        throw new Error(
+          'Katılımcı sınırı pozitif tam sayı olmalıdır.'
+        );
+      }
+
+      const latest = await fetchPollDetails(poll.id);
+
+      const acceptedCount = latest.responses.filter(
+        item => item.response === 'accepted'
+      ).length;
+
+      if (limit < acceptedCount) {
+        throw new Error(
+          'Kontenjan mevcut katılımcı sayısından düşük olamaz.'
+        );
+      }
+
+      if (
+        adminForm.status === 'cancelled' &&
+        !adminForm.cancellation_reason
+      ) {
+        throw new Error('İptal nedenini seçin.');
+      }
+
+      if (
+        latest.bonuses.length > 0 &&
+        (
+          adminForm.status !== poll.status ||
+          (adminForm.match_id || null) !== poll.match_id ||
+          (
+            adminForm.cancellation_reason || null
+          ) !== poll.cancellation_reason
+        )
+      ) {
+        throw new Error(
+          'Bonus kaydı bulunan anketin sonucu değiştirilemez.'
+        );
+      }
+
+      if (
+        adminForm.status === 'cancelled' &&
+        !window.confirm(
+          'Haftalık anket iptal edilsin mi?'
+        )
+      ) return;
+
+      checkResult(
+        await supabase
+          .from('weekly_polls')
+          .update({
+            player_limit: limit,
+            match_id: adminForm.match_id || null,
+            status: adminForm.status,
+            cancellation_reason:
+              adminForm.status === 'cancelled'
+                ? adminForm.cancellation_reason
+                : null
+          })
+          .eq('id', poll.id)
+          .eq('league_id', LEAGUE_ID)
+          .select('id')
+          .single()
+      );
+
+      setEditing(false);
+      setAdminForm(null);
+
+      await refresh();
+      await refreshDetails(poll.id);
+
+      setMessage('Anket bilgileri güncellendi.');
+    } catch (error) {
+      setMessage(
+        `Anket güncellenemedi: ${error.message}`
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function awardBonus() {
+    if (!isAdmin || !poll || loading) return;
+
+    const functionName =
+      poll.status === 'cancelled'
+        ? 'award_cancelled_match_bonus'
+        : 'award_played_match_bonus';
+
+    if (
+      !window.confirm(
+        'Uygun oyuncuların ek katılım bonusları kaydedilsin mi?'
+      )
+    ) return;
+
+    setLoading(true);
+    setMessage('');
+
+    try {
+      const count = checkResult(
+        await supabase.rpc(functionName, {
+          p_poll_id: poll.id
+        })
+      );
+
+      await refreshDetails(poll.id);
+
+      setMessage(
+        Number(count) > 0
+          ? `${count} oyuncuya bonus kaydedildi.`
+          : 'Yeni bonus kaydı oluşturulmadı.'
+      );
+    } catch (error) {
+      setMessage(
+        `Bonus işlemi başarısız: ${error.message}`
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function reloadPoll() {
+    if (!poll || loading) return;
+
+    setLoading(true);
+    setMessage('');
+
+    try {
+      await refresh();
+      await refreshDetails(poll.id);
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function renderResponses(title, items) {
+    return (
+      <section className="panel">
+        <div className="panelhead">
+          <h3>{title}</h3>
+          <span className="count">
+            {items.length}
+          </span>
+        </div>
+
+        {items.length === 0 ? (
+          <p className="muted">
+            Henüz cevap bulunmuyor.
+          </p>
+        ) : (
+          <ol>
+            {items.map(item => (
+              <li key={item.id}>
+                {playerName(item.player_id)}
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+    );
+  }
+
+  if (!session) {
+    return (
+      <section className="panel">
+        <h2>Haftalık katılım</h2>
+        <p>Anketlere katılmak için giriş yapmalısın.</p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="panel">
+      <div className="panelhead">
+        <h2>Haftalık katılım anketi</h2>
+      </div>
+
+      {league && (
+        <p className="muted">
+          Haftalık anketler Türkiye saatiyle,
+          lig ayarlarında belirlenen gün ve saatte
+          otomatik oluşturulur.
+          Varsayılan kontenjan:
+          {' '}{league.weekly_player_limit} oyuncu.
+        </p>
+      )}
+
+      {message && (
+        <div className="notice" role="status">
+          {message}
+        </div>
+      )}
+
+      {polls.length === 0 ? (
+        <div className="empty">
+          {loading
+            ? 'Anketler yükleniyor…'
+            : 'Henüz haftalık katılım anketi oluşturulmadı.'}
+        </div>
+      ) : (
+        <>
+          <label>
+            Anket haftası
+
+            <select
+              value={selectedPoll}
+              disabled={loading}
+              onChange={e => {
+                setSelectedPoll(e.target.value);
+                setMessage('');
+              }}
+            >
+              {polls.map(item => (
+                <option key={item.id} value={item.id}>
+                  {item.week_start}
+                  {' — '}
+                  {statusLabels[item.status]}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {poll && (
+            <>
+              <div className="grid">
+                <article className="tile">
+                  <span>Kontenjan</span>
+                  <b>
+                    {accepted.length}/{poll.player_limit}
+                  </b>
+                  <small>
+                    {remaining} boş yer
+                  </small>
+                </article>
+
+                <article className="tile">
+                  <span>Anket durumu</span>
+                  <h3>
+                    {statusLabels[poll.status]}
+                  </h3>
+                  <small>
+                    Açılış: {formatDate(poll.opens_at)}
+                  </small>
+                </article>
+
+                <article className="tile">
+                  <span>Katılım cevabın</span>
+                  <h3>
+                    {responseOptions[myResponse?.response]
+                      || 'Cevap verilmedi'}
+                  </h3>
+                </article>
+              </div>
+
+              <progress
+                value={Math.min(
+                  accepted.length,
+                  poll.player_limit
+                )}
+                max={poll.player_limit}
+              />
+
+              {poll.status === 'cancelled' && (
+                <div className="notice warning">
+                  İptal nedeni:
+                  {' '}
+                  {cancellationReasons[
+                    poll.cancellation_reason
+                  ] || 'Belirtilmedi'}
+                </div>
+              )}
+
+              {myPlayer && isOpen ? (
+                <section className="panel">
+                  <h3>Katılım durumunu bildir</h3>
+
+                  <div className="actions">
+                    {Object.entries(
+                      responseOptions
+                    ).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className={
+                          myResponse?.response === value
+                            ? 'primary'
+                            : ''
+                        }
+                        disabled={
+                          loading ||
+                          (
+                            value === 'accepted' &&
+                            remaining === 0 &&
+                            myResponse?.response !==
+                              'accepted'
+                          )
+                        }
+                        onClick={() => respond(value)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {remaining === 0 && (
+                    <p className="muted">
+                      Geliyorum kontenjanı dolmuştur.
+                      Diğer cevapları verebilirsin.
+                    </p>
+                  )}
+                </section>
+              ) : (
+                <p className="muted">
+                  {!myPlayer
+                    ? 'Cevap vermek için aktif oyuncu hesabı gereklidir.'
+                    : 'Bu anket şu anda cevap vermeye açık değil.'}
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={reloadPoll}
+                disabled={loading}
+              >
+                Listeyi yenile
+              </button>
+
+              <div className="grid">
+                {renderResponses('Geliyorum', accepted)}
+                {renderResponses('Gelemiyorum', declined)}
+                {renderResponses('Kararsızım', undecided)}
+              </div>
+
+              {isAdmin && (
+                <section className="panel">
+                  <h3>Anket yönetimi</h3>
+
+                  {!editing && (
+                    <button
+                      type="button"
+                      onClick={startEditing}
+                      disabled={loading}
+                    >
+                      Anketi düzenle
+                    </button>
+                  )}
+
+                  {editing && adminForm && (
+                    <form onSubmit={savePoll}>
+                      <label>
+                        Oyuncu kontenjanı
+
+                        <input
+                          type="number"
+                          min={Math.max(1, accepted.length)}
+                          step="1"
+                          value={adminForm.player_limit}
+                          onChange={e =>
+                            changeField(
+                              'player_limit',
+                              e.target.value
+                            )
+                          }
+                          required
+                        />
+                      </label>
+
+                      <label>
+                        İlişkili maç
+
+                        <select
+                          value={adminForm.match_id}
+                          onChange={e =>
+                            changeField(
+                              'match_id',
+                              e.target.value
+                            )
+                          }
+                        >
+                          <option value="">
+                            Maç seçilmedi
+                          </option>
+
+                          {matches.map(match => (
+                            <option
+                              key={match.id}
+                              value={match.id}
+                            >
+                              {match.match_date}
+                              {' — '}
+                              {match.start_time?.slice(0, 5)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label>
+                        Anket durumu
+
+                        <select
+                          value={adminForm.status}
+                          onChange={e =>
+                            changeField(
+                              'status',
+                              e.target.value
+                            )
+                          }
+                        >
+                          {Object.entries(statusLabels)
+                            .map(([value, label]) => (
+                              <option
+                                key={value}
+                                value={value}
+                              >
+                                {label}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+
+                      {adminForm.status === 'cancelled' && (
+                        <label>
+                          İptal nedeni
+
+                          <select
+                            required
+                            value={
+                              adminForm.cancellation_reason
+                            }
+                            onChange={e =>
+                              changeField(
+                                'cancellation_reason',
+                                e.target.value
+                              )
+                            }
+                          >
+                            <option value="">
+                              Neden seçin
+                            </option>
+
+                            {Object.entries(
+                              cancellationReasons
+                            ).map(([value, label]) => (
+                              <option
+                                key={value}
+                                value={value}
+                              >
+                                {label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+
+                      <button
+                        type="submit"
+                        className="primary"
+                        disabled={loading}
+                      >
+                        Anketi kaydet
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() => {
+                          setEditing(false);
+                          setAdminForm(null);
+                        }}
+                      >
+                        Vazgeç
+                      </button>
+                    </form>
+                  )}
+
+                  {Number(
+                    league?.attendance_bonus_points || 0
+                  ) > 0 &&
+                    (
+                      (
+                        poll.status === 'cancelled' &&
+                        poll.cancellation_reason ===
+                          'insufficient_players'
+                      ) ||
+                      (
+                        poll.status === 'closed' &&
+                        matches.some(
+                          match =>
+                            match.id === poll.match_id &&
+                            match.status === 'completed'
+                        )
+                      )
+                    ) && (
+                      <button
+                        type="button"
+                        className="primary"
+                        disabled={loading}
+                        onClick={awardBonus}
+                      >
+                        Ek katılım bonuslarını kaydet
+                      </button>
+                    )}
+                </section>
+              )}
+
+              {bonuses.length > 0 && (
+                <section className="panel">
+                  <h3>Ek katılım bonusları</h3>
+
+                  {bonuses.map(bonus => (
+                    <article
+                      className="tile"
+                      key={bonus.id}
+                    >
+                      <strong>
+                        {playerName(bonus.player_id)}
+                      </strong>
+
+                      <p>+{bonus.points} puan</p>
+
+                      <p className="muted">
+                        {bonus.reason === 'match_cancelled'
+                          ? 'Maç iptali'
+                          : 'Maç katılımı'}
+                      </p>
+                    </article>
+                  ))}
+                </section>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
