@@ -1,0 +1,489 @@
+import React, { useEffect, useState } from 'react';
+import { supabase } from './supabase';
+
+const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
+
+const emptyForm = {
+  name: '',
+  address: '',
+  maps_url: '',
+  latitude: '',
+  longitude: ''
+};
+
+export default function Venues({ session, isAdmin = false }) {
+  const [venues, setVenues] = useState([]);
+  const [form, setForm] = useState({ ...emptyForm });
+  const [editingVenue, setEditingVenue] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
+
+  async function fetchVenues() {
+    const { data, error } = await supabase
+      .from('venues')
+      .select('*')
+      .eq('league_id', LEAGUE_ID)
+      .order('created_at', { ascending: true });
+
+    if (error) throw error;
+
+    return data || [];
+  }
+
+  async function loadVenues() {
+    setVenues(await fetchVenues());
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+
+    setVenues([]);
+    setForm({ ...emptyForm });
+    setEditingVenue(null);
+    setMessage('');
+    setLoading(false);
+
+    if (!supabase || !session) return;
+
+    async function initialize() {
+      setLoading(true);
+
+      try {
+        const data = await fetchVenues();
+
+        if (!cancelled) {
+          setVenues(data);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setMessage(`Sahalar yüklenemedi: ${error.message}`);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    initialize();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.user?.id]);
+
+  function changeField(field, value) {
+    setForm(previous => ({
+      ...previous,
+      [field]: value
+    }));
+  }
+
+  function resetForm() {
+    setForm({ ...emptyForm });
+    setEditingVenue(null);
+  }
+
+  function startEditing(venue) {
+    setEditingVenue(venue);
+
+    setForm({
+      name: venue.name || '',
+      address: venue.address || '',
+      maps_url: venue.maps_url || '',
+      latitude: venue.latitude != null
+        ? String(venue.latitude)
+        : '',
+      longitude: venue.longitude != null
+        ? String(venue.longitude)
+        : ''
+    });
+
+    setMessage('');
+  }
+
+  function validateForm() {
+    if (!form.name.trim()) {
+      throw new Error('Saha adı zorunludur.');
+    }
+
+    const hasLatitude = form.latitude.trim() !== '';
+    const hasLongitude = form.longitude.trim() !== '';
+
+    if (hasLatitude !== hasLongitude) {
+      throw new Error(
+        'Enlem ve boylam birlikte girilmelidir.'
+      );
+    }
+
+    if (hasLatitude && hasLongitude) {
+      const latitude = Number(form.latitude);
+      const longitude = Number(form.longitude);
+
+      if (
+        !Number.isFinite(latitude) ||
+        latitude < -90 ||
+        latitude > 90
+      ) {
+        throw new Error('Enlem bilgisi geçersiz.');
+      }
+
+      if (
+        !Number.isFinite(longitude) ||
+        longitude < -180 ||
+        longitude > 180
+      ) {
+        throw new Error('Boylam bilgisi geçersiz.');
+      }
+    }
+
+    if (form.maps_url.trim()) {
+      let url;
+
+      try {
+        url = new URL(form.maps_url.trim());
+      } catch {
+        throw new Error('Harita bağlantısı geçersiz.');
+      }
+
+      if (url.protocol !== 'https:') {
+        throw new Error(
+          'Harita bağlantısı HTTPS ile başlamalıdır.'
+        );
+      }
+    }
+  }
+
+  function venuePayload() {
+    return {
+      name: form.name.trim(),
+      address: form.address.trim() || null,
+      maps_url: form.maps_url.trim() || null,
+      latitude: form.latitude.trim()
+        ? Number(form.latitude)
+        : null,
+      longitude: form.longitude.trim()
+        ? Number(form.longitude)
+        : null
+    };
+  }
+
+  async function saveVenue(event) {
+    event.preventDefault();
+
+    if (!supabase || !session || !isAdmin || loading) {
+      return;
+    }
+
+    setLoading(true);
+    setMessage('');
+
+    try {
+      validateForm();
+
+      if (editingVenue) {
+        const { error } = await supabase
+          .from('venues')
+          .update(venuePayload())
+          .eq('id', editingVenue.id)
+          .eq('league_id', LEAGUE_ID)
+          .select('id')
+          .single();
+
+        if (error) throw error;
+
+        setMessage('Saha bilgileri güncellendi.');
+      } else {
+        const { error } = await supabase
+          .from('venues')
+          .insert({
+            league_id: LEAGUE_ID,
+            ...venuePayload()
+          });
+
+        if (error) throw error;
+
+        setMessage('Saha başarıyla eklendi.');
+      }
+
+      resetForm();
+      await loadVenues();
+    } catch (error) {
+      setMessage(`İşlem başarısız: ${error.message}`);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function deleteVenue(venue) {
+    if (!supabase || !session || !isAdmin || loading) {
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `"${venue.name}" sahasını silmek istediğine emin misin?`
+    );
+
+    if (!confirmed) return;
+
+    setLoading(true);
+    setMessage('');
+
+    try {
+      const { count, error: checkError } = await supabase
+        .from('matches')
+        .select('id', {
+          count: 'exact',
+          head: true
+        })
+        .eq('venue_id', venue.id);
+
+      if (checkError) throw checkError;
+
+      if (count > 0) {
+        throw new Error(
+          `Bu sahaya bağlı ${count} maç var. Maç geçmişinin korunması için saha silinemez.`
+        );
+      }
+
+      const { error } = await supabase
+        .from('venues')
+        .delete()
+        .eq('id', venue.id)
+        .eq('league_id', LEAGUE_ID)
+        .select('id')
+        .single();
+
+      if (error) throw error;
+
+      if (editingVenue?.id === venue.id) {
+        resetForm();
+      }
+
+      setMessage('Saha başarıyla silindi.');
+      await loadVenues();
+    } catch (error) {
+      setMessage(`Silme işlemi başarısız: ${error.message}`);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function safeMapUrl(venue) {
+    if (venue.maps_url) {
+      try {
+        const url = new URL(venue.maps_url);
+
+        if (url.protocol === 'https:') {
+          return url.toString();
+        }
+      } catch {
+        // Geçersiz bağlantı yerine koordinatlar kullanılır.
+      }
+    }
+
+    if (
+      venue.latitude != null &&
+      venue.longitude != null
+    ) {
+      const coordinates =
+        `${venue.latitude},${venue.longitude}`;
+
+      return (
+        'https://www.google.com/maps/search/?api=1&query=' +
+        encodeURIComponent(coordinates)
+      );
+    }
+
+    return null;
+  }
+
+  if (!session) {
+    return (
+      <section className="panel">
+        <h2>Sahalar</h2>
+        <p>Saha listesini görmek için giriş yapmalısın.</p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="panel">
+      <div className="panelhead">
+        <h2>Sahalar</h2>
+        <span className="count">
+          {venues.length} saha
+        </span>
+      </div>
+
+      {isAdmin && (
+        <form onSubmit={saveVenue}>
+          <h3>
+            {editingVenue
+              ? 'Sahayı düzenle'
+              : 'Yeni saha ekle'}
+          </h3>
+
+          <label>
+            Saha adı
+            <input
+              value={form.name}
+              onChange={e =>
+                changeField('name', e.target.value)
+              }
+              required
+            />
+          </label>
+
+          <label>
+            Adres
+            <textarea
+              value={form.address}
+              onChange={e =>
+                changeField('address', e.target.value)
+              }
+              placeholder="Sahanın açık adresi"
+            />
+          </label>
+
+          <label>
+            Google Maps bağlantısı
+            <input
+              type="url"
+              value={form.maps_url}
+              onChange={e =>
+                changeField('maps_url', e.target.value)
+              }
+              placeholder="https://maps.google.com/..."
+            />
+          </label>
+
+          <label>
+            Enlem
+            <input
+              type="number"
+              step="any"
+              min="-90"
+              max="90"
+              value={form.latitude}
+              onChange={e =>
+                changeField('latitude', e.target.value)
+              }
+            />
+          </label>
+
+          <label>
+            Boylam
+            <input
+              type="number"
+              step="any"
+              min="-180"
+              max="180"
+              value={form.longitude}
+              onChange={e =>
+                changeField('longitude', e.target.value)
+              }
+            />
+          </label>
+
+          <p className="muted">
+            Maç saatindeki hava durumu tahmini için
+            enlem ve boylam bilgileri gereklidir.
+          </p>
+
+          <button
+            type="submit"
+            className="primary"
+            disabled={loading}
+          >
+            {loading
+              ? 'İşleniyor…'
+              : editingVenue
+                ? 'Değişiklikleri kaydet'
+                : 'Sahayı kaydet'}
+          </button>
+
+          {editingVenue && (
+            <button
+              type="button"
+              onClick={resetForm}
+              disabled={loading}
+            >
+              İptal
+            </button>
+          )}
+        </form>
+      )}
+
+      {message && (
+        <div className="notice" role="status">
+          {message}
+        </div>
+      )}
+
+      <div className="player-list">
+        <h3>Kayıtlı sahalar</h3>
+
+        {loading && venues.length === 0 ? (
+          <p>Sahalar yükleniyor…</p>
+        ) : venues.length === 0 ? (
+          <p>Henüz saha kaydı yok.</p>
+        ) : (
+          venues.map(venue => {
+            const mapUrl = safeMapUrl(venue);
+
+            return (
+              <article className="tile" key={venue.id}>
+                <strong>{venue.name}</strong>
+
+                <p>
+                  {venue.address || 'Adres belirtilmedi'}
+                </p>
+
+                <p className="muted">
+                  {venue.latitude != null &&
+                   venue.longitude != null
+                    ? 'Hava durumu altyapısı hazır'
+                    : 'Koordinat bilgisi eksik'}
+                </p>
+
+                {mapUrl && (
+                  <p>
+                    <a
+                      href={mapUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Haritada aç
+                    </a>
+                  </p>
+                )}
+
+                {isAdmin && (
+                  <div className="actions">
+                    <button
+                      type="button"
+                      onClick={() => startEditing(venue)}
+                      disabled={loading}
+                    >
+                      Düzenle
+                    </button>
+
+                    <button
+                      type="button"
+                      className="danger"
+                      onClick={() => deleteVenue(venue)}
+                      disabled={loading}
+                    >
+                      Sil
+                    </button>
+                  </div>
+                )}
+              </article>
+            );
+          })
+        )}
+      </div>
+    </section>
+  );
+}
