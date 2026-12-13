@@ -1,15 +1,14 @@
-
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { supabase } from './supabase';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
 async function hashCode(value) {
-  const data = new TextEncoder().encode(value);
-  const hash = await crypto.subtle.digest('SHA-256', data);
+  const bytes = new TextEncoder().encode(value);
+  const hash = await crypto.subtle.digest('SHA-256', bytes);
 
   return Array.from(new Uint8Array(hash))
-    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .map(byte => byte.toString(16).padStart(2, '0'))
     .join('');
 }
 
@@ -22,654 +21,983 @@ function makeInviteCode() {
     .replace(/=+$/g, '');
 }
 
-export default function AuthPanel({ session, onSignOut }) {
-  const [mode, setMode] = useState('login');
+function getInitialMode() {
+  const params = new URLSearchParams(window.location.search);
+
+  if (params.has('reset')) return 'update';
+  if (params.has('invite')) return 'register';
+
+  return 'login';
+}
+
+function removeQueryParameter(name) {
+  const url = new URL(window.location.href);
+  url.searchParams.delete(name);
+
+  window.history.replaceState(
+    {},
+    '',
+    url.pathname + url.search + url.hash
+  );
+}
+
+function checkResult(result) {
+  if (result.error) throw result.error;
+  return result.data;
+}
+
+export default function AuthPanel({
+  session,
+  onSignOut,
+  onProfileChanged
+}) {
+  const [mode, setMode] = useState(getInitialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [inviteInput, setInviteInput] = useState('');
+
+  const [inviteInput, setInviteInput] = useState(
+    () =>
+      new URLSearchParams(
+        window.location.search
+      ).get('invite') || ''
+  );
+
+  const [players, setPlayers] = useState([]);
+  const [myPlayer, setMyPlayer] = useState(null);
+
   const [selectedPlayer, setSelectedPlayer] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
-  const [players, setPlayers] = useState([]);
+  const [createdInvite, setCreatedInvite] = useState('');
+
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isMainAdmin, setIsMainAdmin] = useState(false);
   const [checkingAdmin, setCheckingAdmin] = useState(false);
+
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [createdInvite, setCreatedInvite] = useState('');
 
   const claimStarted = useRef('');
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
+  async function fetchAccount(userId) {
+    const results = await Promise.all([
+      supabase.rpc('is_league_admin', {
+        p_league_id: LEAGUE_ID
+      }),
 
-    if (params.has('reset')) {
-      setMode('update');
+      supabase.rpc('is_main_admin', {
+        p_league_id: LEAGUE_ID
+      }),
+
+      supabase
+        .from('players')
+        .select(
+          'id, first_name, last_name, is_active, is_guest'
+        )
+        .eq('league_id', LEAGUE_ID)
+        .eq('auth_user_id', userId)
+        .maybeSingle()
+    ]);
+
+    const [admin, mainAdmin, player] =
+      results.map(checkResult);
+
+    let availablePlayers = [];
+
+    if (admin === true) {
+      availablePlayers = checkResult(
+        await supabase
+          .from('players')
+          .select('id, first_name, last_name')
+          .eq('league_id', LEAGUE_ID)
+          .eq('is_active', true)
+          .eq('is_guest', false)
+          .is('auth_user_id', null)
+          .order('first_name')
+      ) || [];
     }
 
-    const invite = params.get('invite');
+    return {
+      admin: admin === true,
+      mainAdmin: mainAdmin === true,
+      player,
+      availablePlayers
+    };
+  }
 
-    if (invite) {
-      setInviteInput(invite);
-      setMode('register');
-    }
-  }, []);
+  function applyAccount(data) {
+    setIsAdmin(data.admin);
+    setIsMainAdmin(data.mainAdmin);
+    setMyPlayer(data.player);
+    setPlayers(data.availablePlayers);
+  }
+
+  async function refreshAccount() {
+    if (!session?.user?.id) return;
+
+    const data = await fetchAccount(
+      session.user.id
+    );
+
+    applyAccount(data);
+  }
 
   useEffect(() => {
     let cancelled = false;
 
-    async function checkAdmin() {
-      if (!session?.user) {
-        setIsAdmin(false);
-        setPlayers([]);
-        return;
-      }
+    setIsAdmin(false);
+    setIsMainAdmin(false);
+    setPlayers([]);
+    setMyPlayer(null);
+    setCreatedInvite('');
+    setCheckingAdmin(false);
 
+    if (!supabase || !session?.user?.id) return;
+
+    async function initialize() {
       setCheckingAdmin(true);
 
-      const { data, error: rpcError } = await supabase.rpc(
-        'is_league_admin',
-        { p_league_id: LEAGUE_ID }
-      );
+      try {
+        const data = await fetchAccount(
+          session.user.id
+        );
 
-      if (cancelled) return;
-
-      if (rpcError) {
-        setIsAdmin(false);
-        setError(`Yönetici yetkisi kontrol edilemedi: ${rpcError.message}`);
-        setCheckingAdmin(false);
-        return;
-      }
-
-      const admin = data === true;
-      setIsAdmin(admin);
-      setCheckingAdmin(false);
-
-      if (!admin) {
-        setPlayers([]);
-        return;
-      }
-
-      const { data: playerData, error: playerError } = await supabase
-        .from('players')
-        .select('id, first_name, last_name, auth_user_id, is_active, is_guest')
-        .eq('league_id', LEAGUE_ID)
-        .eq('is_active', true)
-        .eq('is_guest', false)
-        .is('auth_user_id', null)
-        .order('first_name', { ascending: true });
-
-      if (cancelled) return;
-
-      if (playerError) {
-        setError(`Oyuncular yüklenemedi: ${playerError.message}`);
-      } else {
-        setPlayers(playerData || []);
+        if (!cancelled) {
+          applyAccount(data);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            `Hesap bilgileri yüklenemedi: ${err.message}`
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setCheckingAdmin(false);
+        }
       }
     }
 
-    checkAdmin();
+    initialize();
 
     return () => {
       cancelled = true;
     };
-  }, [session]);
+  }, [session?.user?.id]);
 
   useEffect(() => {
-    let cancelled = false;
+    if (!supabase) return;
 
-    async function claimInvite() {
-      const params = new URLSearchParams(window.location.search);
-      const inviteCode = params.get('invite');
-      const user = session?.user;
-
-      if (!inviteCode || !user) return;
-
-      const claimKey = `${user.id}:${inviteCode}`;
-
-      if (claimStarted.current === claimKey) return;
-      claimStarted.current = claimKey;
-
-      setLoading(true);
-      setError('');
-      setMessage('Davet kodu kontrol ediliyor...');
-
-      try {
-        if (!user.email_confirmed_at) {
-          setMessage('Devam etmek için e-posta adresinizi doğrulamalısınız.');
-          return;
+    const { data } =
+      supabase.auth.onAuthStateChange(event => {
+        if (event === 'PASSWORD_RECOVERY') {
+          setPassword('');
+          setMode('update');
         }
+      });
 
-        const codeHash = await hashCode(inviteCode);
+    return () => {
+      data.subscription.unsubscribe();
+    };
+  }, []);
 
-        const { error: claimError } = await supabase.rpc(
-          'claim_player_registration_invite',
-          { p_code_hash: codeHash }
+  async function runAction(action) {
+    if (!supabase || loading) return;
+
+    setLoading(true);
+    setError('');
+    setMessage('');
+
+    try {
+      await action();
+    } catch (err) {
+      setError(
+        err.message || 'İşlem tamamlanamadı.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function changeMode(nextMode) {
+    setMode(nextMode);
+    setPassword('');
+    setError('');
+    setMessage('');
+  }
+
+  async function handleLogin(event) {
+    event.preventDefault();
+
+    await runAction(async () => {
+      if (inviteInput.trim()) {
+        const url = new URL(window.location.href);
+
+        url.searchParams.set(
+          'invite',
+          inviteInput.trim()
         );
-
-        if (cancelled) return;
-
-        if (claimError) {
-          setError(`Hesap eşleştirilemedi: ${claimError.message}`);
-          setMessage('');
-          claimStarted.current = '';
-          return;
-        }
-
-        params.delete('invite');
-        const remainingQuery = params.toString();
 
         window.history.replaceState(
           {},
           '',
-          `${window.location.pathname}${remainingQuery ? `?${remainingQuery}` : ''}`
+          url.pathname + url.search + url.hash
         );
-
-        setInviteInput('');
-        setMode('login');
-        setMessage('Oyuncu hesabınız başarıyla eşleştirildi.');
-      } catch (claimException) {
-        if (!cancelled) {
-          setError(claimException.message || 'Davet işlemi tamamlanamadı.');
-          setMessage('');
-          claimStarted.current = '';
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
       }
-    }
 
-    claimInvite();
+      checkResult(
+        await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password
+        })
+      );
 
-    return () => {
-      cancelled = true;
-    };
-  }, [session]);
-
-  async function handleLogin(event) {
-    event.preventDefault();
-    setLoading(true);
-    setError('');
-    setMessage('');
-
-    const { error: loginError } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
+      setPassword('');
+      setMessage('Giriş başarılı.');
     });
-
-    if (loginError) {
-      setError(loginError.message);
-    }
-
-    setLoading(false);
   }
 
   async function handleRegister(event) {
     event.preventDefault();
-    setLoading(true);
-    setError('');
-    setMessage('');
 
-    if (!inviteInput.trim()) {
-      setError('Kayıt olmak için davet kodu gereklidir.');
-      setLoading(false);
-      return;
-    }
+    await runAction(async () => {
+      const code = inviteInput.trim();
 
-    if (password.length < 8) {
-      setError('Şifre en az 8 karakter olmalıdır.');
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const redirectUrl = new URL(window.location.origin);
-      redirectUrl.searchParams.set('invite', inviteInput.trim());
-
-      const { data, error: registerError } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          emailRedirectTo: redirectUrl.toString(),
-        },
-      });
-
-      if (registerError) {
-        setError(registerError.message);
-      } else if (data.session) {
-        setMessage('Hesap oluşturuldu. Oyuncu eşleştirmesi yapılıyor...');
-      } else {
-        setMessage(
-          'Kayıt oluşturuldu. E-posta adresinize gelen doğrulama bağlantısına tıklayın.'
+      if (!code) {
+        throw new Error(
+          'Kayıt için davet kodu gereklidir.'
         );
       }
-    } catch (registerException) {
-      setError(registerException.message || 'Kayıt işlemi başarısız.');
-    }
 
-    setLoading(false);
-  }
-
-  async function handleForgotPassword(event) {
-    event.preventDefault();
-    setLoading(true);
-    setError('');
-    setMessage('');
-
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(
-      email.trim(),
-      {
-        redirectTo: `${window.location.origin}/?reset=1`,
+      if (password.length < 8) {
+        throw new Error(
+          'Şifre en az 8 karakter olmalıdır.'
+        );
       }
-    );
 
-    if (resetError) {
-      setError(resetError.message);
-    } else {
-      setMessage('Şifre yenileme bağlantısı e-posta adresinize gönderildi.');
-    }
+      const redirectUrl =
+        new URL(window.location.origin);
 
-    setLoading(false);
-  }
+      redirectUrl.searchParams.set(
+        'invite',
+        code
+      );
 
-  async function handleUpdatePassword(event) {
-    event.preventDefault();
-    setLoading(true);
-    setError('');
-    setMessage('');
+      const currentUrl =
+        new URL(window.location.href);
 
-    if (password.length < 8) {
-      setError('Şifre en az 8 karakter olmalıdır.');
-      setLoading(false);
-      return;
-    }
-
-    const { error: updateError } = await supabase.auth.updateUser({
-      password,
-    });
-
-    if (updateError) {
-      setError(updateError.message);
-    } else {
-      setMessage('Şifreniz başarıyla güncellendi.');
-      setPassword('');
-      setMode('login');
-
-      const params = new URLSearchParams(window.location.search);
-      params.delete('reset');
-      const remainingQuery = params.toString();
+      currentUrl.searchParams.set(
+        'invite',
+        code
+      );
 
       window.history.replaceState(
         {},
         '',
-        `${window.location.pathname}${remainingQuery ? `?${remainingQuery}` : ''}`
+        currentUrl.pathname +
+        currentUrl.search +
+        currentUrl.hash
       );
+
+      const data = checkResult(
+        await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: {
+            emailRedirectTo:
+              redirectUrl.toString()
+          }
+        })
+      );
+
+      setPassword('');
+
+      if (data.session) {
+        setMessage(
+          'Hesap oluşturuldu. Davet eşleştirmesi yapılacak.'
+        );
+      } else {
+        setMessage(
+          'E-posta adresine gönderilen doğrulama bağlantısını aç.'
+        );
+      }
+    });
+  }
+
+  async function claimInvite(code) {
+    if (
+      !session?.user ||
+      !code ||
+      !supabase
+    ) return;
+
+    const claimKey =
+      `${session.user.id}:${code}`;
+
+    if (claimStarted.current === claimKey) {
+      return;
     }
 
-    setLoading(false);
+    claimStarted.current = claimKey;
+
+    setLoading(true);
+    setError('');
+    setMessage(
+      'Oyuncu hesabı eşleştiriliyor…'
+    );
+
+    try {
+      if (!session.user.email_confirmed_at) {
+        throw new Error(
+          'Önce e-posta adresini doğrulamalısın.'
+        );
+      }
+
+      const codeHash = await hashCode(code);
+
+      checkResult(
+        await supabase.rpc(
+          'claim_player_registration_invite',
+          {
+            p_code_hash: codeHash
+          }
+        )
+      );
+
+      removeQueryParameter('invite');
+
+      setInviteInput('');
+      setMode('login');
+
+      setMessage(
+        'Oyuncu hesabın başarıyla eşleştirildi.'
+      );
+
+      try {
+        await refreshAccount();
+
+        if (onProfileChanged) {
+          await onProfileChanged();
+        }
+      } catch (refreshError) {
+        setError(
+          'Hesap eşleştirildi ancak bilgiler yenilenemedi. Sayfayı yenile.'
+        );
+      }
+    } catch (err) {
+      claimStarted.current = '';
+
+      setMessage('');
+      setError(
+        `Hesap eşleştirilemedi: ${err.message}`
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (
+      !session?.user?.id ||
+      !session.user.email_confirmed_at ||
+      mode === 'update'
+    ) return;
+
+    const code = new URLSearchParams(
+      window.location.search
+    ).get('invite');
+
+    if (code) {
+      claimInvite(code);
+    }
+  }, [
+    session?.user?.id,
+    session?.user?.email_confirmed_at,
+    mode
+  ]);
+
+  async function handleForgotPassword(event) {
+    event.preventDefault();
+
+    await runAction(async () => {
+      checkResult(
+        await supabase.auth.resetPasswordForEmail(
+          email.trim(),
+          {
+            redirectTo:
+              `${window.location.origin}/?reset=1`
+          }
+        )
+      );
+
+      setMessage(
+        'Şifre yenileme talebi gönderildi. E-posta kutunu kontrol et.'
+      );
+    });
+  }
+
+  async function handleUpdatePassword(event) {
+    event.preventDefault();
+
+    await runAction(async () => {
+      if (!session?.user) {
+        throw new Error(
+          'Geçerli şifre yenileme oturumu bulunamadı.'
+        );
+      }
+
+      if (password.length < 8) {
+        throw new Error(
+          'Şifre en az 8 karakter olmalıdır.'
+        );
+      }
+
+      checkResult(
+        await supabase.auth.updateUser({
+          password
+        })
+      );
+
+      removeQueryParameter('reset');
+
+      setPassword('');
+      setMode('login');
+
+      setMessage(
+        'Şifren başarıyla güncellendi.'
+      );
+    });
   }
 
   async function handleCreateInvite(event) {
     event.preventDefault();
-    setLoading(true);
-    setError('');
-    setMessage('');
-    setCreatedInvite('');
 
-    if (!isAdmin) {
-      setError('Bu işlem için yönetici yetkisi gereklidir.');
-      setLoading(false);
-      return;
-    }
+    await runAction(async () => {
+      if (!isAdmin) {
+        throw new Error(
+          'Yönetici yetkisi gereklidir.'
+        );
+      }
 
-    if (!selectedPlayer) {
-      setError('Lütfen bir oyuncu seçin.');
-      setLoading(false);
-      return;
-    }
+      if (
+        !selectedPlayer ||
+        !inviteEmail.trim()
+      ) {
+        throw new Error(
+          'Oyuncu ve e-posta adresi zorunludur.'
+        );
+      }
 
-    if (!inviteEmail.trim()) {
-      setError('Oyuncunun e-posta adresini girin.');
-      setLoading(false);
-      return;
-    }
+      setCreatedInvite('');
 
-    try {
       const rawCode = makeInviteCode();
-      const codeHash = await hashCode(rawCode);
 
-      const { error: inviteError } = await supabase.rpc(
-        'create_player_registration_invite',
-        {
-          p_player_id: selectedPlayer,
-          p_email: inviteEmail.trim(),
-          p_code_hash: codeHash,
-        }
+      const codeHash =
+        await hashCode(rawCode);
+
+      checkResult(
+        await supabase.rpc(
+          'create_player_registration_invite',
+          {
+            p_player_id: selectedPlayer,
+            p_email: inviteEmail.trim(),
+            p_code_hash: codeHash
+          }
+        )
       );
 
-      if (inviteError) {
-        setError(inviteError.message);
-      } else {
-        const link = new URL(window.location.origin);
-        link.searchParams.set('invite', rawCode);
+      const link =
+        new URL(window.location.origin);
 
-        setCreatedInvite(link.toString());
-        setMessage('Davet bağlantısı oluşturuldu. Bağlantıyı oyuncuya iletin.');
-        setSelectedPlayer('');
-        setInviteEmail('');
-      }
-    } catch (inviteException) {
-      setError(inviteException.message || 'Davet oluşturulamadı.');
-    }
+      link.searchParams.set(
+        'invite',
+        rawCode
+      );
 
-    setLoading(false);
+      setCreatedInvite(link.toString());
+      setSelectedPlayer('');
+      setInviteEmail('');
+
+      setMessage(
+        'Davet bağlantısı oluşturuldu. İlgili oyuncuya iletebilirsin.'
+      );
+    });
   }
 
   async function copyInvite() {
     try {
-      await navigator.clipboard.writeText(createdInvite);
-      setMessage('Davet bağlantısı kopyalandı.');
+      await navigator.clipboard.writeText(
+        createdInvite
+      );
+
+      setError('');
+      setMessage(
+        'Davet bağlantısı kopyalandı.'
+      );
     } catch {
-      setError('Bağlantı otomatik kopyalanamadı. Bağlantıyı seçip kopyalayın.');
+      setError(
+        'Otomatik kopyalama yapılamadı. Bağlantıyı seçerek kopyala.'
+      );
     }
   }
 
-  const inputStyle = {
-    width: '100%',
-    padding: '12px',
-    borderRadius: '8px',
-    border: '1px solid #34445f',
-    background: '#101d33',
-    color: '#fff',
-    boxSizing: 'border-box',
-    fontSize: '15px',
-  };
+  async function handleSignOut() {
+    await runAction(async () => {
+      if (onSignOut) {
+        await onSignOut();
+      } else {
+        checkResult(
+          await supabase.auth.signOut()
+        );
+      }
 
-  const buttonStyle = {
-    width: '100%',
-    padding: '12px',
-    border: 'none',
-    borderRadius: '8px',
-    background: '#e63946',
-    color: '#fff',
-    fontWeight: 700,
-    fontSize: '15px',
-    cursor: 'pointer',
-    opacity: loading ? 0.6 : 1,
-  };
+      setPassword('');
+      setInviteInput('');
+      setCreatedInvite('');
+      setMyPlayer(null);
+      setIsAdmin(false);
+      setIsMainAdmin(false);
 
-  const secondaryButtonStyle = {
-    ...buttonStyle,
-    background: '#263954',
-  };
+      claimStarted.current = '';
 
-  if (session?.user) {
+      removeQueryParameter('invite');
+      removeQueryParameter('reset');
+
+      setMode('login');
+    });
+  }
+
+  function renderMessages() {
     return (
-      <section
-        style={{
-          background: '#172943',
-          color: '#fff',
-          padding: '18px',
-          borderRadius: '12px',
-          marginTop: '16px',
-        }}
-      >
-        <h3 style={{ marginTop: 0 }}>Hesap Bilgileri</h3>
-
-        <p style={{ overflowWrap: 'anywhere' }}>
-          Giriş yapılan hesap: <strong>{session.user.email}</strong>
-        </p>
-
-        {checkingAdmin ? (
-          <p>Yönetici yetkisi kontrol ediliyor...</p>
-        ) : isAdmin ? (
-          <>
-            <p style={{ color: '#7ee0a3' }}>
-              Yönetici yetkisi doğrulandı.
-            </p>
-
-            <h3>Davet Bağlantısı Oluştur</h3>
-
-            <form onSubmit={handleCreateInvite}>
-              <label
-                htmlFor="invite-player"
-                style={{ display: 'block', marginBottom: '6px' }}
-              >
-                Oyuncu
-              </label>
-
-              <select
-                id="invite-player"
-                value={selectedPlayer}
-                onChange={(event) => setSelectedPlayer(event.target.value)}
-                style={{ ...inputStyle, marginBottom: '12px' }}
-                required
-              >
-                <option value="">Oyuncu seçin</option>
-                {players.map((player) => (
-                  <option key={player.id} value={player.id}>
-                    {player.first_name} {player.last_name}
-                  </option>
-                ))}
-              </select>
-
-              <label
-                htmlFor="invite-email"
-                style={{ display: 'block', marginBottom: '6px' }}
-              >
-                Oyuncunun e-posta adresi
-              </label>
-
-              <input
-                id="invite-email"
-                type="email"
-                value={inviteEmail}
-                onChange={(event) => setInviteEmail(event.target.value)}
-                placeholder="ornek@mail.com"
-                style={{ ...inputStyle, marginBottom: '12px' }}
-                required
-              />
-
-              <button type="submit" disabled={loading} style={buttonStyle}>
-                {loading ? 'Oluşturuluyor...' : 'Davet Bağlantısı Oluştur'}
-              </button>
-            </form>
-
-            {players.length === 0 && (
-              <p>Davete uygun, hesabı eşleştirilmemiş aktif oyuncu bulunamadı.</p>
-            )}
-
-            {createdInvite && (
-              <div style={{ marginTop: '14px' }}>
-                <p>Davet bağlantısı:</p>
-                <input
-                  readOnly
-                  value={createdInvite}
-                  onFocus={(event) => event.target.select()}
-                  style={inputStyle}
-                />
-                <button
-                  type="button"
-                  onClick={copyInvite}
-                  style={{ ...secondaryButtonStyle, marginTop: '8px' }}
-                >
-                  Bağlantıyı Kopyala
-                </button>
-              </div>
-            )}
-          </>
-        ) : (
-          <p>Bu hesapta yönetici yetkisi bulunmuyor.</p>
+      <>
+        {message && (
+          <div
+            className="notice success"
+            role="status"
+          >
+            {message}
+          </div>
         )}
 
-        {message && <p style={{ color: '#7ee0a3' }}>{message}</p>}
-        {error && <p style={{ color: '#ff8585' }}>{error}</p>}
+        {error && (
+          <div
+            className="notice warning"
+            role="alert"
+          >
+            {error}
+          </div>
+        )}
+      </>
+    );
+  }
 
-        <button
-          type="button"
-          onClick={onSignOut}
-          style={{ ...secondaryButtonStyle, marginTop: '14px' }}
-        >
-          Çıkış Yap
-        </button>
+  if (!supabase) {
+    return (
+      <section className="panel">
+        <h2>Hesap işlemleri</h2>
+
+        <p>
+          Supabase bağlantısı yapılandırılmadı.
+        </p>
       </section>
     );
   }
 
+  if (mode === 'update') {
+    return (
+      <section className="panel">
+        <h2>Yeni şifre belirle</h2>
+
+        {!session?.user ? (
+          <>
+            <p>
+              Şifre yenileme oturumu
+              bekleniyor veya bağlantının
+              süresi dolmuş olabilir.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => {
+                removeQueryParameter('reset');
+                changeMode('forgot');
+              }}
+            >
+              Yeni şifre bağlantısı iste
+            </button>
+          </>
+        ) : (
+          <form onSubmit={handleUpdatePassword}>
+            <label>
+              Yeni şifre
+
+              <input
+                type="password"
+                value={password}
+                minLength={8}
+                autoComplete="new-password"
+                onChange={e =>
+                  setPassword(e.target.value)
+                }
+                required
+              />
+            </label>
+
+            <button
+              type="submit"
+              className="primary"
+              disabled={loading}
+            >
+              {loading
+                ? 'Güncelleniyor…'
+                : 'Şifreyi güncelle'}
+            </button>
+          </form>
+        )}
+
+        {renderMessages()}
+      </section>
+    );
+  }
+
+  if (session?.user) {
+    return (
+      <section className="panel">
+        <h2>Hesap bilgilerim</h2>
+
+        <article className="tile">
+          <span>E-posta adresi</span>
+
+          <p style={{ overflowWrap: 'anywhere' }}>
+            <strong>
+              {session.user.email}
+            </strong>
+          </p>
+
+          {checkingAdmin ? (
+            <p>Yetkiler kontrol ediliyor…</p>
+          ) : (
+            <>
+              <p>
+                Hesap türü:
+                {' '}
+                <strong>
+                  {isMainAdmin
+                    ? 'Ana yönetici'
+                    : isAdmin
+                      ? 'Yardımcı yönetici'
+                      : myPlayer?.is_active
+                        ? 'Lig oyuncusu'
+                        : 'Üyelik doğrulanmadı'}
+                </strong>
+              </p>
+
+              {myPlayer && (
+                <p>
+                  Oyuncu:
+                  {' '}
+                  {myPlayer.first_name}
+                  {' '}
+                  {myPlayer.last_name}
+                </p>
+              )}
+
+              {myPlayer && (
+                <p>
+                  Durum:
+                  {' '}
+                  {myPlayer.is_active
+                    ? 'Aktif'
+                    : 'Pasif'}
+                </p>
+              )}
+            </>
+          )}
+        </article>
+
+        {!checkingAdmin && !myPlayer && (
+          <section className="panel">
+            <h3>Oyuncu hesabını eşleştir</h3>
+
+            <form
+              onSubmit={event => {
+                event.preventDefault();
+                claimInvite(inviteInput.trim());
+              }}
+            >
+              <label>
+                Davet kodu
+
+                <input
+                  value={inviteInput}
+                  onChange={e =>
+                    setInviteInput(e.target.value)
+                  }
+                  required
+                />
+              </label>
+
+              <button
+                type="submit"
+                className="primary"
+                disabled={
+                  loading ||
+                  !inviteInput.trim()
+                }
+              >
+                Hesabı eşleştir
+              </button>
+            </form>
+          </section>
+        )}
+
+        {isAdmin && (
+          <section className="panel">
+            <h3>Oyuncu daveti oluştur</h3>
+
+            {players.length === 0 ? (
+              <div className="empty">
+                Davete uygun aktif oyuncu
+                bulunmuyor.
+              </div>
+            ) : (
+              <form
+                onSubmit={handleCreateInvite}
+              >
+                <label>
+                  Oyuncu
+
+                  <select
+                    value={selectedPlayer}
+                    onChange={e =>
+                      setSelectedPlayer(
+                        e.target.value
+                      )
+                    }
+                    required
+                  >
+                    <option value="">
+                      Oyuncu seç
+                    </option>
+
+                    {players.map(player => (
+                      <option
+                        key={player.id}
+                        value={player.id}
+                      >
+                        {player.first_name}
+                        {' '}
+                        {player.last_name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label>
+                  Oyuncunun e-posta adresi
+
+                  <input
+                    type="email"
+                    value={inviteEmail}
+                    onChange={e =>
+                      setInviteEmail(
+                        e.target.value
+                      )
+                    }
+                    required
+                  />
+                </label>
+
+                <button
+                  type="submit"
+                  className="primary"
+                  disabled={loading}
+                >
+                  Davet bağlantısı oluştur
+                </button>
+              </form>
+            )}
+
+            {createdInvite && (
+              <div className="notice">
+                <p>
+                  Oluşturulan davet bağlantısı
+                </p>
+
+                <input
+                  readOnly
+                  value={createdInvite}
+                  onFocus={e =>
+                    e.target.select()
+                  }
+                  style={{ width: '100%' }}
+                />
+
+                <button
+                  type="button"
+                  onClick={copyInvite}
+                >
+                  Bağlantıyı kopyala
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+
+        {renderMessages()}
+
+        <div className="actions">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() =>
+              runAction(async () => {
+                await refreshAccount();
+                setMessage(
+                  'Hesap bilgileri yenilendi.'
+                );
+              })
+            }
+          >
+            Hesap bilgilerini yenile
+          </button>
+
+          <button
+            type="button"
+            disabled={loading}
+            onClick={handleSignOut}
+          >
+            Çıkış yap
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  const titles = {
+    login: 'Üye girişi',
+    register: 'Oyuncu hesabı oluştur',
+    forgot: 'Şifremi unuttum'
+  };
+
   return (
-    <section
-      style={{
-        background: '#172943',
-        color: '#fff',
-        padding: '18px',
-        borderRadius: '12px',
-        marginTop: '16px',
-      }}
-    >
-      <h3 style={{ marginTop: 0 }}>
-        {mode === 'login' && 'Üye Girişi'}
-        {mode === 'register' && 'Oyuncu Kaydı'}
-        {mode === 'forgot' && 'Şifremi Unuttum'}
-        {mode === 'update' && 'Yeni Şifre Belirle'}
-      </h3>
+    <section className="panel">
+      <h2>{titles[mode] || 'Üye girişi'}</h2>
 
       <form
         onSubmit={
-          mode === 'login'
-            ? handleLogin
-            : mode === 'register'
-              ? handleRegister
-              : mode === 'forgot'
-                ? handleForgotPassword
-                : handleUpdatePassword
+          mode === 'register'
+            ? handleRegister
+            : mode === 'forgot'
+              ? handleForgotPassword
+              : handleLogin
         }
       >
-        {(mode === 'login' ||
-          mode === 'register' ||
-          mode === 'forgot') && (
-          <>
-            <label
-              htmlFor="auth-email"
-              style={{ display: 'block', marginBottom: '6px' }}
-            >
-              E-posta
-            </label>
-            <input
-              id="auth-email"
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              autoComplete="email"
-              placeholder="E-posta adresiniz"
-              style={{ ...inputStyle, marginBottom: '12px' }}
-              required
-            />
-          </>
-        )}
+        <label>
+          E-posta adresi
+
+          <input
+            type="email"
+            value={email}
+            autoComplete="email"
+            onChange={e =>
+              setEmail(e.target.value)
+            }
+            required
+          />
+        </label>
 
         {mode === 'register' && (
-          <>
-            <label
-              htmlFor="auth-invite"
-              style={{ display: 'block', marginBottom: '6px' }}
-            >
-              Davet Kodu
-            </label>
+          <label>
+            Davet kodu
+
             <input
-              id="auth-invite"
               value={inviteInput}
-              onChange={(event) => setInviteInput(event.target.value)}
-              placeholder="Size gönderilen davet kodu"
-              style={{ ...inputStyle, marginBottom: '12px' }}
+              onChange={e =>
+                setInviteInput(e.target.value)
+              }
               required
             />
-          </>
+          </label>
         )}
 
-        {(mode === 'login' ||
-          mode === 'register' ||
-          mode === 'update') && (
-          <>
-            <label
-              htmlFor="auth-password"
-              style={{ display: 'block', marginBottom: '6px' }}
-            >
-              {mode === 'update' ? 'Yeni Şifre' : 'Şifre'}
-            </label>
+        {mode !== 'forgot' && (
+          <label>
+            Şifre
+
             <input
-              id="auth-password"
               type="password"
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete={
-                mode === 'login'
-                  ? 'current-password'
-                  : 'new-password'
+              minLength={
+                mode === 'register'
+                  ? 8
+                  : undefined
               }
-              placeholder="En az 8 karakter"
-              style={{ ...inputStyle, marginBottom: '12px' }}
-              minLength={8}
+              autoComplete={
+                mode === 'register'
+                  ? 'new-password'
+                  : 'current-password'
+              }
+              onChange={e =>
+                setPassword(e.target.value)
+              }
               required
             />
-          </>
+          </label>
         )}
 
-        <button type="submit" disabled={loading} style={buttonStyle}>
+        <button
+          type="submit"
+          className="primary"
+          disabled={loading}
+        >
           {loading
-            ? 'Lütfen bekleyin...'
-            : mode === 'login'
-              ? 'Giriş Yap'
-              : mode === 'register'
-                ? 'Kayıt Ol'
-                : mode === 'forgot'
-                  ? 'Şifre Yenileme Bağlantısı Gönder'
-                  : 'Şifreyi Güncelle'}
+            ? 'İşleniyor…'
+            : mode === 'register'
+              ? 'Kayıt ol'
+              : mode === 'forgot'
+                ? 'Şifre yenileme bağlantısı gönder'
+                : 'Giriş yap'}
         </button>
       </form>
 
-      {mode === 'login' && (
-        <div style={{ display: 'grid', gap: '8px', marginTop: '12px' }}>
+      <div className="actions">
+        {mode === 'login' ? (
+          <>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() =>
+                changeMode('register')
+              }
+            >
+              Oyuncu hesabı oluştur
+            </button>
+
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() =>
+                changeMode('forgot')
+              }
+            >
+              Şifremi unuttum
+            </button>
+          </>
+        ) : (
           <button
             type="button"
-            onClick={() => {
-              setMode('register');
-              setError('');
-              setMessage('');
-            }}
-            style={secondaryButtonStyle}
+            disabled={loading}
+            onClick={() =>
+              changeMode('login')
+            }
           >
-            Davet Koduyla Kayıt Ol
+            Giriş ekranına dön
           </button>
+        )}
+      </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setMode('forgot');
-              setError('');
-              setMessage('');
-            }}
-            style={secondaryButtonStyle}
-          >
-            Şifremi Unuttum
-          </button>
-        </div>
-      )}
-
-      {mode !== 'login' && mode !== 'update' && (
-        <button
-          type="button"
-          onClick={() => {
-            setMode('login');
-            setError('');
-            setMessage('');
-          }}
-          style={{ ...secondaryButtonStyle, marginTop: '8px' }}
-        >
-          Giriş Ekranına Dön
-        </button>
-      )}
-
-      {message && <p style={{ color: '#7ee0a3' }}>{message}</p>}
-      {error && <p style={{ color: '#ff8585' }}>{error}</p>}
+      {renderMessages()}
     </section>
   );
 }
