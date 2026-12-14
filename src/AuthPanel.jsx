@@ -68,6 +68,9 @@ export default function AuthPanel({
   const [selectedPlayer, setSelectedPlayer] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
   const [createdInvite, setCreatedInvite] = useState('');
+  const [inviteHistory, setInviteHistory] = useState([]);
+  const [inviteNames, setInviteNames] = useState({});
+  const [inviteHistoryError, setInviteHistoryError] = useState('');
 
   const [isAdmin, setIsAdmin] = useState(false);
   const [isMainAdmin, setIsMainAdmin] = useState(false);
@@ -200,6 +203,50 @@ export default function AuthPanel({
       data.subscription.unsubscribe();
     };
   }, []);
+
+  async function fetchInviteHistory() {
+    const [history, names] = await Promise.all([
+      supabase.rpc('get_player_registration_invites', { p_league_id: LEAGUE_ID }),
+      supabase.from('players').select('id,first_name,last_name').eq('league_id', LEAGUE_ID)
+    ]);
+    return {
+      history: checkResult(history) || [],
+      names: Object.fromEntries((checkResult(names) || []).map(p => [p.id, p.first_name + ' ' + p.last_name]))
+    };
+  }
+
+  async function refreshInviteHistory() {
+    try {
+      const data = await fetchInviteHistory();
+      setInviteHistory(data.history);
+      setInviteNames(data.names);
+      setInviteHistoryError('');
+    } catch (err) {
+      setInviteHistoryError('Davetler yüklenemedi: ' + err.message);
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    setInviteHistory([]); setInviteNames({}); setInviteHistoryError('');
+    if (!session?.user?.id || !isAdmin) return;
+    fetchInviteHistory().then(data => {
+      if (!cancelled) { setInviteHistory(data.history); setInviteNames(data.names); }
+    }).catch(err => {
+      if (!cancelled) setInviteHistoryError('Davetler yüklenemedi: ' + err.message);
+    });
+    return () => { cancelled = true; };
+  }, [session?.user?.id, isAdmin]);
+
+  async function revokeInvite(playerId) {
+    if (!isAdmin || loading || !window.confirm('Bu oyuncunun bekleyen davetleri geçersiz kılınsın mı?')) return;
+    await runAction(async () => {
+      const count = checkResult(await supabase.rpc('revoke_player_registration_invite', { p_player_id: playerId }));
+      setCreatedInvite('');
+      await refreshInviteHistory();
+      setMessage(count > 0 ? 'Davet iptal edildi.' : 'Geçerli bekleyen davet bulunamadı.');
+    });
+  }
 
   async function runAction(action) {
     if (!supabase || loading) return;
@@ -517,6 +564,7 @@ export default function AuthPanel({
       setCreatedInvite(link.toString());
       setSelectedPlayer('');
       setInviteEmail('');
+      await refreshInviteHistory();
 
       setMessage(
         'Davet bağlantısı oluşturuldu. İlgili oyuncuya iletebilirsin.'
@@ -841,6 +889,21 @@ export default function AuthPanel({
                 </button>
               </div>
             )}
+            <h3>Kayıt davetleri</h3>
+            <button type="button" disabled={loading} onClick={() => runAction(refreshInviteHistory)}>Davetleri yenile</button>
+            {inviteHistoryError && <p role="alert">{inviteHistoryError}</p>}
+            {!inviteHistoryError && inviteHistory.length === 0 && <p>Henüz davet kaydı bulunmuyor.</p>}
+            {inviteHistory.map(invite => (
+              <article className="tile" key={invite.invite_id}>
+                <strong>{inviteNames[invite.player_id] || 'Oyuncu'}</strong>
+                <p>{invite.email}</p>
+                <p>{invite.invite_status === 'used' ? 'Kullanıldı' : invite.invite_status === 'pending' && new Date(invite.expires_at) > new Date() ? 'Bekliyor' : 'Süresi doldu / iptal edildi'}</p>
+                <p>Son geçerlilik: {new Date(invite.expires_at).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' })}</p>
+                {invite.invite_status === 'pending' && new Date(invite.expires_at) > new Date() && (
+                  <button type="button" className="danger" disabled={loading} onClick={() => revokeInvite(invite.player_id)}>Daveti iptal et</button>
+                )}
+              </article>
+            ))}
           </section>
         )}
 
@@ -853,6 +916,7 @@ export default function AuthPanel({
             onClick={() =>
               runAction(async () => {
                 await refreshAccount();
+                if (onProfileChanged) await onProfileChanged();
                 setMessage(
                   'Hesap bilgileri yenilendi.'
                 );
