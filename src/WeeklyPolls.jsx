@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
@@ -46,8 +46,18 @@ export default function WeeklyPolls({
   const [responses, setResponses] = useState([]);
   const [players, setPlayers] = useState([]);
   const [matches, setMatches] = useState([]);
+  const [periods, setPeriods] = useState([]);
+  const [liveStatus, setLiveStatus] = useState('connecting');
+  const [clock, setClock] = useState(Date.now());
+  const detailRequest = useRef(0);
+  const dataRequest = useRef(0);
+  const selectedRef = useRef('');
+  const userRef = useRef(session?.user?.id);
+
   const [bonuses, setBonuses] = useState([]);
   const [selectedPoll, setSelectedPoll] = useState('');
+  selectedRef.current = selectedPoll;
+  userRef.current = session?.user?.id;
   const [league, setLeague] = useState(null);
   const [editing, setEditing] = useState(false);
   const [adminForm, setAdminForm] = useState(null);
@@ -72,7 +82,7 @@ export default function WeeklyPolls({
       supabase
         .from('matches')
         .select(
-          'id, match_date, start_time, status, team_a_name, team_b_name'
+          'id, match_date, start_time, status, team_a_name, team_b_name, season_id, score_a, score_b'
         )
         .eq('league_id', LEAGUE_ID)
         .order('match_date', { ascending: false }),
@@ -83,20 +93,27 @@ export default function WeeklyPolls({
           'weekly_player_limit, weekly_poll_day, weekly_poll_time, attendance_bonus_points'
         )
         .eq('id', LEAGUE_ID)
-        .single()
+        .single(),
+
+      supabase.from('league_periods')
+        .select('id, name, status, start_date, end_date')
+        .eq('league_id', LEAGUE_ID)
+        .order('created_at', { ascending: false })
     ]);
 
     const [
       pollData,
       playerData,
       matchData,
-      leagueData
+      leagueData,
+      periodData
     ] = results.map(checkResult);
 
     return {
       polls: pollData || [],
       players: playerData || [],
       matches: matchData || [],
+      periods: periodData || [],
       league: leagueData
     };
   }
@@ -106,6 +123,7 @@ export default function WeeklyPolls({
     setPlayers(data.players);
     setMatches(data.matches);
     setLeague(data.league);
+    setPeriods(data.periods);
 
     setSelectedPoll(previous =>
       data.polls.some(poll => poll.id === previous)
@@ -115,7 +133,10 @@ export default function WeeklyPolls({
   }
 
   async function refresh() {
-    applyData(await fetchData());
+    const request = ++dataRequest.current;
+    const userId = userRef.current;
+    const data = await fetchData();
+    if (request === dataRequest.current && userId === userRef.current) applyData(data);
   }
 
   async function fetchPollDetails(pollId) {
@@ -142,9 +163,13 @@ export default function WeeklyPolls({
   }
 
   async function refreshDetails(pollId) {
+    const request = ++detailRequest.current;
+    const userId = userRef.current;
     const data = await fetchPollDetails(pollId);
-    setResponses(data.responses);
-    setBonuses(data.bonuses);
+    if (request === detailRequest.current && selectedRef.current === pollId && userRef.current === userId) {
+      setResponses(data.responses);
+      setBonuses(data.bonuses);
+    }
   }
 
   useEffect(() => {
@@ -153,6 +178,9 @@ export default function WeeklyPolls({
     setPolls([]);
     setPlayers([]);
     setMatches([]);
+    setPeriods([]);
+    ++dataRequest.current;
+    ++detailRequest.current;
     setResponses([]);
     setBonuses([]);
     setSelectedPoll('');
@@ -168,11 +196,7 @@ export default function WeeklyPolls({
       setLoading(true);
 
       try {
-        const data = await fetchData();
-
-        if (!cancelled) {
-          applyData(data);
-        }
+        await refresh();
       } catch (error) {
         if (!cancelled) {
           setMessage(
@@ -188,6 +212,7 @@ export default function WeeklyPolls({
 
     return () => {
       cancelled = true;
+      ++dataRequest.current;
     };
   }, [session?.user?.id]);
 
@@ -205,12 +230,7 @@ export default function WeeklyPolls({
 
     async function initializeDetails() {
       try {
-        const data = await fetchPollDetails(selectedPoll);
-
-        if (!cancelled) {
-          setResponses(data.responses);
-          setBonuses(data.bonuses);
-        }
+        await refreshDetails(selectedPoll);
       } catch (error) {
         if (!cancelled) {
           setMessage(error.message);
@@ -222,8 +242,49 @@ export default function WeeklyPolls({
 
     return () => {
       cancelled = true;
+      ++detailRequest.current;
     };
   }, [selectedPoll, session?.user?.id]);
+
+  useEffect(() => {
+    if (!supabase || !session?.user?.id) return;
+    let active = true;
+    let timer;
+    const sync = () => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        if (!active) return;
+        try {
+          await refresh();
+          if (active && selectedRef.current) await refreshDetails(selectedRef.current);
+        } catch {
+          if (active) setLiveStatus('error');
+        }
+      }, 200);
+    };
+    setLiveStatus('connecting');
+    const channel = supabase.channel(`epp-polls-${session.user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'weekly_polls', filter: `league_id=eq.${LEAGUE_ID}` }, sync)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'weekly_poll_responses' }, sync)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_bonuses' }, sync)
+      .subscribe(status => {
+        if (!active) return;
+        setLiveStatus(status === 'SUBSCRIBED' ? 'live' : 'error');
+        if (status === 'SUBSCRIBED') sync();
+      });
+    // A missed event or reconnect is recovered by a periodic refresh.
+    const interval = setInterval(sync, 30000);
+    const tick = setInterval(() => setClock(Date.now()), 1000);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      clearInterval(interval);
+      clearInterval(tick);
+      ++dataRequest.current;
+      ++detailRequest.current;
+      void supabase.removeChannel(channel);
+    };
+  }, [session?.user?.id]);
 
   const poll = polls.find(
     item => item.id === selectedPoll
@@ -259,10 +320,10 @@ export default function WeeklyPolls({
 
   const isOpen =
     poll?.status === 'open' &&
-    new Date(poll.opens_at).getTime() <= Date.now() &&
+    new Date(poll.opens_at).getTime() <= clock &&
     (
       !poll.closes_at ||
-      new Date(poll.closes_at).getTime() > Date.now()
+      new Date(poll.closes_at).getTime() > clock
     );
 
   function playerName(id) {
@@ -320,6 +381,7 @@ export default function WeeklyPolls({
     setAdminForm({
       player_limit: poll.player_limit,
       match_id: poll.match_id || '',
+      season_id: poll.season_id || '',
       status: poll.status,
       cancellation_reason:
         poll.cancellation_reason || ''
@@ -332,7 +394,8 @@ export default function WeeklyPolls({
   function changeField(field, value) {
     setAdminForm(previous => ({
       ...previous,
-      [field]: value
+      [field]: value,
+      ...(field === 'season_id' ? { match_id: '' } : {})
     }));
   }
 
@@ -378,14 +441,19 @@ export default function WeeklyPolls({
         throw new Error('İptal nedenini seçin.');
       }
 
+      const linkedMatch = matches.find(item => item.id === adminForm.match_id);
+      if (adminForm.match_id && (!linkedMatch || (linkedMatch.season_id || '') !== adminForm.season_id)) {
+        throw new Error('Maç ve anket aynı sezona ait olmalıdır.');
+      }
+      const cancellationReason = adminForm.status === 'cancelled' ? adminForm.cancellation_reason : null;
+
       if (
         latest.bonuses.length > 0 &&
         (
           adminForm.status !== poll.status ||
           (adminForm.match_id || null) !== poll.match_id ||
-          (
-            adminForm.cancellation_reason || null
-          ) !== poll.cancellation_reason
+          (adminForm.season_id || null) !== poll.season_id ||
+          cancellationReason !== poll.cancellation_reason
         )
       ) {
         throw new Error(
@@ -406,6 +474,7 @@ export default function WeeklyPolls({
           .update({
             player_limit: limit,
             match_id: adminForm.match_id || null,
+            season_id: adminForm.season_id || null,
             status: adminForm.status,
             cancellation_reason:
               adminForm.status === 'cancelled'
@@ -542,6 +611,10 @@ export default function WeeklyPolls({
         </p>
       )}
 
+      <p className="muted" role="status">
+        {liveStatus === 'live' ? 'Anlık güncelleme bağlantısı açık.' : 'Anlık bağlantı hazır değil; liste düzenli olarak yenilenir.'}
+      </p>
+
       {message && (
         <div className="notice" role="status">
           {message}
@@ -553,6 +626,9 @@ export default function WeeklyPolls({
           {loading
             ? 'Anketler yükleniyor…'
             : 'Henüz haftalık katılım anketi oluşturulmadı.'}
+          <button type="button" disabled={loading} onClick={async () => {
+            try { await refresh(); } catch (error) { setMessage(error.message); }
+          }}>Listeyi yenile</button>
         </div>
       ) : (
         <>
@@ -579,6 +655,7 @@ export default function WeeklyPolls({
 
           {poll && (
             <>
+              <p>Sezon: {periods.find(period => period.id === poll.season_id)?.name || 'Sezon belirlenmedi'}</p>
               <div className="grid">
                 <article className="tile">
                   <span>Kontenjan</span>
@@ -723,10 +800,20 @@ export default function WeeklyPolls({
                       </label>
 
                       <label>
+                        Sezon
+                        <select value={adminForm.season_id} disabled={loading || bonuses.length > 0}
+                          onChange={e => changeField('season_id', e.target.value)}>
+                          <option value="">Sezon seçilmedi</option>
+                          {periods.map(period => <option key={period.id} value={period.id}>{period.name}</option>)}
+                        </select>
+                      </label>
+                      {bonuses.length > 0 && <p className="muted">Bonus dağıtılmış anketin sezonu, maçı ve sonucu değiştirilemez.</p>}
+                      <label>
                         İlişkili maç
 
                         <select
                           value={adminForm.match_id}
+                          disabled={loading || bonuses.length > 0}
                           onChange={e =>
                             changeField(
                               'match_id',
@@ -738,7 +825,7 @@ export default function WeeklyPolls({
                             Maç seçilmedi
                           </option>
 
-                          {matches.map(match => (
+                          {matches.filter(match => (match.season_id || '') === adminForm.season_id).map(match => (
                             <option
                               key={match.id}
                               value={match.id}
@@ -756,6 +843,7 @@ export default function WeeklyPolls({
 
                         <select
                           value={adminForm.status}
+                          disabled={loading || bonuses.length > 0}
                           onChange={e =>
                             changeField(
                               'status',
@@ -781,6 +869,7 @@ export default function WeeklyPolls({
 
                           <select
                             required
+                            disabled={loading || bonuses.length > 0}
                             value={
                               adminForm.cancellation_reason
                             }
@@ -844,7 +933,8 @@ export default function WeeklyPolls({
                         matches.some(
                           match =>
                             match.id === poll.match_id &&
-                            match.status === 'completed'
+                            match.status === 'completed' &&
+                            match.score_a != null && match.score_b != null
                         )
                       )
                     ) && (
@@ -854,7 +944,7 @@ export default function WeeklyPolls({
                         disabled={loading}
                         onClick={awardBonus}
                       >
-                        Ek katılım bonuslarını kaydet
+                        Eksik ek bonusları kontrol et
                       </button>
                     )}
                 </section>
