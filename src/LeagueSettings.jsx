@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
@@ -36,6 +36,13 @@ export default function LeagueSettings({
   isAdmin = false,
   isMainAdmin = false
 }) {
+  const seasonFormRef = useRef(null);
+  const [admins, setAdmins] = useState([]);
+  const [adminPlayers, setAdminPlayers] = useState([]);
+  const [selectedAdmin, setSelectedAdmin] = useState('');
+  const [adminLoading, setAdminLoading] = useState(false);
+  const [adminMessage, setAdminMessage] = useState('');
+  const [adminDataReady, setAdminDataReady] = useState(false);
   const [league, setLeague] = useState(null);
   const [periods, setPeriods] = useState([]);
   const [seasonForm, setSeasonForm] = useState({
@@ -119,6 +126,112 @@ export default function LeagueSettings({
     };
   }, [session?.user?.id]);
 
+  async function fetchAdminData() {
+    const results = await Promise.all([
+      supabase.from('league_admins')
+        .select('user_id, role')
+        .eq('league_id', LEAGUE_ID),
+      supabase.from('players')
+        .select('id, auth_user_id, first_name, last_name, is_active, is_guest')
+        .eq('league_id', LEAGUE_ID)
+        .order('first_name')
+        .order('last_name')
+    ]);
+    const [adminData, playerData] = results.map(checkResult);
+    return { admins: adminData || [], players: playerData || [] };
+  }
+
+  function applyAdminData(data) {
+    setAdmins(data.admins);
+    setAdminPlayers(data.players);
+    setAdminDataReady(true);
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    setAdmins([]);
+    setAdminPlayers([]);
+    setSelectedAdmin('');
+    setAdminMessage('');
+    setAdminLoading(false);
+    setAdminDataReady(false);
+    if (!supabase || !session?.user?.id || !isMainAdmin) return;
+    setAdminLoading(true);
+    fetchAdminData().then(data => {
+      if (!cancelled) applyAdminData(data);
+    }).catch(error => {
+      if (!cancelled) setAdminMessage(`Yöneticiler yüklenemedi: ${error.message}`);
+    }).finally(() => {
+      if (!cancelled) setAdminLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [session?.user?.id, isMainAdmin]);
+
+  function adminName(userId) {
+    const player = adminPlayers.find(item => item.auth_user_id === userId);
+    return player ? `${player.first_name} ${player.last_name}` : 'Eşleştirilmiş oyuncusu bulunmayan yönetici';
+  }
+
+  async function reloadAdmins() {
+    if (!isMainAdmin || adminLoading) return;
+    setAdminLoading(true);
+    setAdminMessage('');
+    try {
+      applyAdminData(await fetchAdminData());
+    } catch (error) {
+      setAdminDataReady(false);
+      setAdminMessage(`Yönetici listesi yenilenemedi: ${error.message}`);
+    } finally {
+      setAdminLoading(false);
+    }
+  }
+
+  async function changeAssistant(userId, enabled) {
+    if (!session || !isMainAdmin || !adminDataReady || adminLoading || loading || !userId) return;
+    const name = adminName(userId);
+    if (!window.confirm(enabled
+      ? `${name} yardımcı yönetici olarak atansın mı?`
+      : `${name} adlı oyuncunun yardımcı yönetici yetkisi kaldırılsın mı?`)) return;
+    setAdminLoading(true);
+    setAdminMessage('');
+    let saved = false;
+    try {
+      checkResult(await supabase.rpc('set_assistant_admin', {
+        p_league_id: LEAGUE_ID, p_user_id: userId, p_enabled: enabled
+      }));
+      saved = true;
+      setSelectedAdmin('');
+      applyAdminData(await fetchAdminData());
+      setAdminMessage(enabled ? 'Yardımcı yönetici atandı.' : 'Yardımcı yönetici yetkisi kaldırıldı.');
+    } catch (error) {
+      if (saved) setAdminDataReady(false);
+      setAdminMessage(saved
+        ? `Yetki güncellendi ancak liste yenilenemedi: ${error.message}`
+        : `Yetki güncellenemedi: ${error.message}`);
+    } finally {
+      setAdminLoading(false);
+    }
+  }
+
+  async function transferMainAdmin(userId) {
+    if (!session || !isMainAdmin || !adminDataReady || adminLoading || loading) return;
+    if (!admins.some(item => item.user_id === userId && item.role === 'assistant_admin')) return;
+    const name = adminName(userId);
+    if (!window.confirm(`Ana yönetici yetkisini ${name} adlı yardımcı yöneticiye devretmek istediğine emin misin? Bu işlemden sonra yardımcı yönetici olacaksın. Kaydedilmemiş form değişiklikleri kaybolacak ve ana sayfa yeniden yüklenecek.`)) return;
+    setAdminLoading(true);
+    setAdminMessage('');
+    try {
+      checkResult(await supabase.rpc('transfer_main_admin', {
+        p_league_id: LEAGUE_ID, p_new_admin_user_id: userId
+      }));
+      window.alert('Ana yönetici yetkisi başarıyla devredildi. Hesap yetkilerin yenileniyor.');
+      window.location.reload();
+    } catch (error) {
+      setAdminMessage(`Yetki devredilemedi: ${error.message}`);
+      setAdminLoading(false);
+    }
+  }
+
   function changeLeagueField(field, value) {
     setLeague(previous => ({
       ...previous,
@@ -165,9 +278,10 @@ export default function LeagueSettings({
 
     setMessage('');
 
-    window.scrollTo({
-      top: 0,
-      behavior: 'smooth'
+    requestAnimationFrame(() => {
+      seasonFormRef.current?.scrollIntoView({
+        behavior: 'smooth', block: 'start'
+      });
     });
   }
 
@@ -178,7 +292,7 @@ export default function LeagueSettings({
       !session ||
       !isMainAdmin ||
       !league ||
-      loading
+      loading || adminLoading
     ) return;
 
     setLoading(true);
@@ -291,7 +405,7 @@ export default function LeagueSettings({
   async function saveSeason(event) {
     event.preventDefault();
 
-    if (!session || !isAdmin || loading) return;
+    if (!session || !isAdmin || loading || adminLoading) return;
 
     setLoading(true);
     setMessage('');
@@ -401,6 +515,11 @@ export default function LeagueSettings({
   const activePeriod = periods.find(
     period => period.status === 'active'
   );
+  const assistantAdmins = admins.filter(item => item.role === 'assistant_admin');
+  const eligibleAdmins = adminPlayers.filter(player =>
+    player.is_active && !player.is_guest && player.auth_user_id &&
+    !admins.some(admin => admin.user_id === player.auth_user_id)
+  );
 
   return (
     <section className="panel">
@@ -455,7 +574,7 @@ export default function LeagueSettings({
             )}
 
             <form onSubmit={saveLeagueSettings}>
-              <fieldset disabled={!isMainAdmin || loading}>
+              <fieldset disabled={!isMainAdmin || loading || adminLoading}>
                 <label>
                   Lig adı
                   <input
@@ -645,7 +764,7 @@ export default function LeagueSettings({
               : 'Yeni sezon oluştur'}
           </h3>
 
-          <form onSubmit={saveSeason}>
+          <form ref={seasonFormRef} onSubmit={saveSeason}>
             <label>
               Sezon adı
               <input
@@ -718,7 +837,7 @@ export default function LeagueSettings({
             <button
               type="submit"
               className="primary"
-              disabled={loading}
+              disabled={loading || adminLoading}
             >
               {loading
                 ? 'Kaydediliyor…'
@@ -737,6 +856,59 @@ export default function LeagueSettings({
               </button>
             )}
           </form>
+        </section>
+      )}
+
+      {isMainAdmin && (
+        <section className="panel">
+          <div className="panelhead">
+            <h3>Yönetici yönetimi</h3>
+            <button type="button" onClick={reloadAdmins} disabled={adminLoading || loading}>
+              Yenile
+            </button>
+          </div>
+          <p className="muted">Yardımcı yönetici sayısı sınırsızdır. Yalnızca aktif, misafir olmayan ve hesabı eşleştirilmiş oyuncular atanabilir. Ana yönetici yetkisi sadece mevcut bir yardımcı yöneticiye devredilebilir.</p>
+          {adminMessage && <div className="notice" role="status">{adminMessage}</div>}
+          {adminLoading && <p>Yönetici bilgileri işleniyor…</p>}
+          {adminDataReady && (
+            <>
+              {admins.filter(item => item.role === 'main_admin').map(admin => (
+                <article className="tile" key={admin.user_id}>
+                  <strong>{adminName(admin.user_id)}</strong>
+                  <p>Ana yönetici</p>
+                </article>
+              ))}
+              <h3>Yardımcı yöneticiler ({assistantAdmins.length})</h3>
+              {!assistantAdmins.length && <p className="muted">Henüz yardımcı yönetici yok.</p>}
+              {assistantAdmins.map(admin => (
+                <article className="tile" key={admin.user_id}>
+                  <strong>{adminName(admin.user_id)}</strong>
+                  <p>Yardımcı yönetici</p>
+                  <div className="actions">
+                    <button type="button" className="danger" disabled={adminLoading || loading}
+                      onClick={() => changeAssistant(admin.user_id, false)}>Yetkiyi kaldır</button>
+                    <button type="button" disabled={adminLoading || loading}
+                      onClick={() => transferMainAdmin(admin.user_id)}>Ana yönetici yap</button>
+                  </div>
+                </article>
+              ))}
+              <h3>Yardımcı yönetici ata</h3>
+              {eligibleAdmins.length ? (
+                <form onSubmit={event => { event.preventDefault(); changeAssistant(selectedAdmin, true); }}>
+                  <label>Oyuncu
+                    <select required value={selectedAdmin} disabled={adminLoading || loading}
+                      onChange={event => setSelectedAdmin(event.target.value)}>
+                      <option value="">Oyuncu seç</option>
+                      {eligibleAdmins.map(player => (
+                        <option key={player.id} value={player.auth_user_id}>{player.first_name} {player.last_name}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <button type="submit" className="primary" disabled={!selectedAdmin || adminLoading || loading}>Yardımcı yönetici ata</button>
+                </form>
+              ) : <p className="muted">Atamaya uygun başka oyuncu bulunmuyor.</p>}
+            </>
+          )}
         </section>
       )}
 
