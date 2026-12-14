@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from './supabase';
+import PlayerPhoto from './PlayerPhoto';
 
 const leagueId = '58864905-5ba1-4a6c-83fb-5204b7879718';
 const score = value => value == null ? '—' : (Number(value) * 10).toLocaleString('tr-TR', { maximumFractionDigits: 1 });
 
-export default function PlayerCards({ players, jerseys, periodId, periodName, session }) {
+export default function PlayerCards({ players, jerseys, periodId, periodName, session, isAdmin }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -58,7 +59,7 @@ export default function PlayerCards({ players, jerseys, periodId, periodName, se
       return <article className="epp-card" key={player.id}>
         <div className="epp-card-top">
           <div><strong className="epp-score">{skill?.is_ready ? score(skill.average_rating) : '—'}</strong><small>Yetenek / 100</small><b>#{jerseys.find(j => j.player_id === player.id)?.jersey_number ?? '—'}</b></div>
-          <div className="epp-portrait" aria-label="Fotoğraf alanı"><svg viewBox="0 0 100 110" aria-hidden="true"><circle cx="50" cy="30" r="20" fill="#b6c9b4"/><path d="M31 55L9 67 1 90 18 99 25 86 25 110 75 110 75 86 82 99 99 90 91 67 69 55Q50 70 31 55Z" fill="#b32c3b"/><path d="M39 62V110M61 62V110" stroke="#193a29" strokeWidth="11"/></svg></div>
+          <PlayerPhoto player={player} session={session} isAdmin={isAdmin}/>
           <div className="epp-emblem">EPP</div>
         </div>
         <h4>{player.first_name} {player.last_name}</h4>
