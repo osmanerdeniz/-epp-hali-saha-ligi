@@ -949,9 +949,7 @@ export default function App() {
   return (
     <div className="shell">
       <header className="top">
-        <div className="brandmark">
-          EPP
-        </div>
+        <img className="brandmark" src="/epp-logo.svg" alt="EPP Halı Saha Ligi arması" />
 
         <div>
           <strong>

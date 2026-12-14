@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
+import PlayerCards from './PlayerCards';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
@@ -423,6 +424,8 @@ export default function Players({ session, isAdmin = false }) {
         )}
         {jerseyMessage && <div className="notice" role="status">{jerseyMessage}</div>}
       </section>
+
+      <PlayerCards players={players} jerseys={jerseys} periodId={periodId} periodName={periods.find(p => p.id === periodId)?.name} session={session} isAdmin={isAdmin} />
 
       <div className="player-list">
         <h3>Kayıtlı oyuncular</h3>

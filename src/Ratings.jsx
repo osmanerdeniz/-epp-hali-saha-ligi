@@ -634,14 +634,13 @@ export default function Ratings({ session }) {
                           Yetenek ortalaması:
                           {' '}
                           <strong>
-                            {average.toLocaleString(
+                            {(average * 10).toLocaleString(
                               'tr-TR',
                               {
-                                minimumFractionDigits: 2,
-                                maximumFractionDigits: 2
+                                maximumFractionDigits: 1
                               }
                             )}
-                            /10
+                            /100
                           </strong>
                         </div>
                       )}
@@ -702,7 +701,7 @@ export default function Ratings({ session }) {
                             Yetenek puanı:
                             {' '}
                             {Number(
-                              summary.average_rating
+                              summary.average_rating * 10
                             ).toLocaleString('tr-TR', {
                               maximumFractionDigits: 2
                             })}
@@ -868,7 +867,7 @@ export default function Ratings({ session }) {
                         <p>
                           Performans puanı:
                           {' '}
-                          {vote.rating}/10
+                          {Number(vote.rating) * 10}/100
                         </p>
                       </article>
                     ))}
