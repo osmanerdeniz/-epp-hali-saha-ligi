@@ -378,7 +378,7 @@ export default function Ratings({ session }) {
             league_id: LEAGUE_ID,
             rater_player_id: myPlayer.id,
             rated_player_id: selectedPlayer,
-            rating: Math.round(average),
+            rating: Number(average.toFixed(2)),
             passing: Number(ratings.passing),
             shooting: Number(ratings.shooting),
             effort: Number(ratings.effort),
