@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
@@ -12,6 +12,7 @@ const emptyForm = {
 };
 
 export default function Venues({ session, isAdmin = false }) {
+  const formRef = useRef(null);
   const [venues, setVenues] = useState([]);
   const [form, setForm] = useState({ ...emptyForm });
   const [editingVenue, setEditingVenue] = useState(null);
@@ -100,6 +101,7 @@ export default function Venues({ session, isAdmin = false }) {
     });
 
     setMessage('');
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function validateForm() {
@@ -317,7 +319,7 @@ export default function Venues({ session, isAdmin = false }) {
       </div>
 
       {isAdmin && (
-        <form onSubmit={saveVenue}>
+        <form ref={formRef} onSubmit={saveVenue}>
           <h3>
             {editingVenue
               ? 'Sahayı düzenle'

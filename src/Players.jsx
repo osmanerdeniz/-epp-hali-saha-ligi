@@ -1,9 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
 export default function Players({ session, isAdmin = false }) {
+  const formRef = useRef(null);
+  const [periods, setPeriods] = useState([]);
+  const [periodId, setPeriodId] = useState('');
+  const [jerseys, setJerseys] = useState([]);
+  const [jerseyPlayer, setJerseyPlayer] = useState('');
+  const [jerseyNumber, setJerseyNumber] = useState('');
+  const [jerseyLoading, setJerseyLoading] = useState(false);
+  const [jerseyMessage, setJerseyMessage] = useState('');
   const [players, setPlayers] = useState([]);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -15,7 +23,7 @@ export default function Players({ session, isAdmin = false }) {
   async function loadPlayers() {
     const { data, error } = await supabase
       .from('players')
-      .select('id, first_name, last_name, is_active, is_guest')
+      .select('id, first_name, last_name, is_active, is_guest, auth_user_id')
       .eq('league_id', LEAGUE_ID)
       .order('first_name');
 
@@ -38,7 +46,7 @@ export default function Players({ session, isAdmin = false }) {
       try {
         const { data, error } = await supabase
           .from('players')
-          .select('id, first_name, last_name, is_active, is_guest')
+          .select('id, first_name, last_name, is_active, is_guest, auth_user_id')
           .eq('league_id', LEAGUE_ID)
           .order('first_name');
 
@@ -58,6 +66,69 @@ export default function Players({ session, isAdmin = false }) {
     };
   }, [session?.user?.id]);
 
+  useEffect(() => {
+    let cancelled = false;
+    setPeriods([]); setPeriodId(''); setJerseys([]);
+    setJerseyPlayer(''); setJerseyNumber(''); setJerseyMessage('');
+    if (!session || !supabase) return;
+    (async () => {
+      const { data, error } = await supabase.from('league_periods')
+        .select('id,name,status').eq('league_id', LEAGUE_ID).order('created_at');
+      if (cancelled) return;
+      if (error) { setJerseyMessage(error.message); return; }
+      const list = data || [];
+      setPeriods(list);
+      setPeriodId((list.find(p => p.status === 'active') || list.find(p => p.status === 'planned') || list[0])?.id || '');
+    })();
+    return () => { cancelled = true; };
+  }, [session?.user?.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setJerseys([]); setJerseyPlayer(''); setJerseyNumber('');
+    if (!session || !periodId) return;
+    setJerseyLoading(true);
+    (async () => {
+      try {
+        const { data, error } = await supabase.from('player_period_jerseys')
+          .select('player_id,jersey_number').eq('period_id', periodId);
+        if (error) throw error;
+        if (!cancelled) setJerseys(data || []);
+      } catch (error) {
+        if (!cancelled) setJerseyMessage(error.message);
+      } finally {
+        if (!cancelled) setJerseyLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [session?.user?.id, periodId]);
+
+  async function saveJersey(event) {
+    event.preventDefault();
+    if (!session || !isAdmin || jerseyLoading || !periodId || !jerseyPlayer) return;
+    const number = Number(jerseyNumber);
+    if (!Number.isInteger(number) || number < 1 || number > 99) {
+      setJerseyMessage('Forma numarası 1–99 arasında olmalıdır.'); return;
+    }
+    if (jerseys.some(j => j.jersey_number === number && j.player_id !== jerseyPlayer)) {
+      setJerseyMessage('Bu numara seçilen sezonda başka bir oyuncuya ait.'); return;
+    }
+    setJerseyLoading(true); setJerseyMessage('');
+    try {
+      const { error } = await supabase.from('player_period_jerseys').upsert({
+        period_id: periodId, player_id: jerseyPlayer, jersey_number: number
+      }, { onConflict: 'period_id,player_id' });
+      if (error) throw error;
+      const { data, error: readError } = await supabase.from('player_period_jerseys')
+        .select('player_id,jersey_number').eq('period_id', periodId);
+      if (readError) throw readError;
+      setJerseys(data || []);
+      setJerseyMessage('Forma numarası kaydedildi.');
+    } catch (error) {
+      setJerseyMessage(error.code === '23505' ? 'Bu forma numarası zaten kullanılıyor.' : error.message);
+    } finally { setJerseyLoading(false); }
+  }
+
   function resetForm() {
     setFirstName('');
     setLastName('');
@@ -71,6 +142,7 @@ export default function Players({ session, isAdmin = false }) {
     setLastName(player.last_name);
     setIsGuest(player.is_guest);
     setMessage('');
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   async function savePlayer(event) {
@@ -258,7 +330,7 @@ export default function Players({ session, isAdmin = false }) {
       </div>
 
       {isAdmin && (
-        <form onSubmit={savePlayer}>
+        <form ref={formRef} onSubmit={savePlayer}>
           <h3>
             {editingPlayer
               ? 'Oyuncuyu düzenle'
@@ -324,6 +396,34 @@ export default function Players({ session, isAdmin = false }) {
         </div>
       )}
 
+      <section className="panel">
+        <h3>Sezona özel forma numaraları</h3>
+        <label>Sezon
+          <select value={periodId} disabled={jerseyLoading} onChange={e => { setJerseyMessage(''); setPeriodId(e.target.value); }}>
+            <option value="">Sezon seç</option>
+            {periods.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </label>
+        {isAdmin && periodId && (
+          <form onSubmit={saveJersey}>
+            <label>Oyuncu
+              <select required value={jerseyPlayer} disabled={jerseyLoading} onChange={e => {
+                setJerseyPlayer(e.target.value);
+                setJerseyNumber(String(jerseys.find(j => j.player_id === e.target.value)?.jersey_number ?? ''));
+              }}>
+                <option value="">Oyuncu seç</option>
+                {players.map(p => <option key={p.id} value={p.id}>{p.first_name} {p.last_name}</option>)}
+              </select>
+            </label>
+            <label>Forma numarası
+              <input type="number" min="1" max="99" step="1" required value={jerseyNumber} disabled={jerseyLoading} onChange={e => setJerseyNumber(e.target.value)} />
+            </label>
+            <button className="primary" type="submit" disabled={jerseyLoading || !jerseyPlayer}>Forma numarasını kaydet</button>
+          </form>
+        )}
+        {jerseyMessage && <div className="notice" role="status">{jerseyMessage}</div>}
+      </section>
+
       <div className="player-list">
         <h3>Kayıtlı oyuncular</h3>
 
@@ -347,6 +447,8 @@ export default function Players({ session, isAdmin = false }) {
               <p>
                 {player.is_active ? 'Aktif' : 'Pasif'}
               </p>
+              {periodId && <p>Forma: {jerseys.find(j => j.player_id === player.id)?.jersey_number ?? 'Atanmadı'}</p>}
+              {isAdmin && !player.is_guest && <p>{player.auth_user_id ? 'Hesap eşleştirildi' : 'Hesap eşleştirilmedi'}</p>}
 
               {isAdmin && (
                 <div className="actions">
