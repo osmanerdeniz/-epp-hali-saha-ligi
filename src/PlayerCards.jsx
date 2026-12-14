@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from './supabase';
+import SkillStars from './SkillStars';
 import PlayerPhoto from './PlayerPhoto';
 
 const leagueId = '58864905-5ba1-4a6c-83fb-5204b7879718';
@@ -37,7 +38,7 @@ export default function PlayerCards({ players, jerseys, periodId, periodName, se
   const find = (rows, id) => rows.find(r => r.player_id === id);
   return <section className="panel epp-cards">
     <h3>Oyuncu kartları</h3>
-    <p className="muted">{periodName || 'Sezon seçilmedi'} · Yıldız kazanma kuralları henüz belirlenmedi.</p>
+    <p className="muted">{periodName || 'Sezon seçilmedi'} · Altın yıldızlar yetenek seviyesini gösterir. Başarı ödülleri henüz etkin değil.</p>
     {!regular.length && <p>Henüz normal oyuncu kaydı bulunmuyor.</p>}
     <div className="epp-card-grid">
     {regular.map(player => {
@@ -46,7 +47,7 @@ export default function PlayerCards({ players, jerseys, periodId, periodName, se
       const stats = find(data.stats, player.id);
       return <article className="epp-card" key={player.id}>
         <div className="epp-card-top">
-          <div className="epp-score-block"><strong className="epp-score">{skill?.is_ready ? score(skill.average_rating) : '—'}</strong><small>Yetenek puanı</small><b>#{jerseys.find(j => j.player_id === player.id)?.jersey_number ?? '—'}</b></div>
+          <div className="epp-score-block"><strong className="epp-score">{skill?.is_ready ? score(skill.average_rating) : '—'}</strong><small>Yetenek puanı</small><SkillStars group={skill?.is_ready ? skill.rating_group : null}/><b>#{jerseys.find(j => j.player_id === player.id)?.jersey_number ?? '—'}</b></div>
           <PlayerPhoto player={player} session={session} isAdmin={isAdmin}/>
           <img className="epp-emblem" src="/epp-logo.svg" alt="EPP" />
         </div>
