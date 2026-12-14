@@ -37,23 +37,23 @@ function checkResult(result) {
 
 function mapLink(venue) {
   if (!venue) return null;
-
+  const search = query => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
+  const latitude = Number(venue.latitude);
+  const longitude = Number(venue.longitude);
+  if (venue.latitude != null && venue.longitude != null &&
+      String(venue.latitude).trim() !== '' && String(venue.longitude).trim() !== '' &&
+      Number.isFinite(latitude) && Number.isFinite(longitude) &&
+      Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180) {
+    return search(`${latitude},${longitude}`);
+  }
+  const address = [venue.name, venue.address].filter(value => typeof value === 'string' && value.trim()).join(', ');
+  if (address) return search(address);
   try {
     const url = new URL(venue.maps_url);
     if (url.protocol === 'https:') return url.href;
   } catch {
-    // Koordinat bağlantısı kullanılabilir.
+    // Geçersiz bağlantı gösterilmez.
   }
-
-  if (venue.latitude != null && venue.longitude != null) {
-    return (
-      'https://www.google.com/maps/search/?api=1&query=' +
-      encodeURIComponent(
-        `${venue.latitude},${venue.longitude}`
-      )
-    );
-  }
-
   return null;
 }
 
