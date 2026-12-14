@@ -369,7 +369,7 @@ export default function LeagueSettings({
         )
       ) {
         throw new Error(
-          'Grup sınırları 1 ile 10 arasında artan sırada olmalıdır.'
+          'Yetenek yıldızı sınırları 10 ile 100 arasında artan sırada olmalıdır.'
         );
       }
 
@@ -692,21 +692,22 @@ export default function LeagueSettings({
                   bağımsızdır.
                 </p>
 
-                <h3>Yetenek grup sınırları</h3>
+                <h3>Yetenek yıldızı sınırları (100 üzerinden)</h3>
+                <p className="muted">Altın yıldızlar oyuncunun yetenek seviyesini gösterir; başarı ödüllerinden bağımsızdır.</p>
 
                 {thresholds.map((value, index) => (
                   <label key={index}>
-                    {5 - index}. grup üst sınırı
+                    {index + 1} yıldız üst sınırı
                     <input
                       type="number"
-                      min="1"
-                      max="9.99"
-                      step="0.01"
-                      value={value}
+                      min="10"
+                      max="99.9"
+                      step="0.1"
+                      value={value === '' ? '' : Number((Number(value) * 10).toFixed(6))}
                       onChange={e =>
                         changeThreshold(
                           index,
-                          e.target.value
+                          e.target.value === '' ? '' : Number(e.target.value) / 10
                         )
                       }
                       required
@@ -715,28 +716,10 @@ export default function LeagueSettings({
                 ))}
 
                 <div className="notice">
-                  <p>
-                    1. Grup: {thresholds[3]} üzeri – 10
-                  </p>
-
-                  <p>
-                    2. Grup: {thresholds[2]} üzeri –
-                    {' '}{thresholds[3]}
-                  </p>
-
-                  <p>
-                    3. Grup: {thresholds[1]} üzeri –
-                    {' '}{thresholds[2]}
-                  </p>
-
-                  <p>
-                    4. Grup: {thresholds[0]} üzeri –
-                    {' '}{thresholds[1]}
-                  </p>
-
-                  <p>
-                    5. Grup: 1 – {thresholds[0]}
-                  </p>
+                  {[5, 4, 3, 2, 1].map(stars => {
+                    const display = value => value === '' ? '—' : (Number(value) * 10).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
+                    return <p key={stars}><span className="epp-skill-stars" aria-label={stars + ' yıldız'}>{'★'.repeat(stars)}{'☆'.repeat(5-stars)}</span>{' · '}{stars === 1 ? '10' : display(thresholds[stars - 2]) + ' üzeri'} – {stars === 5 ? '100' : display(thresholds[stars - 1])}</p>;
+                  })}
                 </div>
 
                 {isMainAdmin && (

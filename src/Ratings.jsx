@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from './supabase';
+import SkillStars from './SkillStars';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
@@ -708,7 +709,7 @@ export default function Ratings({ session }) {
                           </p>
 
                           <p>
-                            {summary.rating_group}. Grup
+                            Yetenek seviyesi: <SkillStars group={summary.rating_group}/>
                           </p>
                         </>
                       ) : (
