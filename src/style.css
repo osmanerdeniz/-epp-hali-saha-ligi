@@ -587,3 +587,9 @@ footer { color: #b4cfbc; }
 .epp-card-detail b { display:block;font-size:18px; }
 .epp-awards { display:flex; flex-wrap:wrap;gap:5px;justify-content:center;margin:10px 0 14px;min-height:22px; }
 .epp-awards span { color:#ffe4a1;background:#143020;border:1px solid #b49b53;border-radius:10px;padding:3px 6px;font-size:12px; }
+
+.epp-photo {min-width:0;}
+.epp-portrait img {display:block;width:100%;aspect-ratio:1;object-fit:cover;border:1px solid #d5b66a;border-radius:14px;}
+.epp-photo-upload {display:block;font-size:11px;color:#ffe4a1;margin:6px 0;}
+.epp-photo-upload input {font-size:11px;padding:4px;margin-top:4px;}
+.epp-photo button {font-size:11px;padding:4px 6px;}
