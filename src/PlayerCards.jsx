@@ -15,6 +15,7 @@ export default function PlayerCards({ players, jerseys, periodId, periodName, se
     const params = { p_league_id: leagueId, p_season_id: periodId };
     Promise.all([
       supabase.rpc('get_initial_rating_groups', { p_league_id: leagueId }),
+      supabase.rpc('get_card_category_averages', { p_league_id: leagueId }),
       supabase.from('leagues').select('minimum_rating_votes').eq('id', leagueId).single(),
       ...(periodId ? [
         supabase.rpc('get_season_player_stats', params),
@@ -25,8 +26,8 @@ export default function PlayerCards({ players, jerseys, periodId, periodName, se
       if (cancelled) return;
       const failed = results.find(result => result.error);
       if (failed) throw failed.error;
-      const [skills, league, stats, consistency, performance] = results.map(result => result.data);
-      setData({ skills: skills || [], minimum: league.minimum_rating_votes, stats: stats || [], consistency: consistency || [], performance: performance || [] });
+      const [skills, categories, league, stats, consistency, performance] = results.map(result => result.data);
+      setData({ skills: skills || [], categories: categories || [], minimum: league.minimum_rating_votes, stats: stats || [], consistency: consistency || [], performance: performance || [] });
     }).catch(err => { if (!cancelled) setError(err.message || 'Kartlar yüklenemedi.'); });
     return () => { cancelled = true; };
   }, [session?.user?.id, periodId]);
@@ -48,6 +49,7 @@ export default function PlayerCards({ players, jerseys, periodId, periodName, se
     <div className="epp-card-grid">
     {regular.map(player => {
       const skill = find(data.skills, player.id);
+      const categories = find(data.categories, player.id);
       const stats = find(data.stats, player.id);
       const performance = find(data.performance, player.id);
       const consistency = find(data.consistency, player.id);
@@ -64,6 +66,7 @@ export default function PlayerCards({ players, jerseys, periodId, periodName, se
         </div>
         <h4>{player.first_name} {player.last_name}</h4>
         {!skill?.is_ready && <p className="epp-pending">{skill?.vote_count ?? 0}/{data.minimum} değerlendirme</p>}
+        {skill?.is_ready && categories && <div className="epp-category-list">{[['passing','Pas'],['shooting','Şut'],['effort','Mücadele'],['defending','Savunma'],['teamwork','Takım oyunu']].map(([key,label]) => <div key={key}><span>{label}</span><progress value={categories[key] == null ? 0 : Number(categories[key])*10} max="100" aria-label={label}/><b>{score(categories[key])}</b></div>)}</div>}
         <div className="epp-stat-grid">
           {[[stats?.matches_played,'Maç'],[stats?.goals,'Gol'],[stats?.assists,'Asist']].map(([value,label]) => <div key={label}><b>{value ?? (periodId ? 0 : '—')}</b><small>{label}</small></div>)}
         </div>
