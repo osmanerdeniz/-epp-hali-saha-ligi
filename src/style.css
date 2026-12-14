@@ -660,3 +660,10 @@ body {
 .epp-crop-dialog label {margin-top:7px;gap:0;}
 .epp-crop-dialog input[type=range] {padding:0;accent-color:#e4bd6b;}
 @media(max-width:600px){.epp-cards{padding:8px!important;}.epp-card{padding-inline:10px;}.epp-card-top{min-height:120px;}.epp-score-block{padding-top:7px;}.epp-score-block b{font-size:19px;}}
+
+/* Yetenek seviyesi — başarı ödüllerinden bağımsız */
+.epp-skill-stars {display:inline-flex;align-items:center;justify-content:center;gap:1px;white-space:nowrap;font-size:16px;line-height:1.25;color:#f3ca61;letter-spacing:0;}
+.epp-skill-stars .unfilled {color:#9eaa91;}
+.epp-skill-stars.pending {color:#b9c9bc;font-size:12px;white-space:normal;}
+.epp-score-block .epp-skill-stars {display:flex;margin:5px 0;font-size:clamp(11px,1.6vw,17px);}
+.epp-score-block .epp-skill-stars.pending {font-size:10px;}
