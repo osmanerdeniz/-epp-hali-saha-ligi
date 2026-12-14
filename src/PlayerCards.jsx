@@ -60,7 +60,7 @@ export default function PlayerCards({ players, jerseys, periodId, periodName, se
         <div className="epp-card-top">
           <div><strong className="epp-score">{skill?.is_ready ? score(skill.average_rating) : '—'}</strong><small>Yetenek / 100</small><b>#{jerseys.find(j => j.player_id === player.id)?.jersey_number ?? '—'}</b></div>
           <PlayerPhoto player={player} session={session} isAdmin={isAdmin}/>
-          <div className="epp-emblem">EPP</div>
+          <img className="epp-emblem" src="/epp-logo.svg" alt="EPP" />
         </div>
         <h4>{player.first_name} {player.last_name}</h4>
         {!skill?.is_ready && <p className="epp-pending">{skill?.vote_count ?? 0}/{data.minimum} değerlendirme</p>}
