@@ -532,3 +532,42 @@ footer {
     scroll-behavior: auto !important;
   }
 }
+
+/* V2 — futbol sahası teması */
+:root {
+  --background: #071b12; --panel: #10291f; --surface: #193d2d;
+  --border: #38664b; --text: #f5f8f1; --muted: #c1d6c7;
+  --red: #b82936; --red-light: #ff9ca1; --green: #a2e9ae;
+  --gold: #efd08b;
+}
+body {
+  background-color: #0c2819;
+  background-image: linear-gradient(180deg,rgba(3,17,10,.62),rgba(3,17,10,.83)),
+    repeating-linear-gradient(90deg,#2c7540 0 90px,#236436 90px 180px);
+  background-attachment: fixed;
+}
+.shell { max-width: 1180px; }
+.top { border-bottom-color: #799c76; }
+.brandmark { border-color: var(--gold); background: #142d20; color: var(--gold); }
+.hero { position: relative; isolation: isolate; overflow: hidden; padding-inline: 18px; margin-bottom: 12px; border-radius: 16px; background: linear-gradient(105deg,#123d25,#25623a); border: 1px solid #547e51; }
+.hero::after { content: ''; position: absolute; z-index: -1; right: -32px; top: -44px; width: 220px; height: 220px; border: 2px solid #e4f3d533; border-radius: 50%; }
+.eyebrow,.count { color: var(--gold); }
+.panel,.tile { box-shadow: 0 4px 20px #0002; }
+.panel .panel { background: #0c2219; }
+button { background: #1c3c2b; border-color: #416c4e; }
+button:hover:not(:disabled) { background: #2d5538; border-color: #8da77b; }
+.nav button.active,button.primary,.primary { background: var(--red); border-color: #e35f65; }
+button.danger { background: #411e29; border-color: #953747; }
+label { color: #d4e4d2; }
+input,select,textarea { border-color: #53755a; }
+.notice { background: #193e2b; color: #e6f4e4; }
+.notice.warning { background: #33291d; color: #ffcf91; }
+.notice.success { background: #183328; color: var(--green); }
+.empty { border-color: #567c5d; }
+.ranking-table th { background: #21472e; color: #e1eadc; }
+.ranking-table tbody tr:nth-child(even) { background: #173625; }
+.ranking-table tbody tr.ranking-top { background: #3a3824; }
+a { color: #a9e8b5; }
+progress,progress::-webkit-progress-bar { background: #264936; }
+footer { color: #b4cfbc; }
+@media(max-width:600px) { .hero { padding-inline: 12px; } }
