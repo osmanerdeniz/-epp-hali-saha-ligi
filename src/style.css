@@ -593,3 +593,7 @@ footer { color: #b4cfbc; }
 .epp-photo-upload {display:block;font-size:11px;color:#ffe4a1;margin:6px 0;}
 .epp-photo-upload input {font-size:11px;padding:4px;margin-top:4px;}
 .epp-photo button {font-size:11px;padding:4px 6px;}
+
+.brandmark {object-fit:cover; width:76px;height:76px;}
+.epp-emblem {display:block;width:100%;max-width:68px;padding:0;object-fit:contain;}
+@media(max-width:600px){.brandmark{width:52px;height:52px;}}
