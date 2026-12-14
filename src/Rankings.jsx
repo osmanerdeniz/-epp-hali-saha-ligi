@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from './supabase';
+import SkillStars from './SkillStars';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
@@ -83,7 +84,7 @@ function RankingTable({ columns, rows, scoreKey }) {
 
                 {columns.map(column => (
                   <td key={column.key}>
-                    {formatNumber(column.key === 'average_rating' && row[column.key] != null ? Number(row[column.key]) * 10 : row[column.key])}
+                    {column.key === 'rating_group' ? <SkillStars group={row.rating_group}/> : formatNumber(column.key === 'average_rating' && row[column.key] != null ? Number(row[column.key]) * 10 : row[column.key])}
                   </td>
                 ))}
               </tr>
@@ -412,7 +413,7 @@ export default function Rankings({ session }) {
               },
               {
                 key: 'rating_group',
-                label: 'Grup'
+                label: 'Yetenek seviyesi'
               }
             ]}
           />
