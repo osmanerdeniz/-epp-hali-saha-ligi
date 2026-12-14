@@ -56,7 +56,7 @@ function RankingTable({ columns, rows, scoreKey }) {
         </thead>
 
         <tbody>
-          {rows.map((row, index) => {
+          {rows.map(row => {
             const rank =
               rows.findIndex(
                 item =>
@@ -67,7 +67,7 @@ function RankingTable({ columns, rows, scoreKey }) {
             return (
               <tr
                 key={row.player_id}
-                className={index < 3 ? 'ranking-top' : ''}
+                className={rank <= 3 ? 'ranking-top' : ''}
               >
                 <td>
                   {rank === 1
@@ -688,10 +688,7 @@ export default function Rankings({ session }) {
               </p>
 
               <p className="muted">
-                Maç sonuçları mevcut kayıtlı kadrolara
-                göre hesaplanmaktadır. Gerçek katılım
-                filtresi veritabanında ayrıca
-                güncellenecektir.
+                Maç istatistikleri tamamlanan maçlarda gerçek katılımı olan oyunculara göre hesaplanır. Ek katılım bonusu ayrı gösterilir.
               </p>
 
               {seasonLoading ? (
@@ -712,6 +709,7 @@ export default function Rankings({ session }) {
                         <th>M</th>
                         <th>Gol</th>
                         <th>Asist</th>
+                        <th>Ek bonus</th>
                       </tr>
                     </thead>
 
@@ -734,6 +732,7 @@ export default function Rankings({ session }) {
                           <td>{player.losses}</td>
                           <td>{player.goals}</td>
                           <td>{player.assists}</td>
+                          <td>{formatNumber(player.attendance_bonus ?? 0)}</td>
                         </tr>
                       ))}
                     </tbody>
