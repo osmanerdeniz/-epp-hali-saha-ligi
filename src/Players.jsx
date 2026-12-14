@@ -425,7 +425,7 @@ export default function Players({ session, isAdmin = false }) {
         {jerseyMessage && <div className="notice" role="status">{jerseyMessage}</div>}
       </section>
 
-      <PlayerCards players={players} jerseys={jerseys} periodId={periodId} periodName={periods.find(p => p.id === periodId)?.name} session={session} />
+      <PlayerCards players={players} jerseys={jerseys} periodId={periodId} periodName={periods.find(p => p.id === periodId)?.name} session={session} isAdmin={isAdmin} />
 
       <div className="player-list">
         <h3>Kayıtlı oyuncular</h3>
