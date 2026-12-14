@@ -83,7 +83,7 @@ function RankingTable({ columns, rows, scoreKey }) {
 
                 {columns.map(column => (
                   <td key={column.key}>
-                    {formatNumber(row[column.key])}
+                    {formatNumber(column.key === 'average_rating' && row[column.key] != null ? Number(row[column.key]) * 10 : row[column.key])}
                   </td>
                 ))}
               </tr>
@@ -404,7 +404,7 @@ export default function Rankings({ session }) {
             columns={[
               {
                 key: 'average_rating',
-                label: 'Yetenek puanı'
+                label: 'Yetenek / 100'
               },
               {
                 key: 'vote_count',
@@ -478,7 +478,7 @@ export default function Rankings({ session }) {
             columns={[
               {
                 key: 'average_rating',
-                label: 'Performans'
+                label: 'Performans / 100'
               },
               {
                 key: 'rated_match_count',
