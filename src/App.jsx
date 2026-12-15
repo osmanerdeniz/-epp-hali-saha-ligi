@@ -24,7 +24,7 @@ import Ratings from './Ratings';
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.13';
+const APP_VERSION = '2.14';
 
 const homeIconPaths = {
   home: <><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></>,
@@ -949,6 +949,7 @@ export default function App() {
             : 'Giriş'}
         </button>
       </nav>
+      {section === 'Ana Sayfa' && <p className="mobile-nav-hint">Diğer menüler için yana kaydır ›</p>}
 
       {session && account.isAdmin && !accountLoading && (
         <div className="app-admin-status" style={{ textAlign: 'right', fontSize: '11px', opacity: 0.7, padding: '4px 2px' }}>
