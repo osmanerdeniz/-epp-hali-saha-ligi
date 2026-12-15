@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { supabase } from './supabase';
+import { supabase, readViewSnapshot, writeViewSnapshot, viewSnapshotGeneration } from './supabase';
 import SkillStars from './SkillStars';
 import PlayerPhoto from './PlayerPhoto';
 import { preferredPositionLabels } from './PreferredPosition';
@@ -129,8 +129,11 @@ export default function PlayerCards({ players, preferences = [], jerseys, period
   }
   useEffect(() => {
     let cancelled = false;
-    setData(null); setError('');
-    if (!session?.user?.id) return;
+    const userId = session?.user?.id;
+    const cacheKey = 'profile-cards:' + (periodId || 'none');
+    const generation = viewSnapshotGeneration();
+    setData(!isAdmin ? readViewSnapshot(userId, cacheKey) : null); setError('');
+    if (!userId) return;
     const params = { p_league_id: leagueId, p_season_id: periodId };
     Promise.all([
       supabase.rpc('get_initial_rating_groups', { p_league_id: leagueId }),
@@ -138,17 +141,17 @@ export default function PlayerCards({ players, preferences = [], jerseys, period
       supabase.from('leagues').select('minimum_rating_votes').eq('id', leagueId).single(),
       ...(periodId ? [
         supabase.rpc('get_season_player_stats', params),
-        supabase.rpc('get_season_consistency_rankings', params),
-        supabase.rpc('get_season_performance_rankings', params),
         supabase.rpc('get_season_skill_progress', params)
       ] : [])
     ]).then(results => {
       if (cancelled) return;
       const failed = results.find(result => result.error);
       if (failed) throw failed.error;
-      const [skills, categories, league, stats, consistency, performance, progress] = results.map(result => result.data);
-      setData({ skills: skills || [], categories: categories || [], minimum: league.minimum_rating_votes, stats: stats || [], consistency: consistency || [], performance: performance || [], progress: progress || [] });
-    }).catch(err => { if (!cancelled) setError(err.message || 'Kartlar yüklenemedi.'); });
+      const [skills, categories, league, stats, progress] = results.map(result => result.data);
+      const value = { skills: skills || [], categories: categories || [], minimum: league.minimum_rating_votes, stats: stats || [], progress: progress || [] };
+      setData(value);
+      if (!isAdmin) writeViewSnapshot(userId, cacheKey, value, generation);
+    }).catch(err => { if (!cancelled) { setData(null); setError(err.message || 'Kartlar yüklenemedi.'); } });
     return () => { cancelled = true; };
   }, [session?.user?.id, periodId]);
   if (error) return <p role="alert">Kartlar yüklenemedi: {error}</p>;
