@@ -36,7 +36,7 @@ const Ratings = lazy(loadRatings);
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.18';
+const APP_VERSION = '2.19';
 
 const homeIconPaths = {
   home: <><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></>,
@@ -168,6 +168,49 @@ export default function App() {
   const [onlineCount, setOnlineCount] = useState(null);
   const navRef = useRef(null);
   const swipeStart = useRef(null);
+  const swipeViewport = useRef(null);
+  const swipeHandlers = useRef(null);
+  const swipeTimer = useRef(null);
+  const [slide, setSlide] = useState(null);
+
+  function resetSlide() {
+    swipeStart.current = null;
+    if (swipeTimer.current !== null) window.clearTimeout(swipeTimer.current);
+    swipeTimer.current = null;
+    setSlide(null);
+    const viewport = swipeViewport.current;
+    if (viewport) {
+      viewport.classList.remove('epp-is-settling');
+    }
+  }
+
+  useEffect(() => {
+    resetSlide();
+    return () => {
+      if (swipeTimer.current !== null) window.clearTimeout(swipeTimer.current);
+      swipeStart.current = null;
+      swipeTimer.current = null;
+    };
+  }, [section, session?.user?.id]);
+
+  useEffect(() => {
+    const viewport = swipeViewport.current;
+    if (!viewport) return;
+    const start = event => swipeHandlers.current?.start(event);
+    const move = event => swipeHandlers.current?.move(event);
+    const end = event => swipeHandlers.current?.end(event);
+    const cancel = () => swipeHandlers.current?.cancel();
+    viewport.addEventListener('touchstart', start, {passive:true});
+    viewport.addEventListener('touchmove', move, {passive:false});
+    viewport.addEventListener('touchend', end, {passive:false});
+    viewport.addEventListener('touchcancel', cancel, {passive:true});
+    return () => {
+      viewport.removeEventListener('touchstart', start);
+      viewport.removeEventListener('touchmove', move);
+      viewport.removeEventListener('touchend', end);
+      viewport.removeEventListener('touchcancel', cancel);
+    };
+  }, []);
 
   useEffect(() => {
     if (!supabase) {
@@ -564,6 +607,7 @@ export default function App() {
   }
 
   function navigate(nextSection) {
+    resetSlide();
     if (nextSection !== section && (section.startsWith('admin:') || section === 'Değerlendirme' || section === 'Katılım' || section === 'Giriş')) clearViewSnapshots();
     setMessage('');
     setSection(nextSection);
@@ -795,11 +839,11 @@ export default function App() {
     );
   }
 
-  function renderManagement() {
+  function renderManagement(target = section) {
     if (!session || !account.isAdmin || accountLoading) {
       return <section className="panel"><p>Bu alan yalnızca lig yöneticilerine açıktır.</p></section>;
     }
-    if (section === 'Yönetim Paneli') {
+    if (target === 'Yönetim Paneli') {
       return <section className="panel">
         <div className="panelhead"><h2>Yönetim işlemleri</h2></div>
         <p className="muted">{account.isMainAdmin ? 'Ana yönetici' : 'Yardımcı yönetici'} · Çevrimiçi: {onlineCount ?? '—'} · V{APP_VERSION}</p>
@@ -815,7 +859,7 @@ export default function App() {
       </section>;
     }
     let content;
-    switch (section) {
+    switch (target) {
       case 'admin:players': content = <Players {...managementProps} />; break;
       case 'admin:profiles': content = <PlayerProfiles {...managementProps} />; break;
       case 'admin:invites': content = <AuthPanel session={session} onSignOut={signOut} onProfileChanged={refreshAccount} showAdminTools />; break;
@@ -834,8 +878,8 @@ export default function App() {
     </>;
   }
 
-  function renderSection() {
-    if (section === 'Giriş') {
+  function renderSection(target = section) {
+    if (target === 'Giriş') {
       return (
         <AuthPanel
           session={session}
@@ -846,7 +890,7 @@ export default function App() {
       );
     }
 
-    if (section === 'Ana Sayfa') {
+    if (target === 'Ana Sayfa') {
       return renderHome();
     }
 
@@ -881,9 +925,9 @@ export default function App() {
       );
     }
 
-    if (inManagement) return renderManagement();
+    if (target === 'Yönetim Paneli' || managementSections.some(item => item.id === target)) return renderManagement(target);
 
-    switch (section) {
+    switch (target) {
       case 'Oyuncu Profil Kartı':
         return <PlayerProfiles {...sharedProps} />;
 
@@ -938,46 +982,106 @@ export default function App() {
   }, [section, showManagementTab, Boolean(session)]);
 
   function startPageSwipe(event) {
+    if (swipeTimer.current !== null) return;
     swipeStart.current = null;
     if (event.touches.length !== 1 || authLoading || accountLoading ||
         managementPage || document.querySelector('dialog[open]')) return;
+    // Never preview account actions during a recovery or invitation flow.
+    const params = new URLSearchParams(window.location.search);
+    const hash = new URLSearchParams(window.location.hash.slice(1));
+    if (params.has('invite') || params.has('reset') || hash.get('type') === 'recovery') return;
     const target = event.target;
     if (!(target instanceof Element) ||
         target.closest('button,a,input,select,textarea,label,form,fieldset,dialog,[contenteditable],[role="slider"],.table-wrap,.rating-picker-menu,.jersey-number-grid')) return;
-    // Don't steal a gesture from any horizontally scrollable element.
     for (let node = target; node && node !== event.currentTarget; node = node.parentElement) {
       const overflow = window.getComputedStyle(node).overflowX;
       if ((overflow === 'auto' || overflow === 'scroll') && node.scrollWidth > node.clientWidth + 1) return;
     }
     const t = event.touches[0];
-    // Leave screen-edge gestures to the phone/browser.
     if (t.clientX < 24 || t.clientX > window.innerWidth - 24) return;
-    swipeStart.current = {x:t.clientX,y:t.clientY,time:Date.now(),id:t.identifier};
+    const width = swipeViewport.current?.clientWidth || window.innerWidth;
+    swipeStart.current = {x:t.clientX,y:t.clientY,time:Date.now(),id:t.identifier,width,
+      section, userId:session?.user?.id, direction:0, target:null, dx:0};
+  }
+
+  function settlePageSwipe(commit) {
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    const viewport = swipeViewport.current;
+    if (!start?.target || !viewport) { resetSlide(); return; }
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    viewport.classList.add('epp-is-settling');
+    // Force the current dragged position to be calculated before the snap.
+    void viewport.offsetWidth;
+    viewport.style.setProperty('--epp-slide-x', commit ? (-start.direction * start.width) + 'px' : '0px');
+    swipeTimer.current = window.setTimeout(() => {
+      swipeTimer.current = null;
+      if (commit) {
+        navigate(start.target);
+        window.scrollTo({top:0,behavior:'auto'});
+      } else resetSlide();
+    }, reduced ? 0 : 235);
   }
 
   function movePageSwipe(event) {
     const start = swipeStart.current;
     if (!start) return;
-    if (event.touches.length !== 1) { swipeStart.current = null; return; }
+    if (event.touches.length !== 1) { settlePageSwipe(false); return; }
     const t = event.touches[0];
-    if (t.identifier !== start.id || (Math.abs(t.clientY - start.y) > 20 &&
-        Math.abs(t.clientY - start.y) > Math.abs(t.clientX - start.x))) swipeStart.current = null;
+    if (t.identifier !== start.id || start.section !== section || start.userId !== session?.user?.id) {
+      settlePageSwipe(false); return;
+    }
+    const dx = t.clientX - start.x, dy = t.clientY - start.y;
+    if (!start.direction) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { swipeStart.current = null; return; }
+      if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      const tabs = [...sections, ...(showManagementTab ? ['Yönetim Paneli'] : []), 'Giriş'];
+      const index = tabs.indexOf(section);
+      const direction = dx < 0 ? 1 : -1;
+      const target = tabs[index + direction];
+      if (index < 0 || !target || !event.cancelable) { swipeStart.current = null; return; }
+      start.direction = direction;
+      start.target = target;
+      const viewport = swipeViewport.current;
+      viewport.style.setProperty('--epp-slide-side', (direction * 100) + '%');
+      viewport.style.setProperty('--epp-preview-top', Math.max(0, -viewport.getBoundingClientRect().top) + 'px');
+      setSlide({target});
+    }
+    if (event.cancelable) event.preventDefault();
+    start.dx = start.direction > 0 ? Math.max(-start.width, Math.min(0, dx)) : Math.min(start.width, Math.max(0, dx));
+    swipeViewport.current?.style.setProperty('--epp-slide-x', start.dx + 'px');
   }
 
   function endPageSwipe(event) {
     const start = swipeStart.current;
-    swipeStart.current = null;
-    if (!start || event.touches.length || Date.now() - start.time > 800) return;
-    const t = Array.from(event.changedTouches).find(t => t.identifier === start.id);
-    if (!t) return;
-    const dx = t.clientX - start.x, dy = t.clientY - start.y;
-    if (Math.abs(dx) < 65 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
-    const tabs = [...sections, ...(showManagementTab ? ['Yönetim Paneli'] : []), 'Giriş'];
-    const index = tabs.indexOf(inManagement ? 'Yönetim Paneli' : section);
-    const next = index + (dx < 0 ? 1 : -1);
-    if (index < 0 || next < 0 || next >= tabs.length) return;
-    navigate(tabs[next]);
-    window.scrollTo({top:0,behavior:'auto'});
+    if (!start?.target) { swipeStart.current = null; return; }
+    if (event.cancelable) event.preventDefault();
+    const elapsed = Date.now() - start.time;
+    const distance = Math.abs(start.dx);
+    const commit = !event.touches.length && (distance >= start.width * .27 || (distance >= 65 && elapsed < 500));
+    settlePageSwipe(commit);
+  }
+
+  swipeHandlers.current = {start:startPageSwipe,move:movePageSwipe,end:endPageSwipe,cancel:()=>settlePageSwipe(false)};
+
+  function renderPage(target, preview) {
+    const title = target === 'Giriş' && session ? 'Hesabım' :
+      managementSections.find(item => item.id === target)?.title || target;
+    return (
+      <div key={`${session?.user?.id || 'guest'}:${target}`}
+        className={'epp-page-pane ' + (preview ? 'is-preview' : 'is-current')}
+        aria-hidden={preview ? true : undefined} inert={preview ? '' : undefined}>
+        <section className="hero">
+          <p className="eyebrow">EPP • HALI SAHA LİGİ</p>
+          <h1>{title}</h1>
+          <p>Lig yönetim sistemi</p>
+        </section>
+        {!preview && message && <div className="notice" role="status">{message}</div>}
+        <Suspense fallback={<section className="panel" role="status"><p>{title} hazırlanıyor…</p></section>}>
+          {renderSection(target)}
+        </Suspense>
+      </div>
+    );
   }
 
   return (
@@ -1071,46 +1175,10 @@ export default function App() {
         </div>
       )}
 
-      <main onTouchStart={startPageSwipe} onTouchMove={movePageSwipe}
-        onTouchEnd={endPageSwipe} onTouchCancel={() => { swipeStart.current = null; }}>
-        {!isSupabaseConfigured && (
-          <div className="notice warning">
-            Supabase bağlantısı
-            yapılandırılmadı.
-          </div>
-        )}
-
-        <section className="hero">
-          <p className="eyebrow">
-            EPP • HALI SAHA LİGİ
-          </p>
-
-          <h1>
-            {section === 'Giriş' && session
-              ? 'Hesabım'
-              : managementPage?.title || section}
-          </h1>
-
-          <p>Lig yönetim sistemi</p>
-        </section>
-
-        {message && (
-          <div
-            className="notice"
-            role="status"
-          >
-            {message}
-          </div>
-        )}
-
-        <div
-          key={
-            `${session?.user?.id || 'guest'}:${section}`
-          }
-        >
-          <Suspense fallback={<section className="panel" role="status"><p>{section} hazırlanıyor…</p></section>}>
-            {renderSection()}
-          </Suspense>
+      <main>
+        {!isSupabaseConfigured && <div className="notice warning">Supabase bağlantısı yapılandırılmadı.</div>}
+        <div ref={swipeViewport} className={'epp-page-viewport' + (slide ? ' epp-is-sliding' : '')}>
+          {[renderPage(section, false), slide && slide.target !== section ? renderPage(slide.target, true) : null]}
         </div>
       </main>
 
