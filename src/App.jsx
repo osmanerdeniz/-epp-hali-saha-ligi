@@ -17,6 +17,7 @@ import Matches from './Matches';
 import Rankings from './Rankings';
 import LeagueSettings from './LeagueSettings';
 import WeeklyPolls from './WeeklyPolls';
+import MatchFee from './MatchFee';
 import Ratings from './Ratings';
 
 const LEAGUE_ID =
@@ -741,6 +742,7 @@ export default function App() {
           )}
         </section>
 
+        {nextMatch && <MatchFee key={nextMatch.id} matchId={nextMatch.id} session={session} isAdmin={account.isAdmin} compact/>}
         <div className="grid">
           <article className="tile">
             <span>Aktif oyuncular</span>

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 import MatchWeather from './MatchWeather';
+import MatchFee from './MatchFee';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
@@ -676,6 +677,7 @@ export default function Matches({
 
             </div>
 
+            {(match.id === currentMatch?.id || expandedMatch === match.id) && <MatchFee key={match.id} matchId={match.id} session={session} isAdmin={isAdmin}/>}
             {expandedMatch === match.id && matchDetails && (
               <div className="grid">
                 {['A', 'B'].map(team => (

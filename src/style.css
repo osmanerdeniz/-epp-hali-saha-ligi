@@ -808,3 +808,12 @@ footer {margin-top:36px;padding-block:14px;}
   .ranking-table th,.ranking-table td {padding-block:8px;}
   .nav button,.actions button,form>button,fieldset>button,form select,form input:not([type=checkbox]):not([type=range]),.rating-picker-trigger,.rating-picker-options button {min-height:44px;}
 }
+
+/* Maç ücretleri ve manuel ödeme takibi */
+.fee-lines {display:grid;gap:4px;margin:8px 0;font-variant-numeric:tabular-nums;}
+.fee-lines>div,.fee-payment-list>div {display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--border);}
+.fee-lines>div>b {margin:0;font-size:inherit;white-space:nowrap;color:var(--gold);}
+.fee-account,.fee-publish {display:grid;gap:6px;margin:8px 0;}
+.fee-iban {user-select:all;overflow-wrap:anywhere;letter-spacing:.025em;}
+.fee-payment-list {display:grid;gap:3px;}
+.fee-payment-list button {font-size:12px;white-space:normal;}

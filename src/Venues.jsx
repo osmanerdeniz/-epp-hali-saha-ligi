@@ -9,7 +9,8 @@ const emptyForm = {
   address: '',
   maps_url: '',
   latitude: '',
-  longitude: ''
+  longitude: '',
+  field_fee: '7500', water_fee: '13', keeper_fee: '850', keeper_count: '2'
 };
 
 export default function Venues({ session, isAdmin = false }) {
@@ -131,7 +132,8 @@ export default function Venues({ session, isAdmin = false }) {
         : '',
       longitude: venue.longitude != null
         ? String(venue.longitude)
-        : ''
+        : '',
+      ...Object.fromEntries(['field_fee','water_fee','keeper_fee','keeper_count'].map(k=>[k,String(venue[k] ?? emptyForm[k])]))
     });
 
     setMessage('');
@@ -143,6 +145,10 @@ export default function Venues({ session, isAdmin = false }) {
       throw new Error('Saha adı zorunludur.');
     }
 
+    for (const k of ['field_fee','water_fee','keeper_fee','keeper_count']) {
+      if (form[k].trim()==='' || !Number.isFinite(Number(form[k])) || Number(form[k])<0 || Number(form[k])>9999999999) throw new Error('Ücret bilgileri geçerli ve negatif olmayan sayılar olmalıdır.');
+    }
+    if (!Number.isInteger(Number(form.keeper_count)) || Number(form.keeper_count)>20) throw new Error('Kaleci sayısı 0–20 arasında tam sayı olmalıdır.');
     const hasLatitude = form.latitude.trim() !== '';
     const hasLongitude = form.longitude.trim() !== '';
 
@@ -200,7 +206,8 @@ export default function Venues({ session, isAdmin = false }) {
         : null,
       longitude: form.longitude.trim()
         ? Number(form.longitude)
-        : null
+        : null,
+      ...Object.fromEntries(['field_fee','water_fee','keeper_fee','keeper_count'].map(k=>[k,Number(form[k])]))
     };
   }
 
@@ -350,6 +357,12 @@ export default function Venues({ session, isAdmin = false }) {
                     : 'Koordinat bilgisi eksik'}
                 </p>
 
+                <div className="fee-lines">
+                  <strong>Ücretlendirme</strong>
+                  <div><span>Saha</span><b>{Number(venue.field_fee).toLocaleString('tr-TR')} TL</b></div>
+                  <div><span>Kişi başı su</span><b>{Number(venue.water_fee).toLocaleString('tr-TR')} TL</b></div>
+                  <div><span>Kaleci ({venue.keeper_count} × {Number(venue.keeper_fee).toLocaleString('tr-TR')})</span><b>{(Number(venue.keeper_fee)*venue.keeper_count).toLocaleString('tr-TR')} TL</b></div>
+                </div>
                 {venue.id === currentVenueId && (
                   <MatchWeather matchDate={currentMatch.match_date} startTime={currentMatch.start_time} latitude={venue.latitude} longitude={venue.longitude}/>
                 )}
@@ -484,6 +497,10 @@ export default function Venues({ session, isAdmin = false }) {
             />
           </label>
 
+          <h3>Ücretlendirme</h3>
+          {[[ 'field_fee','Saha ücreti (TL)' ],['water_fee','Kişi başı su (TL)'],['keeper_fee','Bir kaleci ücreti (TL)'],['keeper_count','Kaleci sayısı']].map(([key,label])=>(
+            <label key={key}>{label}<input type="number" min="0" max={key==='keeper_count'?20:9999999999} step={key==='keeper_count'?'1':'0.01'} required value={form[key]} onChange={e=>changeField(key,e.target.value)}/></label>
+          ))}
           <p className="muted">
             Maç saatindeki hava durumu tahmini için
             enlem ve boylam bilgileri gereklidir.
