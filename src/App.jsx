@@ -23,7 +23,7 @@ import Ratings from './Ratings';
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.5';
+const APP_VERSION = '2.6';
 
 const sections = [
   'Ana Sayfa',
