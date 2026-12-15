@@ -1268,3 +1268,8 @@ footer {margin-top:36px;padding-block:14px;}
  .epp-formation-poster .epp-formation-slot .epp-formation-name {font-size:12px;}
  .epp-formation-poster .epp-formation-position {font-size:10px;}
 }
+
+
+/* V2.24 — independent formation selectors in edit mode. */
+.epp-formation-poster .epp-formation-style {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 8px;padding:6px 9px;background:#071927db;border:1px solid #a7bdb4;border-radius:7px;color:#fff;font-size:13px;}
+.epp-formation-poster .epp-formation-style select {width:auto;min-width:115px;margin:0;padding:6px 8px;font-weight:750;}
