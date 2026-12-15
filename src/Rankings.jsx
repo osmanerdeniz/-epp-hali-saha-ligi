@@ -386,8 +386,7 @@ export default function Rankings({ session }) {
           <h3>Yetenek sıralaması</h3>
 
           <p className="muted">
-            Pas, şut, mücadele, savunma ve takım oyunu
-            değerlendirmelerinin eşit ağırlıklı ortalaması.
+            12 yetenek kategorisinin eşit ağırlıklı ortalaması. Kurtarış değerlendirilemediyse ortalamaya katılmaz.
           </p>
 
           <p>

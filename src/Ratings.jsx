@@ -1,24 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import SkillStars from './SkillStars';
+import { skillCategories as categories } from './skillCategories';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const categories = [
-  { key: 'passing', label: 'Pas' },
-  { key: 'shooting', label: 'Şut' },
-  { key: 'effort', label: 'Mücadele' },
-  { key: 'defending', label: 'Savunma' },
-  { key: 'teamwork', label: 'Takım oyunu' }
-];
-
-const emptyRatings = {
-  passing: '',
-  shooting: '',
-  effort: '',
-  defending: '',
-  teamwork: ''
-};
+const emptyRatings = Object.fromEntries(categories.map(category => [category.key, '']));
 
 function checkResult(result) {
   if (result.error) throw result.error;
@@ -31,7 +18,7 @@ function playerName(player) {
     : 'Oyuncu';
 }
 
-function RatingSelect({ value, onChange, label }) {
+function RatingSelect({ value, onChange, label, optional = false }) {
   return (
     <label>
       {label}
@@ -42,6 +29,7 @@ function RatingSelect({ value, onChange, label }) {
         required
       >
         <option value="">Puan seç</option>
+        {optional && <option value="skip">Değerlendiremiyorum</option>}
 
         {Array.from(
           { length: 10 },
@@ -323,19 +311,14 @@ export default function Ratings({ session }) {
     }));
   }
 
-  const allCategoriesFilled = categories.every(
-    category =>
-      ratings[category.key] !== '' &&
-      Number(ratings[category.key]) >= 1 &&
-      Number(ratings[category.key]) <= 10
+  const allCategoriesFilled = categories.every(category =>
+    (category.optional && ratings[category.key] === 'skip') ||
+    (ratings[category.key] !== '' && Number.isInteger(Number(ratings[category.key])) &&
+      Number(ratings[category.key]) >= 1 && Number(ratings[category.key]) <= 10)
   );
-
+  const scoredCategories = categories.filter(category => ratings[category.key] !== 'skip');
   const average = allCategoriesFilled
-    ? categories.reduce(
-        (sum, category) =>
-          sum + Number(ratings[category.key]),
-        0
-      ) / categories.length
+    ? scoredCategories.reduce((sum, category) => sum + Number(ratings[category.key]), 0) / scoredCategories.length
     : null;
 
   async function saveInitialRating(event) {
@@ -354,7 +337,7 @@ export default function Ratings({ session }) {
     try {
       if (!allCategoriesFilled) {
         throw new Error(
-          'Beş kategorinin tamamını puanlamalısın.'
+          '11 zorunlu kategoriyi puanla; kurtarış için puan veya Değerlendiremiyorum seç.'
         );
       }
 
@@ -380,11 +363,10 @@ export default function Ratings({ session }) {
             rater_player_id: myPlayer.id,
             rated_player_id: selectedPlayer,
             rating: Number(average.toFixed(2)),
-            passing: Number(ratings.passing),
-            shooting: Number(ratings.shooting),
-            effort: Number(ratings.effort),
-            defending: Number(ratings.defending),
-            teamwork: Number(ratings.teamwork)
+            ...Object.fromEntries(categories.map(category => [
+              category.key,
+              ratings[category.key] === 'skip' ? null : Number(ratings[category.key])
+            ]))
           })
       );
 
@@ -571,9 +553,8 @@ export default function Ratings({ session }) {
                 <h3>Yetenek değerlendirmesi</h3>
 
                 <p className="muted">
-                  Her kategoriyi 1 ile 10 arasında
-                  değerlendir. Beş kategori eşit
-                  ağırlıklıdır.
+                  12 yetenek kategorisi eşit ağırlıklıdır. Her başlığa 1–10 puan ver.
+                  Kurtarış için oyuncuyu kalede görmediysen Değerlendiremiyorum seç; bu başlık ortalamaya katılmaz.
                 </p>
 
                 {availablePlayers.length === 0 ? (
@@ -620,6 +601,7 @@ export default function Ratings({ session }) {
                         <RatingSelect
                           key={category.key}
                           label={category.label}
+                          optional={category.optional}
                           value={ratings[category.key]}
                           onChange={value =>
                             changeRating(
