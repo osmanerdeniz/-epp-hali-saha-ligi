@@ -936,3 +936,66 @@ footer {margin-top:36px;padding-block:14px;}
   .stadium-dashboard button {font-size:12px;padding:7px 9px;}
   .stadium-dashboard .home-stat button {font-size:10px;}
 }
+
+
+/* V2.13 — more transparent stadium panels and consistent mobile rendering. */
+.stadium-dashboard .panel,.stadium-dashboard .tile {
+  background:linear-gradient(110deg,rgba(6,46,38,.79),rgba(12,48,27,.77));
+  text-shadow:0 1px 2px rgba(0,18,10,.65);
+}
+@media (max-width:720px), (max-width:950px) and (pointer:coarse) {
+  .shell.stadium-home {
+    isolation:isolate; min-height:100vh; min-height:100svh;
+    background:#13391e; -webkit-text-size-adjust:100%; text-size-adjust:100%;
+  }
+  .shell.stadium-home::before {
+    content:""; position:fixed; inset:0; height:100vh; height:100svh;
+    z-index:-1; pointer-events:none; background-color:#13391e;
+    background-image:linear-gradient(180deg,rgba(2,21,30,.22),rgba(3,23,12,.12) 65%,rgba(3,24,12,.25)),url('/epp-stadium.webp');
+    background-position:center,center 53%; background-size:cover,cover; background-repeat:no-repeat;
+  }
+  .stadium-home .top {padding:9px 12px;gap:9px;min-height:60px;}
+  .stadium-home .top>div {flex:1;min-width:0;}
+  .stadium-home .top strong {font-size:clamp(12px,3.5vw,18px);overflow-wrap:anywhere;}
+  .stadium-home .top small {font-size:11px;line-height:1.3;}
+  .stadium-home .brandmark {width:44px;height:44px;}
+  .stadium-home .status {margin-left:auto;max-width:30%;flex-shrink:0;font-size:11px;line-height:1.2;}
+  .stadium-home .app-admin-status {position:static;background:#052d24;padding:4px 12px!important;}
+  .stadium-home .nav {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:5px 7px;gap:3px;}
+  .stadium-home .nav button {min-width:0;min-height:44px;white-space:normal;font-size:12px;line-height:1.15;padding:5px 3px;gap:4px;}
+  .stadium-home .nav .home-icon {width:17px;height:17px;}
+  .stadium-home main {width:calc(100% - 20px);margin:auto;padding-bottom:14px;}
+  .stadium-home .hero {
+    margin-inline:-10px;min-height:clamp(135px,39vw,205px);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px 10px;
+    background-image:linear-gradient(180deg,rgba(0,20,29,.18),rgba(0,27,16,.23)),url('/epp-stadium.webp');
+    background-size:cover,cover;background-position:center,center 55%;background-repeat:no-repeat;
+    text-shadow:0 2px 6px #001611;
+  }
+  .stadium-home .hero h1 {font-size:clamp(32px,9vw,46px);}
+  .stadium-home .hero .eyebrow {font-size:12px;gap:9px;}
+  .stadium-home .hero p:last-child {font-size:15px;}
+  .stadium-dashboard {gap:9px;}
+  .stadium-dashboard .panel,.stadium-dashboard .tile {padding:12px;border-radius:13px;}
+  .stadium-dashboard .home-match-row,.stadium-dashboard .home-bottom-row {flex-direction:column;gap:9px;}
+  .stadium-dashboard .home-match-row>*,.stadium-dashboard .home-bottom-row>* {width:100%;min-width:0;}
+  .stadium-dashboard .home-stats {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
+  .stadium-dashboard .home-stat {gap:8px;}
+  .stadium-dashboard .home-stat .home-card-icon {width:27px;height:27px;}
+  .stadium-dashboard .home-stat span {font-size:14px;line-height:1.25;}
+  .stadium-dashboard .home-stat small {font-size:12px;line-height:1.3;}
+  .stadium-dashboard .home-stat b {font-size:28px;}
+  .stadium-dashboard .home-season>.home-card-icon {width:37px;height:37px;border:0;padding:0;}
+  .stadium-dashboard .home-inline-details {font-size:13px;gap:6px 12px;}
+  .stadium-dashboard h2 {font-size:20px;}
+  .stadium-dashboard h3 {font-size:16px;}
+  .stadium-dashboard button {font-size:13px;min-height:44px;padding:7px 10px;max-width:100%;}
+  .stadium-dashboard .home-stat button {font-size:11px;min-height:40px;padding:5px 7px;}
+  .stadium-dashboard .home-bottom-row .actions button {min-width:0;}
+  .stadium-dashboard .fee-account {overflow-wrap:anywhere;}
+}
+@media(max-width:360px) {
+  .stadium-dashboard .home-stat .home-card-icon {width:22px;height:22px;}
+  .stadium-dashboard .home-stat {padding:9px;gap:5px;}
+  .stadium-home .nav button {font-size:11px;}
+}
