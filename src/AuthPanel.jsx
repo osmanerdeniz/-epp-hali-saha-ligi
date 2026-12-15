@@ -49,7 +49,8 @@ function checkResult(result) {
 export default function AuthPanel({
   session,
   onSignOut,
-  onProfileChanged
+  onProfileChanged,
+  showAdminTools = true
 }) {
   const [mode, setMode] = useState(getInitialMode);
   const [email, setEmail] = useState('');
@@ -107,7 +108,7 @@ export default function AuthPanel({
 
     let availablePlayers = [];
 
-    if (admin === true) {
+    if (admin === true && showAdminTools) {
       availablePlayers = checkResult(
         await supabase
           .from('players')
@@ -229,14 +230,14 @@ export default function AuthPanel({
   useEffect(() => {
     let cancelled = false;
     setInviteHistory([]); setInviteNames({}); setInviteHistoryError('');
-    if (!session?.user?.id || !isAdmin) return;
+    if (!session?.user?.id || !isAdmin || !showAdminTools) return;
     fetchInviteHistory().then(data => {
       if (!cancelled) { setInviteHistory(data.history); setInviteNames(data.names); }
     }).catch(err => {
       if (!cancelled) setInviteHistoryError('Davetler yüklenemedi: ' + err.message);
     });
     return () => { cancelled = true; };
-  }, [session?.user?.id, isAdmin]);
+  }, [session?.user?.id, isAdmin, showAdminTools]);
 
   async function revokeInvite(playerId) {
     if (!isAdmin || loading || !window.confirm('Bu oyuncunun bekleyen davetleri geçersiz kılınsın mı?')) return;
@@ -799,7 +800,7 @@ export default function AuthPanel({
           </section>
         )}
 
-        {isAdmin && (
+        {isAdmin && showAdminTools && (
           <section className="panel">
             <h3>Oyuncu daveti oluştur</h3>
 
