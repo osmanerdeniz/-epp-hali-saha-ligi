@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 import SkillStars from './SkillStars';
 import PlayerPhoto from './PlayerPhoto';
@@ -78,9 +78,51 @@ function getPositions(scores, preferredCode){
   }).sort((a,b)=>b.fit-a.fit || b.weightedFit-a.weightedFit);
 }
 
+const miniPositions = [['DF','DFS','Defans'],['FV','HÜC','Hücum'],['OS','ORT','Orta saha'],['KL','KLC','Kaleci']];
+
+function MiniPhoto({ playerId, userId, revision }) {
+  const element = useRef(null);
+  const [visible, setVisible] = useState(false);
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    if (visible || !element.current) return;
+    if (typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) { setVisible(true); observer.disconnect(); }
+    }, { rootMargin: '180px' });
+    observer.observe(element.current);
+    return () => observer.disconnect();
+  }, [visible]);
+  useEffect(() => {
+    setUrl('');
+    if (!visible || !userId) return;
+    let active = true, objectUrl;
+    supabase.storage.from('epp-player-photos').download(playerId + '.jpg').then(({data,error}) => {
+      if (!error && data && active) { objectUrl = URL.createObjectURL(data); setUrl(objectUrl); }
+    }).catch(() => {});
+    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [visible, playerId, userId, revision]);
+  return <span className="epp-mini-photo" ref={element} aria-hidden="true">
+    {url ? <img src={url} alt="" decoding="async" /> : <svg viewBox="0 0 100 110"><circle cx="50" cy="30" r="20" fill="#b6c9b4"/><path d="M31 55L9 67 1 90 18 99 25 86 25 110 75 110 75 86 82 99 99 90 91 67 69 55Q50 70 31 55Z" fill="#b32c3b"/><path d="M39 62V110M61 62V110" stroke="#193a29" strokeWidth="11"/></svg>}
+  </span>;
+}
+
 export default function PlayerCards({ players, preferences = [], jerseys, periodId, periodName, session, isAdmin }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const [selectedPlayer, setSelectedPlayer] = useState(null);
+  const [photoRevisions, setPhotoRevisions] = useState({});
+  const dialogRef = useRef(null);
+  const rowRef = useRef(null);
+  useEffect(() => { setSelectedPlayer(null); setPhotoRevisions({}); }, [session?.user?.id, periodId]);
+  useEffect(() => {
+    if (selectedPlayer && data && dialogRef.current && !dialogRef.current.open) dialogRef.current.showModal();
+  }, [selectedPlayer, data]);
+  function closeCard(playerId) {
+    setSelectedPlayer(null);
+    setPhotoRevisions(previous => ({ ...previous, [playerId]: (previous[playerId] || 0) + 1 }));
+    rowRef.current?.focus();
+  }
   useEffect(() => {
     let cancelled = false;
     setData(null); setError('');
@@ -111,9 +153,9 @@ export default function PlayerCards({ players, preferences = [], jerseys, period
   const find = (rows, id) => rows.find(r => r.player_id === id);
   return <section className="panel epp-cards">
     <h3>Oyuncu Profil Kartı</h3>
-    <p className="muted">{periodName || 'Sezon seçilmedi'} · Sol üstteki dört mevki puanı güncel kriterler ve beyan edilen mevki katsayılarıyla hesaplanır (en fazla 100); en yüksek puan önerilen mevkiyi belirler. Beyan ile öneri farklı olabilir. Beyan tercihi, 12 ham kriteri ve genel yetenek puanını değiştirmez. Altın yıldızlar başlangıç yetenek seviyesini gösterir. Çubuklar güncel puanı gösterir; maç katkıları sezonun planlanan maç sayısına bölünür. Başarı ödülleri henüz etkin değil.</p>
+    <p className="muted">{periodName || 'Sezon seçilmedi'} · Küçük karttaki dört mevki puanı güncel kriterler ve beyan edilen mevki katsayılarıyla hesaplanır (en fazla 100); en yüksek puan önerilen mevkiyi belirler. Beyan ile öneri farklı olabilir. Beyan tercihi, 12 ham kriteri ve genel yetenek puanını değiştirmez. Altın yıldızlar başlangıç yetenek seviyesini gösterir. Çubuklar güncel puanı gösterir; maç katkıları sezonun planlanan maç sayısına bölünür. Başarı ödülleri henüz etkin değil. Ayrıntılı kartı açmak için oyuncunun satırına dokun.</p>
     {!regular.length && <p>Henüz normal oyuncu kaydı bulunmuyor.</p>}
-    <div className="epp-card-grid">
+    <div className="epp-profile-list">
     {regular.map(player => {
       const skill = find(data.skills, player.id);
       const categories = find(data.categories, player.id);
@@ -128,7 +170,26 @@ export default function PlayerCards({ players, preferences = [], jerseys, period
       const primary = positionScores[0];
       const preferred = preferredPositionLabels[preferredCode];
       const primaryName = primary?.code === 'FV' ? 'Hücum' : primary?.name;
-      return <article className="epp-card" key={player.id}>
+      const fullName = player.first_name + ' ' + player.last_name;
+      const expanded = selectedPlayer === player.id;
+      return <div key={player.id}>
+        <button type="button" className="epp-profile-row" aria-haspopup="dialog" aria-expanded={expanded}
+          aria-label={fullName + ' — ' + miniPositions.map(([code,,label]) => label + ': ' + score(positionScores.find(p => p.code === code)?.fit)).join(', ') + ' — ayrıntılı kartı aç'}
+          onClick={event => { rowRef.current = event.currentTarget; setSelectedPlayer(player.id); }}>
+          <strong className="epp-profile-name" title={fullName}>{fullName}</strong>
+          <span className="epp-mini-card">
+            <span className="epp-mini-scores">
+              {miniPositions.map(([code,label]) => <span key={code} className={'epp-mini-score' + (primary?.code === code ? ' epp-mini-best' : '')}>
+                <small>{label}</small><b>{score(positionScores.find(p => p.code === code)?.fit)}</b>
+              </span>)}
+            </span>
+            <MiniPhoto playerId={player.id} userId={session?.user?.id} revision={photoRevisions[player.id] || 0}/>
+          </span>
+          <span aria-hidden="true">›</span>
+        </button>
+        {expanded && <dialog className="epp-profile-dialog" ref={dialogRef} aria-label={fullName + ' profil kartı'} onClose={() => closeCard(player.id)}>
+          <div className="epp-profile-dialog-close"><button type="button" autoFocus onClick={() => dialogRef.current?.close()}>Kapat ✕</button></div>
+          <article className="epp-card">
         <div className="epp-card-top">
           <div className="epp-score-block epp-position-block epp-position-scores">
             <strong className="epp-position-title">MEVKİ/{primaryName ? primaryName.toLocaleUpperCase('tr-TR') : '—'}</strong>
@@ -165,7 +226,9 @@ export default function PlayerCards({ players, preferences = [], jerseys, period
           {[[stats?.matches_played,'Maç'],[stats?.goals,'Gol'],[stats?.assists,'Asist']].map(([value,label]) => <div key={label}><b>{value ?? (periodId ? 0 : '—')}</b><small>{label}</small></div>)}
         </div>
         <small className="epp-card-season">{periodName || 'EPP HALI SAHA LİGİ'}</small>
-      </article>;
+      </article>
+        </dialog>}
+      </div>;
     })}
     </div>
   </section>;
