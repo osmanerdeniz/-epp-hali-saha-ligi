@@ -1273,3 +1273,84 @@ footer {margin-top:36px;padding-block:14px;}
 /* V2.24 — independent formation selectors in edit mode. */
 .epp-formation-poster .epp-formation-style {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 8px;padding:6px 9px;background:#071927db;border:1px solid #a7bdb4;border-radius:7px;color:#fff;font-size:13px;}
 .epp-formation-poster .epp-formation-style select {width:auto;min-width:115px;margin:0;padding:6px 8px;font-weight:750;}
+
+
+/* V2.25 — broadcast-grade formation board. Scope every override to formations. */
+.epp-formation-pro {
+  container-type:inline-size;
+  padding:0!important;border-radius:12px;border:1px solid #8197a0;
+  background-image:linear-gradient(180deg,#061322c7 0%,#071a25a8 24%,#071b16a6 67%,#04100ae8 100%),url('/epp-stadium.webp');
+  background-position:center center;background-size:cover;
+  color:#fff;text-shadow:none;box-shadow:0 12px 32px #0007,inset 0 1px 0 #ffffff25;
+}
+.epp-pro-masthead {
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding:10px 18px;background:linear-gradient(100deg,#07121ff2,#122b37dc);
+  border-bottom:1px solid #9bb4b04d;
+}
+.epp-pro-brand {display:flex;align-items:center;gap:9px;font-size:19px;font-weight:950;letter-spacing:.04em;line-height:1.1;}
+.epp-pro-brand img {display:block;width:34px;height:34px;object-fit:contain;}
+.epp-pro-brand-secondary {display:block;font-size:9px;font-weight:750;letter-spacing:.12em;color:#d5e0dd;}
+.epp-pro-match-meta {display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;font-size:12px;color:#e1e9eb;font-variant-numeric:tabular-nums;}
+.epp-pro-match-meta span+span {border-left:1px solid #a1b4bb66;padding-left:10px;}
+.epp-formation-pro .epp-formation-poster-title {margin:0;padding:22px 14px 20px;background:radial-gradient(ellipse at 50% 0,#21435455,transparent 70%);}
+.epp-formation-pro .epp-formation-poster-title h4 {font-size:clamp(23px,4.2vw,44px);font-size:clamp(22px,4.8cqw,44px);letter-spacing:.045em;font-weight:900;text-shadow:0 3px 10px #0009;}
+.epp-formation-pro .epp-formation-poster-title h4::before,.epp-formation-pro .epp-formation-poster-title h4::after {height:5px;max-width:60px;background:linear-gradient(90deg,transparent,#cdd7b5);}
+.epp-formation-pro .epp-formation-poster-title p {font-style:normal;text-transform:uppercase;font-size:11px;letter-spacing:.15em;color:#c7d9db;margin-top:8px;}
+.epp-formation-pro .epp-formation-grid {padding:0 17px 18px;gap:16px;}
+.epp-formation-pro .epp-formation-team {--team-dark:#480b18;--team-mid:#a20d2b;--team-accent:#ffb3b7;--team-light:#eac9bd;min-width:0;}
+.epp-formation-pro .epp-formation-team.team-b {--team-dark:#091a3e;--team-mid:#244d9b;--team-accent:#b3d0ff;--team-light:#c5d6ed;}
+.epp-formation-pro .epp-formation-banner {min-height:84px;gap:0;margin:0;align-items:center;}
+.epp-formation-pro .epp-formation-crest {width:73px;max-width:23%;filter:drop-shadow(0 3px 4px #0009);}
+.epp-formation-pro .epp-formation-banner h4 {padding:13px 15px 13px 24px;font-size:clamp(14px,2.5vw,26px);font-size:clamp(14px,2.8cqw,26px);letter-spacing:.015em;font-weight:900;text-align:center;overflow-wrap:anywhere;}
+.epp-formation-pro .epp-formation-banner h4::before {border:1px solid var(--team-accent);border-bottom:3px solid var(--team-accent);background:linear-gradient(110deg,var(--team-dark),var(--team-mid) 70%,var(--team-dark));box-shadow:0 4px 8px #0006;}
+.epp-pro-team-meta {display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 12px;margin:0 2% 8px;background:#051521cc;border-left:3px solid var(--team-accent);font-size:11px;font-weight:700;letter-spacing:.07em;color:#e1e9ea;font-variant-numeric:tabular-nums;}
+.epp-pro-team-meta span:last-child {color:var(--team-accent);}
+.epp-formation-pro .epp-formation-pitch {min-height:0;aspect-ratio:auto;flex:1;display:flex;flex-direction:column;filter:drop-shadow(0 7px 8px #00100880);}
+.epp-formation-pro .epp-formation-pitch::before {background-image:linear-gradient(180deg,#031b0452,#4b8b0d0a 45%,#0320043a),repeating-linear-gradient(0deg,#00350524 0 12.5%,#8dc64a14 12.5% 25%),url('/epp-grass.svg');background-size:cover,cover,210px 210px;clip-path:polygon(8% 3.3%,92% 3.3%,98% 98%,2% 98%);}
+.epp-formation-pro .epp-formation-lines {filter:drop-shadow(0 1px 1px #061a08);opacity:.85;}
+.epp-formation-pro .epp-formation-rows {flex:1;height:auto;min-height:408px;padding:22px 7% 13px;gap:4px;}
+.epp-formation-pro .epp-formation-line {min-height:92px;gap:4px;align-items:center;padding-top:14px;}
+.epp-formation-pro .epp-formation-line:not(:last-child)::after {border-bottom:1px dashed #f1ffdb45;left:0;right:0;}
+.epp-formation-pro .epp-formation-position {top:0;left:0;background:#09251fc9;border-left:2px solid #d9e8c6;border-radius:0 3px 3px 0;font-size:9px;letter-spacing:.08em;text-transform:uppercase;font-style:normal;padding:2px 5px;}
+.epp-formation-pro .epp-formation-shirt {width:clamp(42px,6.5vw,68px);width:clamp(41px,7cqw,70px);height:auto;margin-bottom:-1px;filter:drop-shadow(0 4px 3px #001500a8);}
+.epp-formation-pro .epp-formation-slot,
+.stadium-subpage main .epp-match-formation .epp-formation-pro button.epp-formation-slot {max-width:138px;min-width:0;}
+.epp-formation-pro .epp-formation-slot .epp-formation-name {
+  display:block;min-height:31px;padding:4px 3px;border:1px solid var(--team-light);border-top:2px solid var(--team-accent);
+  border-radius:4px;background:linear-gradient(160deg,var(--team-mid),var(--team-dark));
+  font-size:clamp(10px,1.3vw,13px);font-size:clamp(10px,1.5cqw,14px);font-weight:700;line-height:1.14;
+  text-shadow:0 1px 2px #0008;box-shadow:0 3px 5px #0006;overflow-wrap:anywhere;
+}
+.epp-formation-pro .epp-formation-name b {font-weight:900!important;letter-spacing:.015em;}
+.epp-formation-pro .epp-formation-system {display:flex;align-items:center;justify-content:center;gap:10px;align-self:stretch;margin:5px 2% 0;padding:8px 8px;font-style:normal;font-size:15px;letter-spacing:.04em;}
+.epp-formation-pro .epp-formation-system::before {transform:none;border-radius:5px;border:1px solid var(--team-accent);background:linear-gradient(90deg,var(--team-dark),var(--team-mid),var(--team-dark));}
+.epp-formation-system span {font-size:10px;font-weight:650;color:#ecedf2;letter-spacing:.12em;}
+.epp-formation-system strong {font-variant-numeric:tabular-nums;}
+.epp-pro-footer {display:flex;justify-content:space-between;gap:8px;padding:9px 18px;border-top:1px solid #829d9b66;background:#051621e8;font-size:10px;letter-spacing:.14em;font-weight:700;color:#c0d4d7;}
+.epp-pro-formation-picker {padding:8px 6px;margin:4px 0 8px;min-width:0;border:1px solid #91ada650;background:#061522db;border-radius:7px;}
+.epp-pro-formation-picker legend {padding:0 5px;font-size:11px;font-weight:700;color:#f0f7f3;}
+.epp-pro-options {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;}
+.stadium-subpage main .epp-match-formation .epp-pro-option {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:52px;padding:5px 1px;border:1px solid #7c969a;background:#0b2634;color:#c9d9e1;border-radius:5px;font-size:10px;font-weight:750;white-space:nowrap;}
+.epp-pro-option svg {width:100%;max-width:43px;height:27px;display:block;}
+.stadium-subpage main .epp-match-formation .epp-pro-option.is-active {border:2px solid var(--team-accent);background:var(--team-dark);color:#fff;padding:4px 0;}
+.stadium-subpage main .epp-match-formation .epp-pro-option:hover:not(:disabled) {background:var(--team-mid);border-color:var(--team-accent);}
+@container(max-width:650px) {
+  .epp-formation-pro .epp-formation-grid {grid-template-columns:1fr;gap:22px;padding:0 9px 13px;}
+  .epp-pro-masthead {padding:8px 10px;}
+  .epp-pro-match-meta {font-size:10px;}
+  .epp-formation-pro .epp-formation-poster-title {padding:15px 8px 10px;}
+  .epp-formation-pro .epp-formation-banner {min-height:70px;}
+  .epp-formation-pro .epp-formation-banner h4 {font-size:clamp(16px,5cqw,23px);}
+  .epp-formation-pro .epp-formation-rows {min-height:382px;padding:18px 5% 10px;}
+  .epp-formation-pro .epp-formation-line {min-height:86px;}
+  .epp-formation-pro .epp-formation-shirt {width:49px;}
+  .epp-formation-pro .epp-formation-slot .epp-formation-name {font-size:11px;}
+  .epp-pro-footer {font-size:8px;padding:8px 10px;letter-spacing:.08em;}
+}
+@media(max-width:380px) {
+  .epp-pro-options {grid-template-columns:repeat(3,minmax(0,1fr));}
+  .epp-pro-match-meta {width:100%;}
+  .epp-formation-pro .epp-formation-slot .epp-formation-name {font-size:10px;}
+  .epp-formation-pro .epp-formation-poster-title h4 {letter-spacing:0;}
+}
