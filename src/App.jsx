@@ -23,7 +23,7 @@ import Ratings from './Ratings';
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.9';
+const APP_VERSION = '2.10';
 
 const sections = [
   'Ana Sayfa',
@@ -951,7 +951,7 @@ export default function App() {
       case 'admin:invites': content = <AuthPanel session={session} onSignOut={signOut} onProfileChanged={refreshAccount} showAdminTools />; break;
       case 'admin:venues': content = <Venues {...managementProps} />; break;
       case 'admin:matches': content = <Matches {...managementProps} />; break;
-      case 'admin:polls': content = <WeeklyPolls {...managementProps} />; break;
+      case 'admin:polls': content = <WeeklyPolls {...managementProps} onManageMatches={() => navigate('admin:matches')} onManagePlayers={() => navigate('admin:players')} />; break;
       case 'admin:ratings': content = <Ratings {...managementProps} />; break;
       case 'admin:league': content = <LeagueSettings {...managementProps} />; break;
       default: content = null;
