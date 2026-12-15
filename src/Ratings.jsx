@@ -44,7 +44,7 @@ function RatingSelect({ value, onChange, label, optional = false }) {
   );
 }
 
-export default function Ratings({ session }) {
+export default function Ratings({ session, isMainAdmin = false }) {
   const [mode, setMode] = useState('initial');
   const [players, setPlayers] = useState([]);
   const [matches, setMatches] = useState([]);
@@ -62,8 +62,8 @@ export default function Ratings({ session }) {
     ...emptyRatings
   });
 
-  const [performanceRating, setPerformanceRating] =
-    useState('');
+  const [performanceRating, setPerformanceRating] = useState({ ...emptyRatings });
+  const [initialLocked, setInitialLocked] = useState(false);
 
   const [minimumVotes, setMinimumVotes] = useState(15);
   const [loading, setLoading] = useState(false);
@@ -102,7 +102,7 @@ export default function Ratings({ session }) {
 
       supabase
         .from('leagues')
-        .select('minimum_rating_votes')
+        .select('minimum_rating_votes, initial_ratings_locked_at')
         .eq('id', LEAGUE_ID)
         .single()
     ]);
@@ -121,7 +121,8 @@ export default function Ratings({ session }) {
       initialVotes: initialData || [],
       summaries: summaryData || [],
       minimumVotes:
-        leagueData?.minimum_rating_votes || 15
+        leagueData?.minimum_rating_votes || 15,
+      initialLocked: Boolean(leagueData?.initial_ratings_locked_at)
     };
   }
 
@@ -131,6 +132,7 @@ export default function Ratings({ session }) {
     setInitialVotes(data.initialVotes);
     setSummaries(data.summaries);
     setMinimumVotes(data.minimumVotes);
+    setInitialLocked(data.initialLocked);
   }
 
   async function refresh() {
@@ -143,6 +145,7 @@ export default function Ratings({ session }) {
     setPlayers([]);
     setMatches([]);
     setInitialVotes([]);
+    setInitialLocked(false);
     setSummaries([]);
     setMatchMembers([]);
     setMatchVotes([]);
@@ -150,7 +153,7 @@ export default function Ratings({ session }) {
     setSelectedMatch('');
     setSelectedMatchPlayer('');
     setRatings({ ...emptyRatings });
-    setPerformanceRating('');
+    setPerformanceRating({ ...emptyRatings });
     setMessage('');
     setLoading(false);
 
@@ -217,7 +220,7 @@ export default function Ratings({ session }) {
     setMatchMembers([]);
     setMatchVotes([]);
     setSelectedMatchPlayer('');
-    setPerformanceRating('');
+    setPerformanceRating({ ...emptyRatings });
     setMatchLoading(false);
 
     if (!supabase || !session || !selectedMatch) {
@@ -321,6 +324,33 @@ export default function Ratings({ session }) {
     ? scoredCategories.reduce((sum, category) => sum + Number(ratings[category.key]), 0) / scoredCategories.length
     : null;
 
+  const performanceFilled = categories.every(category =>
+    (category.optional && performanceRating[category.key] === 'skip') ||
+    (performanceRating[category.key] !== '' && Number.isInteger(Number(performanceRating[category.key])) &&
+      Number(performanceRating[category.key]) >= 1 && Number(performanceRating[category.key]) <= 10)
+  );
+  const performanceScored = categories.filter(category => performanceRating[category.key] !== 'skip');
+  const performanceAverage = performanceFilled
+    ? performanceScored.reduce((sum, category) => sum + Number(performanceRating[category.key]), 0) / performanceScored.length
+    : null;
+  const unreadyCount = summaries.filter(summary => !summary.is_ready).length;
+
+  async function closeInitialPhase() {
+    if (!session || !isMainAdmin || initialLocked || loading || !summaries.length) return;
+    if (!window.confirm('Başlangıç oylaması kalıcı olarak kapanacak. Yeterli oyu olmayan ' + unreadyCount + ' oyuncunun başlangıç kartı boş kalacak. Bu işlem geri alınamaz. Onaylıyor musun?')) return;
+    setLoading(true);
+    setMessage('');
+    try {
+      checkResult(await supabase.from('leagues').update({ initial_ratings_locked_at: new Date().toISOString() }).eq('id', LEAGUE_ID).select('id').single());
+      await refresh();
+      setMessage('Başlangıç oylaması kapatıldı. Sabit başlangıç puanları korunacak.');
+    } catch (error) {
+      setMessage('Oylama kapatılamadı: ' + error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function saveInitialRating(event) {
     event.preventDefault();
 
@@ -328,6 +358,7 @@ export default function Ratings({ session }) {
       !session ||
       !myPlayer ||
       !selectedPlayer ||
+      initialLocked ||
       loading
     ) return;
 
@@ -396,6 +427,7 @@ export default function Ratings({ session }) {
       !selectedMatch ||
       !selectedMatchPlayer ||
       !canRateMatch ||
+      !initialLocked ||
       loading ||
       matchLoading
     ) return;
@@ -404,16 +436,8 @@ export default function Ratings({ session }) {
     setMessage('');
 
     try {
-      const score = Number(performanceRating);
-
-      if (
-        !Number.isInteger(score) ||
-        score < 1 ||
-        score > 10
-      ) {
-        throw new Error(
-          'Performans puanı 1 ile 10 arasında olmalıdır.'
-        );
+      if (!performanceFilled) {
+        throw new Error('11 zorunlu kategoriyi puanla; kurtarış için puan veya Değerlendiremiyorum seç.');
       }
 
       if (
@@ -434,12 +458,16 @@ export default function Ratings({ session }) {
             match_id: selectedMatch,
             rater_player_id: myPlayer.id,
             rated_player_id: selectedMatchPlayer,
-            rating: score
+            rating: Number(performanceAverage.toFixed(2)),
+            ...Object.fromEntries(categories.map(category => [
+              category.key,
+              performanceRating[category.key] === 'skip' ? null : Number(performanceRating[category.key])
+            ]))
           })
       );
 
       setSelectedMatchPlayer('');
-      setPerformanceRating('');
+      setPerformanceRating({ ...emptyRatings });
 
       const data = await fetchMatchData(selectedMatch);
 
@@ -510,6 +538,16 @@ export default function Ratings({ session }) {
         </div>
       )}
 
+      {isMainAdmin && !initialLocked && summaries.length > 0 && (
+        <section className="tile">
+          <h3>Başlangıç oylamasını kapat</h3>
+          <p>Hazır kart: {summaries.length - unreadyCount}/{summaries.length}. Tüm başlangıç değerlendirmeleri tamamlandığında kapat. Yeterli oyu olmayan kartlar boş kalır; kapatma geri alınamaz.</p>
+          <button type="button" onClick={closeInitialPhase} disabled={loading || unreadyCount > 0}>Başlangıç puanlarını sabitle</button>
+          {unreadyCount > 0 && <p className="muted">Kapatmak için tüm aktif oyuncular minimum değerlendirme sayısına ulaşmalıdır.</p>}
+        </section>
+      )}
+      {initialLocked && <p className="notice">Başlangıç oylaması kapalı. Başlangıç puanları sabittir.</p>}
+
       {loading && players.length === 0 ? (
         <p>Bilgiler yükleniyor…</p>
       ) : !myPlayer ? (
@@ -557,7 +595,9 @@ export default function Ratings({ session }) {
                   Kurtarış için oyuncuyu kalede görmediysen Değerlendiremiyorum seç; bu başlık ortalamaya katılmaz.
                 </p>
 
-                {availablePlayers.length === 0 ? (
+                {initialLocked ? (
+                  <div className="notice">Başlangıç oylaması tamamlandı.</div>
+                ) : availablePlayers.length === 0 ? (
                   <div className="empty">
                     Değerlendirebileceğin başka oyuncu
                     bulunmuyor.
@@ -713,15 +753,16 @@ export default function Ratings({ session }) {
               <p className="muted">
                 Katıldığın tamamlanmış maçlardaki
                 diğer uygun oyuncuları
-                değerlendirebilirsin.
+                12 kriter üzerinden değerlendirebilirsin. Kurtarış için Değerlendiremiyorum seçilebilir.
               </p>
+              {!initialLocked && <div className="notice">Maç değerlendirmesi başlangıç oylaması kapatıldıktan sonra açılır.</div>}
 
               <label>
                 Maç seçimi
 
                 <select
                   value={selectedMatch}
-                  disabled={loading}
+                  disabled={loading || !initialLocked}
                   onChange={e =>
                     setSelectedMatch(e.target.value)
                   }
@@ -776,7 +817,7 @@ export default function Ratings({ session }) {
                               setSelectedMatchPlayer(
                                 e.target.value
                               );
-                              setPerformanceRating('');
+                              setPerformanceRating({ ...emptyRatings });
                             }}
                             required
                           >
@@ -803,11 +844,13 @@ export default function Ratings({ session }) {
                           </select>
                         </label>
 
-                        <RatingSelect
-                          label="Maç performansı"
-                          value={performanceRating}
-                          onChange={setPerformanceRating}
-                        />
+                        {categories.map(category => (
+                          <RatingSelect key={category.key} label={category.label} optional={category.optional}
+                            value={performanceRating[category.key]}
+                            onChange={value => setPerformanceRating(previous => ({ ...previous, [category.key]: value }))}
+                          />
+                        ))}
+                        {performanceAverage !== null && <p className="notice">Performans ortalaması: <strong>{(performanceAverage * 10).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}/100</strong></p>}
 
                         <button
                           type="submit"
@@ -815,7 +858,7 @@ export default function Ratings({ session }) {
                           disabled={
                             loading ||
                             !selectedMatchPlayer ||
-                            !performanceRating
+                            !performanceFilled
                           }
                         >
                           {loading
@@ -850,7 +893,7 @@ export default function Ratings({ session }) {
                         <p>
                           Performans puanı:
                           {' '}
-                          {Number(vote.rating) * 10}/100
+                          {(Number(vote.rating) * 10).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}/100
                         </p>
                       </article>
                     ))}

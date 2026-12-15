@@ -681,3 +681,14 @@ body {
 .jersey-number-grid .jersey-number.taken {background:#343d38;color:#b5bcb6;text-decoration:line-through;border-color:#555e58;opacity:.75;}
 .jersey-number-grid .jersey-number.selected {background:#e2be66;color:#211705;border-color:#ffe4a1;font-weight:900;opacity:1;}
 @media(max-width:520px){.jersey-number-grid{grid-template-columns:repeat(7,minmax(0,1fr));}.jersey-number-grid .jersey-number{min-height:42px;}}
+
+/* Sezon gelişimi: güncel çubuk ve iki karşılaştırma sütunu */
+.epp-overall-compare{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 2px 0;font-variant-numeric:tabular-nums;}
+.epp-overall-compare>div{padding:5px 2px;background:#122d2055;border:1px solid #b7ab7755;border-radius:8px;}
+.epp-overall-compare b{display:block;color:#ffe294;font-size:18px;}
+.epp-category-comparison>div{grid-template-columns:minmax(62px,1.05fr) minmax(22px,1fr) 42px 53px;gap:4px;font-size:11px;}
+.epp-category-comparison>div>small{font-size:10px;text-align:right;white-space:nowrap;}
+.epp-category-comparison b{font-variant-numeric:tabular-nums;white-space:nowrap;}
+.epp-category-comparison .epp-initial-value{color:#d9e7d2;}
+.epp-category-comparison progress{width:100%;min-width:0;}
+.epp-current-match{display:block;font-weight:800;margin-bottom:4px;}

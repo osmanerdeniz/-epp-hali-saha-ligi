@@ -593,6 +593,7 @@ export default function LeagueSettings({
                   Minimum değerlendirme sayısı
                   <select
                     value={league.minimum_rating_votes}
+                    disabled={Boolean(league.initial_ratings_locked_at)}
                     onChange={e =>
                       changeLeagueField(
                         'minimum_rating_votes',
@@ -604,6 +605,7 @@ export default function LeagueSettings({
                     <option value={15}>15</option>
                     <option value={20}>20</option>
                   </select>
+                  {league.initial_ratings_locked_at && <small>Başlangıç oylaması kapatıldığı için eşik sabittir.</small>}
                 </label>
 
                 <label>
@@ -931,6 +933,7 @@ export default function LeagueSettings({
                 }
               </p>
 
+              <p>Gelişim katsayısı: {period.planned_match_count ? period.planned_match_count + ' maç (sabit)' : 'Tarihler belirlenince hesaplanır'}</p>
               {isAdmin && (
                 <button
                   type="button"

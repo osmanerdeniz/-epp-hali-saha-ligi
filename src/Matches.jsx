@@ -117,7 +117,10 @@ export default function Matches({
   }
 
   function applyData(data) {
-    setMatches(data[0] || []);
+    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const group = match => match.status === 'planned' ? (match.match_date >= today ? 0 : 1) : 2;
+    const key = match => (match.match_date || '') + 'T' + (match.start_time || '');
+    setMatches([...(data[0] || [])].sort((a,b) => group(a) - group(b) || (group(a) === 0 ? key(a).localeCompare(key(b)) : key(b).localeCompare(key(a)))));
     setPlayers(data[1] || []);
     setVenues(data[2] || []);
     setPeriods(data[3] || []);
@@ -1010,8 +1013,9 @@ export default function Matches({
           </p>
         )}
 
-        {matches.map(match => (
+        {matches.map((match, index) => (
           <article className="tile" key={match.id}>
+            {index === 0 && match.status === 'planned' && match.match_date >= new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()) && <strong className="epp-current-match">Güncel maç</strong>}
             <h3>
               {match.venues?.name || 'Saha belirtilmedi'}
             </h3>
