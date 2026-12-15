@@ -1464,3 +1464,15 @@ body {background:#13391e;position:relative;isolation:isolate;min-height:100vh;}
 @media(max-width:720px),(max-width:950px) and (pointer:coarse){
   .shell.stadium-home,.shell.stadium-home.stadium-subpage {min-height:100svh;}
 }
+
+
+/* V2.30 — optional official music video, mounted only when requested. */
+.epp-promo-music {padding:10px 12px;background:#071822;border-top:1px solid #8ba6a54d;}
+.epp-promo-music-row {display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;}
+.epp-promo-music-row strong,.epp-promo-music-row small {display:block;}
+.epp-promo-music-row strong {font-size:13px;color:#f0e7c9;}
+.epp-promo-music-row small {font-size:11px;color:#c9d8d7;margin-top:3px;}
+.stadium-dashboard .epp-promo-music-row button {font-size:12px;min-height:38px;}
+.epp-promo-music-video {display:grid;gap:8px;margin:12px auto 0;width:min(100%,720px);}
+.epp-promo-music-video iframe {display:block;width:100%;aspect-ratio:16/9;min-height:200px;border:0;border-radius:7px;background:#000;}
+.epp-promo-music-video a {color:#e5dbb3;font-size:12px;}
