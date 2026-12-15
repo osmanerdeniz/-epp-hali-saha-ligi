@@ -5,6 +5,19 @@ import MatchFee from './MatchFee';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
+const halfHourTimes = Array.from({ length: 48 }, (_, index) =>
+  String(Math.floor(index / 2)).padStart(2, '0') + ':' + (index % 2 === 0 ? '00' : '30')
+);
+
+function MatchTimeSelect({ value, onChange, required = false, originalValue }) {
+  const legacy = originalValue && !halfHourTimes.includes(originalValue);
+  return <select required={required} value={value} onChange={e => onChange(e.target.value)}>
+    <option value="">{required ? 'Saat seç' : 'Belirtilmedi'}</option>
+    {legacy && value === originalValue && <option value={originalValue}>{originalValue} (mevcut kayıt)</option>}
+    {halfHourTimes.map(time => <option key={time} value={time}>{time}</option>)}
+  </select>;
+}
+
 const emptyForm = {
   match_date: '',
   start_time: '',
@@ -338,6 +351,13 @@ export default function Matches({
       throw new Error(
         'Maç tarihi, saati ve sahası zorunludur.'
       );
+    }
+
+    for (const key of ['start_time', 'end_time']) {
+      const value = form[key];
+      if (value && !halfHourTimes.includes(value) && value !== editingMatch?.[key]?.slice(0, 5)) {
+        throw new Error('Maç saatleri yalnızca 00 veya 30 dakika olarak seçilebilir.');
+      }
     }
 
     const entries = Object.entries(roster);
@@ -774,24 +794,17 @@ export default function Matches({
 
           <label>
             Başlangıç saati
-            <input
-              type="time"
-              required
-              value={form.start_time}
-              onChange={e =>
-                changeField('start_time', e.target.value)
-              }
+            <MatchTimeSelect required value={form.start_time}
+              originalValue={editingMatch?.start_time?.slice(0, 5)}
+              onChange={value => changeField('start_time', value)}
             />
           </label>
 
           <label>
             Bitiş saati
-            <input
-              type="time"
-              value={form.end_time}
-              onChange={e =>
-                changeField('end_time', e.target.value)
-              }
+            <MatchTimeSelect value={form.end_time}
+              originalValue={editingMatch?.end_time?.slice(0, 5)}
+              onChange={value => changeField('end_time', value)}
             />
           </label>
 
