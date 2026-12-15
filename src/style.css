@@ -667,3 +667,17 @@ body {
 .epp-skill-stars.pending {color:#b9c9bc;font-size:12px;white-space:normal;}
 .epp-score-block .epp-skill-stars {display:flex;margin:5px 0;font-size:clamp(11px,1.6vw,17px);}
 .epp-score-block .epp-skill-stars.pending {font-size:10px;}
+
+/* Forma numarası: takvim benzeri seçim */
+.jersey-picker {min-width:0;border:0;padding:0;margin:0;display:grid;gap:8px;}
+.jersey-picker legend {font-size:14px;color:#d4e4d2;margin-bottom:6px;}
+.jersey-picker-trigger {display:flex;justify-content:space-between;align-items:center;text-align:left;width:100%;border-color:#c1ad6a;}
+.jersey-picker-legend {display:flex;flex-wrap:wrap;gap:12px;font-size:11px;color:#e2e6d4;}
+.jersey-picker-legend span::before {content:'';display:inline-block;width:10px;height:10px;border:1px solid #52775a;border-radius:3px;margin-right:5px;background:#245438;}
+.jersey-picker-legend span:nth-child(2)::before {background:#343d38;border-color:#696f69;}
+.jersey-picker-legend span:nth-child(3)::before {background:#e2be66;border-color:#e2be66;}
+.jersey-number-grid {display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;max-width:440px;}
+.jersey-number-grid .jersey-number {min-width:0;min-height:38px;padding:4px 0;display:grid;place-items:center;background:#245438;border:1px solid #52775a;color:#f8fff5;font-size:13px;font-variant-numeric:tabular-nums;border-radius:5px;}
+.jersey-number-grid .jersey-number.taken {background:#343d38;color:#b5bcb6;text-decoration:line-through;border-color:#555e58;opacity:.75;}
+.jersey-number-grid .jersey-number.selected {background:#e2be66;color:#211705;border-color:#ffe4a1;font-weight:900;opacity:1;}
+@media(max-width:520px){.jersey-number-grid{grid-template-columns:repeat(7,minmax(0,1fr));}.jersey-number-grid .jersey-number{min-height:42px;}}

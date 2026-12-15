@@ -12,6 +12,9 @@ export default function Players({ session, isAdmin = false }) {
   const [jerseyNumber, setJerseyNumber] = useState('');
   const [jerseyLoading, setJerseyLoading] = useState(false);
   const [jerseyMessage, setJerseyMessage] = useState('');
+  const [jerseyPickerOpen, setJerseyPickerOpen] = useState(false);
+  const [jerseyLoadedPeriod, setJerseyLoadedPeriod] = useState('');
+  const occupiedNumbers = new Map(jerseys.map(j => [Number(j.jersey_number), j.player_id]));
   const [players, setPlayers] = useState([]);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -86,6 +89,7 @@ export default function Players({ session, isAdmin = false }) {
   useEffect(() => {
     let cancelled = false;
     setJerseys([]); setJerseyPlayer(''); setJerseyNumber('');
+    setJerseyPickerOpen(false); setJerseyLoadedPeriod('');
     if (!session || !periodId) return;
     setJerseyLoading(true);
     (async () => {
@@ -93,7 +97,7 @@ export default function Players({ session, isAdmin = false }) {
         const { data, error } = await supabase.from('player_period_jerseys')
           .select('player_id,jersey_number').eq('period_id', periodId);
         if (error) throw error;
-        if (!cancelled) setJerseys(data || []);
+        if (!cancelled) { setJerseys(data || []); setJerseyLoadedPeriod(periodId); }
       } catch (error) {
         if (!cancelled) setJerseyMessage(error.message);
       } finally {
@@ -105,12 +109,12 @@ export default function Players({ session, isAdmin = false }) {
 
   async function saveJersey(event) {
     event.preventDefault();
-    if (!session || !isAdmin || jerseyLoading || !periodId || !jerseyPlayer) return;
+    if (!session || !isAdmin || jerseyLoading || !periodId || !jerseyPlayer || jerseyLoadedPeriod !== periodId) return;
     const number = Number(jerseyNumber);
     if (!Number.isInteger(number) || number < 1 || number > 99) {
       setJerseyMessage('Forma numarası 1–99 arasında olmalıdır.'); return;
     }
-    if (jerseys.some(j => j.jersey_number === number && j.player_id !== jerseyPlayer)) {
+    if (occupiedNumbers.has(number) && occupiedNumbers.get(number) !== jerseyPlayer) {
       setJerseyMessage('Bu numara seçilen sezonda başka bir oyuncuya ait.'); return;
     }
     setJerseyLoading(true); setJerseyMessage('');
@@ -123,9 +127,15 @@ export default function Players({ session, isAdmin = false }) {
         .select('player_id,jersey_number').eq('period_id', periodId);
       if (readError) throw readError;
       setJerseys(data || []);
+      setJerseyPickerOpen(false);
       setJerseyMessage('Forma numarası kaydedildi.');
     } catch (error) {
-      setJerseyMessage(error.code === '23505' ? 'Bu forma numarası zaten kullanılıyor.' : error.message);
+      setJerseyMessage(error.code === '23505' ? 'Bu forma numarası artık dolu. Başka bir numara seç.' : error.message);
+      if (error.code === '23505') {
+        const { data, error: refreshError } = await supabase.from('player_period_jerseys').select('player_id,jersey_number').eq('period_id', periodId);
+        if (!refreshError) { setJerseys(data || []); setJerseyNumber(String(data?.find(j => j.player_id === jerseyPlayer)?.jersey_number ?? '')); }
+        else setJerseyLoadedPeriod('');
+      }
     } finally { setJerseyLoading(false); }
   }
 
@@ -424,16 +434,42 @@ export default function Players({ session, isAdmin = false }) {
             <label>Oyuncu
               <select required value={jerseyPlayer} disabled={jerseyLoading} onChange={e => {
                 setJerseyPlayer(e.target.value);
+                setJerseyPickerOpen(Boolean(e.target.value));
                 setJerseyNumber(String(jerseys.find(j => j.player_id === e.target.value)?.jersey_number ?? ''));
               }}>
                 <option value="">Oyuncu seç</option>
                 {players.map(p => <option key={p.id} value={p.id}>{p.first_name} {p.last_name}</option>)}
               </select>
             </label>
-            <label>Forma numarası
-              <input type="number" min="1" max="99" step="1" required value={jerseyNumber} disabled={jerseyLoading} onChange={e => setJerseyNumber(e.target.value)} />
-            </label>
-            <button className="primary" type="submit" disabled={jerseyLoading || !jerseyPlayer}>Forma numarasını kaydet</button>
+            <fieldset className="jersey-picker">
+              <legend>Forma numarası</legend>
+              <button type="button" className="jersey-picker-trigger" aria-expanded={jerseyPickerOpen} disabled={jerseyLoading || !jerseyPlayer || jerseyLoadedPeriod !== periodId} onClick={() => setJerseyPickerOpen(open => !open)}>
+                {jerseyNumber ? '#' + jerseyNumber + ' · Numara değiştir' : 'Boş numara seç'}
+                <span aria-hidden="true">{jerseyPickerOpen ? '▴' : '▾'}</span>
+              </button>
+              {jerseyPickerOpen && jerseyPlayer && jerseyLoadedPeriod === periodId && (
+                <>
+                  <div className="jersey-picker-legend"><span>Boş</span><span>Dolu</span><span>Seçili</span></div>
+                  <div className="jersey-number-grid" aria-label="1 ile 99 arasında forma numaraları">
+                    {Array.from({length:99}, (_, i) => i + 1).map(number => {
+                      const owner = occupiedNumbers.get(number);
+                      const taken = Boolean(owner && owner !== jerseyPlayer);
+                      const selected = String(number) === jerseyNumber;
+                      const own = owner === jerseyPlayer;
+                      return <button type="button" key={number}
+                        className={'jersey-number' + (taken ? ' taken' : '') + (selected ? ' selected' : '')}
+                        disabled={jerseyLoading || taken}
+                        aria-pressed={selected}
+                        aria-label={number + (taken ? ' — dolu' : own ? ' — mevcut forma numarası' : ' — boş')}
+                        onClick={() => {setJerseyNumber(String(number)); setJerseyPickerOpen(false); setJerseyMessage('');}}>
+                        {number}
+                      </button>;
+                    })}
+                  </div>
+                </>
+              )}
+            </fieldset>
+            <button className="primary" type="submit" disabled={jerseyLoading || !jerseyPlayer || !jerseyNumber || jerseyLoadedPeriod !== periodId}>Forma numarasını kaydet</button>
           </form>
         )}
         {jerseyMessage && <div className="notice" role="status">{jerseyMessage}</div>}
