@@ -1,0 +1,130 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {supabase} from './supabase';
+const duration=18;
+const scenes=[{start:0,end:3},{start:3,end:6},{start:6,end:10},{start:10,end:14},{start:14,end:18}];
+const styles=['1-3-2-1','1-2-3-1','1-3-1-2','1-2-2-2','1-1-3-2'];
+function checked(r){if(r.error)throw r.error;return r.data;}
+function sameIds(a,b){return Array.isArray(a)&&a.length===b.length&&new Set(a).size===a.length&&a.every(id=>b.includes(id));}
+function sizes(n,style){
+  if(n===7)return (styles.includes(style)?style:'1-3-2-1').split('-').map(Number);
+  if(n===8)return [1,3,3,1];
+  if(n<=4)return Array.from({length:n},()=>1);
+  if(n===5)return [1,2,1,1];
+  if(n===6)return [1,2,2,1];
+  const attack=Math.max(1,Math.floor((n-1)/4)),defense=Math.ceil((n-1-attack)/2);
+  return [1,defense,n-1-defense-attack,attack].filter(Boolean);
+}
+function Crest({team,name}){
+  const initial=(name||team).trim().split(/\s+/).map(s=>s[0]).slice(0,4).join('');
+  return <svg viewBox="0 0 110 132" className={'epp-promo-crest team-'+team.toLowerCase()} aria-hidden="true">
+    <path d="M55 3 105 23 97 78Q89 111 55 128 21 111 13 78L5 23Z" fill="var(--promo-team)" stroke="#eae8d5" strokeWidth="3"/>
+    <path d="M55 12 95 29 88 76Q80 104 55 117 30 104 22 76L15 29Z" fill="#07121e" stroke="#c9b478" strokeWidth="1.5"/>
+    <circle cx="55" cy="42" r="17" fill="#e6e9e4"/><path d="m55 32 10 7-4 11H49l-4-11Zm-17 3 8 4m19 0 7-4m-21 14-5 8m16-8 5 8" fill="#111c28" stroke="#111c28" strokeWidth="2"/>
+    <path d="M13 64H97L93 88H17Z" fill="var(--promo-team)" stroke="#e3d4b4"/>
+    <text x="55" y="81" textAnchor="middle" fill="#fff" fontSize="19" fontWeight="900">{initial.toLocaleUpperCase('tr-TR')}</text>
+    <path d="m55 95 4 8 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1Z" fill="#dbbe77"/>
+  </svg>;
+}
+function Shirt({team}){
+  return <svg viewBox="0 0 64 54" className={'epp-promo-shirt team-'+team.toLowerCase()} aria-hidden="true">
+    <path d="M22 4 7 10 1 26 13 32 17 25 17 50Q32 54 47 50V25L51 32 63 26 57 10 42 4 37 8H27Z" fill="var(--promo-team)" stroke="#f7f4e9" strokeWidth="1.5" strokeLinejoin="round"/>
+    <path d="M22 4Q32 22 42 4M17 13V25M47 13V25M3 26 13 31M51 31 61 26" fill="none" stroke="#e9e9e9" strokeWidth="1.6"/>
+    <path d="M23 16V48M40 16V48" stroke="#000" opacity=".19" strokeWidth="6"/>
+  </svg>;
+}
+function TeamRoster({team,name,roster,formation,unavailable}){
+  const list=roster||[], valid=sameIds(formation?.ids,list.map(p=>p.id)), ordered=valid?formation.ids.map(id=>list.find(p=>p.id===id)):list;
+  let offset=0;
+  const rows=valid?sizes(list.length,formation.style).map(n=>{const row=ordered.slice(offset,offset+n);offset+=n;return row;}).reverse():[];
+  return <div className={'epp-promo-roster team-'+team.toLowerCase()}>
+    <div className="epp-promo-roster-heading"><Crest team={team} name={name}/><div><small>{valid?'TAKIM DİZİLİŞİ':'TAKIM KADROSU'}</small><h3>{name}</h3>{valid&&<p>{sizes(list.length,formation.style).join(' - ')}</p>}</div></div>
+    {valid&&list.length>0?<div className="epp-promo-pitch">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="epp-promo-pitch-lines"><g fill="none" stroke="#e5f6dc" strokeWidth=".6"><rect x="3" y="3" width="94" height="94"/><path d="M3 50H97M30 3V18H70V3M30 97V82H70V97"/><ellipse cx="50" cy="50" rx="13" ry="10"/></g></svg>
+      {rows.map((row,i)=><div className="epp-promo-pitch-row" key={i}>{row.map(p=><div className="epp-promo-player" key={p.id}><Shirt team={team}/><span>{p.name}</span></div>)}</div>)}
+    </div>:list.length?<div className="epp-promo-roster-list">{list.map(p=><div key={p.id}><Shirt team={team}/><span>{p.name}</span></div>)}</div>:<p className="epp-promo-empty">{unavailable?'Kadro bilgisi alınamadı.':'Kadro henüz açıklanmadı.'}</p>}
+    {!valid&&list.length>0&&<small className="epp-promo-roster-note">Saha dizilişi henüz kaydedilmedi.</small>}
+  </div>;
+}
+export default function MatchPromo({match,session,active=true,onDetails}){
+  const [playing,setPlaying]=useState(false);
+  const [elapsed,setElapsed]=useState(0);
+  const [started,setStarted]=useState(false);
+  const [loading,setLoading]=useState(false);
+  const [data,setData]=useState(null);
+  const [error,setError]=useState(false);
+  const generation=useRef(0),elapsedRef=useRef(0),loadingRef=useRef(false),activeRef=useRef(active);
+  activeRef.current=active;
+  const a=match.team_a_name||'A Takımı',b=match.team_b_name||'B Takımı';
+  const date=match.match_date?.split('-').reverse().join('.')||'Tarih açıklanacak';
+  const time=[match.start_time?.slice(0,5),match.end_time?.slice(0,5)].filter(Boolean).join(' – ');
+  const venue=match.venues?.name||'Saha açıklanacak';
+  useEffect(()=>{return()=>{generation.current++;loadingRef.current=false;}},[]);
+  useEffect(()=>{if(!active)setPlaying(false);},[active]);
+  useEffect(()=>{
+    if(!playing)return;
+    const from=elapsedRef.current,start=performance.now();
+    const tick=()=>{
+      const next=Math.min(duration,from+(performance.now()-start)/1000);
+      elapsedRef.current=next;setElapsed(next);
+      if(next>=duration)setPlaying(false);
+    };
+    const timer=window.setInterval(tick,100);
+    const visibility=()=>{if(document.hidden){tick();setPlaying(false);}};
+    document.addEventListener('visibilitychange',visibility);
+    return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',visibility);};
+  },[playing]);
+  async function begin(){
+    if(!active||loadingRef.current||!session?.user?.id)return;
+    setStarted(true);setError(false);elapsedRef.current=0;setElapsed(0);
+    if(!data){
+      const request=++generation.current;
+      loadingRef.current=true;setLoading(true);
+      try{
+        const [membersResult,formationResult]=await Promise.all([
+          supabase.from('match_players').select('player_id,team').eq('match_id',match.id),
+          supabase.from('match_formations').select('team_a,team_b,formation_a,formation_b').eq('match_id',match.id).maybeSingle()
+        ]);
+        const members=checked(membersResult)||[];
+        const ids=[...new Set(members.map(p=>p.player_id))];
+        const people=ids.length?checked(await supabase.from('players').select('id,first_name,last_name').in('id',ids)):[];
+        const names=new Map((people||[]).map(p=>[p.id,[p.first_name,p.last_name].filter(Boolean).join(' ')]));
+        const f=formationResult.error?null:formationResult.data;
+        const roster={A:[],B:[]};
+        members.forEach(p=>{if(roster[p.team])roster[p.team].push({id:p.player_id,name:names.get(p.player_id)||'Oyuncu'});});
+        if(request!==generation.current)return;
+        setData({roster,formations:{A:{ids:f?.team_a,style:f?.formation_a},B:{ids:f?.team_b,style:f?.formation_b}}});
+      }catch(e){if(request===generation.current)setError(true);}
+      finally{if(request===generation.current){setLoading(false);loadingRef.current=false;}}
+      if(request!==generation.current)return;
+    }
+    if(activeRef.current&&!document.hidden)setPlaying(true);
+  }
+  function toggle(){
+    if(loading)return;
+    if(!started||elapsed>=duration){begin();return;}
+    if(playing){setPlaying(false);return;}
+    if(active)setPlaying(true);
+  }
+  const phase=elapsed>=duration?4:scenes.findIndex(s=>elapsed<s.end);
+  const stage=started&&!loading?Math.max(0,phase):-1;
+  return <section className="epp-match-promo" aria-label="Gündemdeki maç tanıtımı">
+    <div className="epp-promo-top"><span><img src="/epp-logo.svg" alt=""/> EPP MATCHDAY</span><span>MAÇ TANITIMI · 00:18</span></div>
+    <div className={'epp-promo-screen'+(playing?' is-playing':'')} data-promo-scene={stage}>
+      <div className="epp-promo-lights" aria-hidden="true"/>
+      {stage===-1||stage===1?<div className="epp-promo-versus epp-promo-scene" key="versus">
+        <div className="epp-promo-kicker">{loading?'KADROLAR HAZIRLANIYOR':'SIRADAKİ MAÇ'}</div>
+        <div className="epp-promo-duel"><div><Crest team="A" name={a}/><h3>{a}</h3></div><strong>VS</strong><div><Crest team="B" name={b}/><h3>{b}</h3></div></div>
+        <div className="epp-promo-when">{date}{time?' · '+time:''} · {venue}</div>
+      </div>:stage===0?<div className="epp-promo-opening epp-promo-scene" key="opening"><img src="/epp-logo.svg" alt="EPP Halı Saha Ligi"/><div className="epp-promo-kicker">EPP HALI SAHA LİGİ</div><h3>SAHNE SENİN</h3><p>Birlikte mücadele, birlikte rekabet!</p></div>
+      :stage===2||stage===3?<div className="epp-promo-scene epp-promo-roster-scene" key={stage}><TeamRoster team={stage===2?'A':'B'} name={stage===2?a:b} roster={data?.roster[stage===2?'A':'B']} formation={data?.formations[stage===2?'A':'B']} unavailable={error}/></div>
+      :<div className="epp-promo-final epp-promo-scene" key="final"><div className="epp-promo-kicker">EPP HALI SAHA LİGİ</div><h3>MAÇ GÜNÜ</h3><div className="epp-promo-final-duel"><Crest team="A" name={a}/><span>{a} <b>VS</b> {b}</span><Crest team="B" name={b}/></div><strong>{date}{time?' · '+time:''}</strong><p>{venue}</p></div>}
+      {!started&&!loading&&<button type="button" className="epp-promo-big-play" onClick={begin} disabled={!active} aria-label="Maç tanıtımını oynat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 12 7-12 7Z" fill="currentColor"/></svg></button>}
+    </div>
+    <div className="epp-promo-controls">
+      <button type="button" onClick={toggle} disabled={loading||!active}>{loading?'Hazırlanıyor…':playing?'Duraklat':elapsed>=duration?'Tekrar oynat':started?'Devam et':'Tanıtımı izle'}</button>
+      <div className="epp-promo-progress" role="progressbar" aria-label="Tanıtım ilerlemesi" aria-valuemin={0} aria-valuemax={duration} aria-valuenow={Math.floor(elapsed)}><span style={{width:(elapsed/duration*100)+'%'}}/></div>
+      <span className="epp-promo-clock">00:{String(Math.floor(elapsed)).padStart(2,'0')} / 00:18</span>
+      <button type="button" onClick={onDetails}>Maç detayları</button>
+    </div>
+  </section>;
+}
