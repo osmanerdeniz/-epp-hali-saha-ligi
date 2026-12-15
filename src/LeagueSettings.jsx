@@ -312,6 +312,9 @@ export default function LeagueSettings({
         league.weekly_player_limit
       );
 
+      const minimumMatchPlayers = Number(league.minimum_match_players);
+      if (!Number.isInteger(minimumMatchPlayers) || minimumMatchPlayers < 1 || minimumMatchPlayers > playerLimit) throw new Error('Minimum maç katılımı 1 ile hedef kontenjan arasında olmalıdır.');
+
       const pollDay = Number(
         league.weekly_poll_day
       );
@@ -381,6 +384,7 @@ export default function LeagueSettings({
             name: league.name.trim(),
             minimum_rating_votes: minimumVotes,
             weekly_player_limit: playerLimit,
+            minimum_match_players: minimumMatchPlayers,
             weekly_poll_day: pollDay,
             weekly_poll_time: league.weekly_poll_time,
             rating_group_thresholds: thresholds,
@@ -610,7 +614,7 @@ export default function LeagueSettings({
                 </label>
 
                 <label>
-                  Haftalık oyuncu sınırı
+                  Hedef haftalık oyuncu sayısı
                   <input
                     type="number"
                     min="1"
@@ -624,6 +628,12 @@ export default function LeagueSettings({
                     }
                     required
                   />
+                </label>
+
+                <label>
+                  Minimum maç katılımı
+                  <input type="number" min="1" max={league.weekly_player_limit} step="1" required value={league.minimum_match_players ?? 12} onChange={e => changeLeagueField('minimum_match_players', e.target.value)} />
+                  <small>Hedef dolmadığında yönetici bu sınırdan itibaren alternatif maçı onaylayabilir.</small>
                 </label>
 
                 <label>
