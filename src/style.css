@@ -711,3 +711,25 @@ body {
 .epp-position-score-list .epp-position-best dt {color:#ffe294;font-weight:800;}
 .epp-position-scores>b {text-align:center;}
 @media(max-width:380px){.epp-position-score-list>div{flex-wrap:wrap;gap:0 3px;}.epp-position-score-list dd{margin-left:auto;}}
+
+/* Oyuncu kartı: okunabilirliği koruyan kompakt dikey yerleşim */
+.epp-card-grid {row-gap:16px;align-items:start;}
+.epp-card {padding-top:10px;padding-bottom:14px;line-height:1.2;}
+.epp-card-top {padding-top:6px;min-height:0;}
+.epp-emblem {margin-top:6px;}
+.epp-position-title {margin-bottom:4px;}
+.epp-position-score-list {gap:2px;}
+.epp-position-scores>b {margin-top:3px;}
+.epp-name-banner {padding-block:5px;margin-bottom:4px!important;}
+.epp-overall-compare {margin-top:4px;gap:6px;}
+.epp-overall-compare>div {padding-block:3px;}
+.epp-overall-compare .epp-skill-stars {margin-top:2px;}
+.epp-awards-pending {gap:2px;margin:4px 10px 6px;}
+.epp-awards-pending span {font-size:27px;}
+.epp-pending {margin-bottom:4px;}
+.epp-category-comparison {gap:2px;margin:6px 0;padding-block:4px;}
+.epp-category-comparison>div {line-height:1.2;min-height:15px;}
+.epp-category-comparison progress {height:7px;}
+.epp-stat-grid {padding:3px 0 5px;}
+.epp-stat-grid b {line-height:1.15;}
+.epp-card-season {padding-top:6px;}
