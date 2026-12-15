@@ -817,3 +817,8 @@ footer {margin-top:36px;padding-block:14px;}
 .fee-iban {user-select:all;overflow-wrap:anywhere;letter-spacing:.025em;}
 .fee-payment-list {display:grid;gap:3px;}
 .fee-payment-list button {font-size:12px;white-space:normal;}
+
+.epp-preferred-position {margin:3px 0;color:#d9e7d2!important;font-size:11px!important;}
+.epp-preferred-position strong {color:#ffe294;}
+.admin-rating-table th:first-child,.admin-rating-table td:first-child {position:sticky;left:0;text-align:left;background:#143524;z-index:1;}
+.admin-rating-table td:nth-child(2) {text-align:center;font-weight:700;}

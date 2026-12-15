@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import PlayerCards from './PlayerCards';
+import PreferredPosition from './PreferredPosition';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 function checked(result) {
@@ -10,6 +11,7 @@ function checked(result) {
 
 export default function PlayerProfiles({ session, isAdmin = false }) {
   const [players, setPlayers] = useState([]);
+  const [preferences, setPreferences] = useState([]);
   const [periods, setPeriods] = useState([]);
   const [periodId, setPeriodId] = useState('');
   const [jerseys, setJerseys] = useState([]);
@@ -23,6 +25,7 @@ export default function PlayerProfiles({ session, isAdmin = false }) {
     setReady(false);
     setJerseyReady(false);
     setPlayers([]);
+    setPreferences([]);
     setPeriods([]);
     setPeriodId('');
     setJerseys([]);
@@ -30,10 +33,12 @@ export default function PlayerProfiles({ session, isAdmin = false }) {
     if (!supabase || !session?.user?.id) return;
     Promise.all([
       supabase.from('players').select('id,first_name,last_name,is_active,is_guest,auth_user_id').eq('league_id', LEAGUE_ID).order('first_name').order('last_name'),
-      supabase.from('league_periods').select('id,name,status').eq('league_id', LEAGUE_ID).order('created_at')
+      supabase.from('league_periods').select('id,name,status').eq('league_id', LEAGUE_ID).order('created_at'),
+      supabase.from('player_preferred_positions').select('player_id,position')
     ]).then(results => {
       if (cancelled) return;
-      const [list, seasons] = results.map(checked);
+      const [list, seasons, positions] = results.map(checked);
+      setPreferences(positions);
       setPlayers(list);
       setPeriods(seasons);
       setPeriodId((seasons.find(p => p.status === 'active') || seasons.find(p => p.status === 'planned') || seasons[0])?.id || '');
@@ -61,7 +66,9 @@ export default function PlayerProfiles({ session, isAdmin = false }) {
   if (error) return <section className="panel"><p role="alert">{error}</p></section>;
   if (!ready) return <section className="panel"><p>Oyuncu profil kartları hazırlanıyor…</p></section>;
 
+  const ownPlayer = players.find(player=>player.auth_user_id===session?.user?.id && player.is_active && !player.is_guest);
   return <>
+    {ownPlayer && <PreferredPosition key={ownPlayer.id} playerId={ownPlayer.id} value={preferences.find(p=>p.player_id===ownPlayer.id)?.position || ''} onSaved={position=>setPreferences(previous=>[...previous.filter(p=>p.player_id!==ownPlayer.id),...(position?[{player_id:ownPlayer.id,position}]:[])])}/>}
     <section className="panel">
       <label>Sezon
         <select value={periodId} onChange={e => { setJerseyReady(false); setPeriodId(e.target.value); }}>
@@ -71,6 +78,6 @@ export default function PlayerProfiles({ session, isAdmin = false }) {
       </label>
     </section>
     {jerseyError ? <p role="alert">{jerseyError}</p> : !jerseyReady ? <p>Forma bilgileri yükleniyor…</p> :
-      <PlayerCards players={players} jerseys={jerseys} periodId={periodId} periodName={periods.find(p => p.id === periodId)?.name} session={session} isAdmin={isAdmin} />}
+      <PlayerCards players={players} preferences={preferences} jerseys={jerseys} periodId={periodId} periodName={periods.find(p => p.id === periodId)?.name} session={session} isAdmin={isAdmin} />}
   </>;
 }

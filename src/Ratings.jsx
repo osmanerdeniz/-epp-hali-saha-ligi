@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import SkillStars from './SkillStars';
+import AdminRatingDetails from './AdminRatingDetails';
 import { skillCategories as categories } from './skillCategories';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
@@ -86,7 +87,7 @@ function InitialPlayerPicker({ players, ratedIds, selected, onSelect, disabled }
   );
 }
 
-export default function Ratings({ session, isMainAdmin = false }) {
+export default function Ratings({ session, isAdmin = false, isMainAdmin = false }) {
   const [mode, setMode] = useState('initial');
   const [players, setPlayers] = useState([]);
   const [matches, setMatches] = useState([]);
@@ -593,6 +594,7 @@ export default function Ratings({ session, isMainAdmin = false }) {
         </section>
       )}
       {initialLocked && <p className="notice">Başlangıç oylaması kapalı. Başlangıç puanları sabittir.</p>}
+      {isAdmin && mode === 'initial' && <AdminRatingDetails key={session?.user?.id} players={players} session={session}/>}
 
       {loading && players.length === 0 ? (
         <p>Bilgiler yükleniyor…</p>

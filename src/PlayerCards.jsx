@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import SkillStars from './SkillStars';
 import PlayerPhoto from './PlayerPhoto';
+import { preferredPositionLabels } from './PreferredPosition';
 import { skillCategories } from './skillCategories';
 
 const leagueId = '58864905-5ba1-4a6c-83fb-5204b7879718';
@@ -66,7 +67,7 @@ return [{code:p.code,name:p.name,fit:entries.reduce((sum,[key,weight])=>sum+Numb
 }).sort((a,b)=>b.fit-a.fit);
 }
 
-export default function PlayerCards({ players, jerseys, periodId, periodName, session, isAdmin }) {
+export default function PlayerCards({ players, preferences = [], jerseys, periodId, periodName, session, isAdmin }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -99,7 +100,7 @@ export default function PlayerCards({ players, jerseys, periodId, periodName, se
   const find = (rows, id) => rows.find(r => r.player_id === id);
   return <section className="panel epp-cards">
     <h3>Oyuncu Profil Kartı</h3>
-    <p className="muted">{periodName || 'Sezon seçilmedi'} · Sol üstteki dört mevki puanı güncel kriterlerden hesaplanır; en yüksek puan önerilen mevkiyi belirler. Altın yıldızlar başlangıç yetenek seviyesini gösterir. Çubuklar güncel puanı gösterir; maç katkıları sezonun planlanan maç sayısına bölünür. Başarı ödülleri henüz etkin değil.</p>
+    <p className="muted">{periodName || 'Sezon seçilmedi'} · Sol üstteki dört mevki puanı güncel kriterlerden hesaplanır; en yüksek puan önerilen mevkiyi belirler. Beyan edilen mevki oyuncunun kendi tercihidir ve puanlamadan bağımsızdır. Altın yıldızlar başlangıç yetenek seviyesini gösterir. Çubuklar güncel puanı gösterir; maç katkıları sezonun planlanan maç sayısına bölünür. Başarı ödülleri henüz etkin değil.</p>
     {!regular.length && <p>Henüz normal oyuncu kaydı bulunmuyor.</p>}
     <div className="epp-card-grid">
     {regular.map(player => {
@@ -113,6 +114,7 @@ export default function PlayerCards({ players, jerseys, periodId, periodName, se
       const currentOverall = progress?.current_scores?.overall ?? initialOverall;
       const positionScores = skill?.is_ready ? getPositions(current) : [];
       const primary = positionScores[0];
+      const preferred = preferredPositionLabels[preferences.find(p=>p.player_id===player.id)?.position];
       const primaryName = primary?.code === 'FV' ? 'Hücum' : primary?.name;
       return <article className="epp-card" key={player.id}>
         <div className="epp-card-top">
@@ -132,6 +134,7 @@ export default function PlayerCards({ players, jerseys, periodId, periodName, se
           <img className="epp-emblem" src="/epp-logo.svg" alt="EPP" />
         </div>
         <h4 className="epp-name-banner">{player.first_name} {player.last_name}</h4>
+        <small className="epp-preferred-position">Beyan edilen mevki: <strong>{preferred || "Belirtilmedi"}</strong></small>
         <div className="epp-overall-compare">
           <div><small>Güncel</small><b>{skill?.is_ready ? score(currentOverall) : '—'}</b></div>
           <div><small>Başlangıç</small><b>{skill?.is_ready ? score(initialOverall) : '—'}</b><SkillStars group={skill?.is_ready ? skill.rating_group : null}/></div>
