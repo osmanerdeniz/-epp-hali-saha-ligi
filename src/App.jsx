@@ -23,7 +23,7 @@ import Ratings from './Ratings';
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.3';
+const APP_VERSION = '2.4';
 
 const sections = [
   'Ana Sayfa',
@@ -35,6 +35,17 @@ const sections = [
   'Değerlendirme',
   'Sıralamalar',
   'Lig ve Sezon'
+];
+
+const managementSections = [
+  { id: 'admin:players', title: 'Oyuncu Yönetimi', description: 'Oyuncu ekleme, düzenleme, forma numaraları' },
+  { id: 'admin:profiles', title: 'Profil Kartı Yönetimi', description: 'Oyuncu profil fotoğrafları' },
+  { id: 'admin:invites', title: 'Davet ve Üyelik', description: 'Oyuncu davetleri ve hesap eşleştirme' },
+  { id: 'admin:venues', title: 'Saha Yönetimi', description: 'Saha ekleme, düzenleme ve silme' },
+  { id: 'admin:matches', title: 'Maç ve Ücret Yönetimi', description: 'Maç planlama, kadro, skor, ödeme ve anket açma' },
+  { id: 'admin:polls', title: 'Anket Yönetimi', description: 'Katılım cevapları, anket düzenleme ve iptal' },
+  { id: 'admin:ratings', title: 'Puanlama Yönetimi', description: 'Değerlendirmeler ve başlangıç puanları' },
+  { id: 'admin:league', title: 'Lig, Sezon ve Yetkiler', description: 'Lig kuralları, sezonlar, ücret ayarları ve yönetici yetkileri' }
 ];
 
 const statusLabels = {
@@ -392,7 +403,8 @@ export default function App() {
       !supabase ||
       !session?.user?.id ||
       !account.isMember ||
-      accountLoading
+      accountLoading ||
+      section !== 'Ana Sayfa'
     ) {
       return;
     }
@@ -428,7 +440,7 @@ export default function App() {
     session?.user?.id,
     account.isMember,
     accountLoading,
-    section,
+    section === 'Ana Sayfa',
     fetchHomeData
   ]);
 
@@ -573,9 +585,12 @@ export default function App() {
 
   const sharedProps = {
     session,
-    isAdmin: account.isAdmin,
-    isMainAdmin: account.isMainAdmin
+    isAdmin: false,
+    isMainAdmin: false
   };
+  const managementProps = { session, isAdmin: account.isAdmin, isMainAdmin: account.isMainAdmin };
+  const managementPage = managementSections.find(item => item.id === section);
+  const inManagement = section === 'Yönetim Paneli' || Boolean(managementPage);
 
   function renderHome() {
     if (authLoading || accountLoading) {
@@ -718,7 +733,7 @@ export default function App() {
           <button
             type="button"
             onClick={() =>
-              navigate('Lig ve Sezon')
+              navigate(account.isAdmin ? 'admin:league' : 'Lig ve Sezon')
             }
           >
             {account.isAdmin
@@ -780,7 +795,7 @@ export default function App() {
           )}
         </section>
 
-        {nextMatch && <MatchFee key={nextMatch.id} matchId={nextMatch.id} session={session} isAdmin={account.isAdmin} compact/>}
+        {nextMatch && <MatchFee key={nextMatch.id} matchId={nextMatch.id} session={session} isAdmin={false} compact/>}
         <div className="grid">
           <article className="tile">
             <span>Aktif oyuncular</span>
@@ -911,6 +926,45 @@ export default function App() {
     );
   }
 
+  function renderManagement() {
+    if (!session || !account.isAdmin || accountLoading) {
+      return <section className="panel"><p>Bu alan yalnızca lig yöneticilerine açıktır.</p></section>;
+    }
+    if (section === 'Yönetim Paneli') {
+      return <section className="panel">
+        <div className="panelhead"><h2>Yönetim işlemleri</h2></div>
+        <p className="muted">{account.isMainAdmin ? 'Ana yönetici' : 'Yardımcı yönetici'} · Çevrimiçi: {onlineCount ?? '—'} · V{APP_VERSION}</p>
+        <div className="grid">
+          {managementSections.map(item => (
+            <article className="tile" key={item.id}>
+              <h3>{item.title}</h3>
+              <p className="muted">{item.description}</p>
+              <button type="button" onClick={() => navigate(item.id)}>Aç</button>
+            </article>
+          ))}
+        </div>
+      </section>;
+    }
+    let content;
+    switch (section) {
+      case 'admin:players': content = <Players {...managementProps} />; break;
+      case 'admin:profiles': content = <PlayerProfiles {...managementProps} />; break;
+      case 'admin:invites': content = <AuthPanel session={session} onSignOut={signOut} onProfileChanged={refreshAccount} showAdminTools />; break;
+      case 'admin:venues': content = <Venues {...managementProps} />; break;
+      case 'admin:matches': content = <Matches {...managementProps} />; break;
+      case 'admin:polls': content = <WeeklyPolls {...managementProps} />; break;
+      case 'admin:ratings': content = <Ratings {...managementProps} />; break;
+      case 'admin:league': content = <LeagueSettings {...managementProps} />; break;
+      default: content = null;
+    }
+    return <>
+      <div className="actions" style={{ marginBottom: '12px' }}>
+        <button type="button" onClick={() => navigate('Yönetim Paneli')}>← Yönetim Paneli</button>
+      </div>
+      {content}
+    </>;
+  }
+
   function renderSection() {
     if (section === 'Giriş') {
       return (
@@ -918,6 +972,7 @@ export default function App() {
           session={session}
           onSignOut={signOut}
           onProfileChanged={refreshAccount}
+          showAdminTools={false}
         />
       );
     }
@@ -956,6 +1011,8 @@ export default function App() {
         </section>
       );
     }
+
+    if (inManagement) return renderManagement();
 
     switch (section) {
       case 'Oyuncu Profil Kartı':
@@ -1014,7 +1071,7 @@ export default function App() {
           className="status"
           onClick={() =>
             navigate(
-              account.isMember
+              account.isAdmin ? 'admin:league' : account.isMember
                 ? 'Lig ve Sezon'
                 : 'Giriş'
             )
@@ -1047,6 +1104,12 @@ export default function App() {
             {item}
           </button>
         ))}
+
+        {session && account.isAdmin && !accountLoading && (
+          <button type="button" className={inManagement ? 'active' : ''} aria-current={inManagement ? 'page' : undefined} onClick={() => navigate('Yönetim Paneli')}>
+            Yönetim Paneli
+          </button>
+        )}
 
         <button
           type="button"
@@ -1089,7 +1152,7 @@ export default function App() {
           <h1>
             {section === 'Giriş' && session
               ? 'Hesabım'
-              : section}
+              : managementPage?.title || section}
           </h1>
 
           <p>Lig yönetim sistemi</p>
