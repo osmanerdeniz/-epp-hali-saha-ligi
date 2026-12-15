@@ -720,7 +720,14 @@ export default function Matches({
                             </p>
                           )}
                         </div>
-                );
+                      ))}
+                  </section>
+                ))}
+              </div>
+            )}
+
+          </article>
+  );
 
   return (
     <section className="panel">
@@ -1053,13 +1060,6 @@ export default function Matches({
         )}
 
         {otherMatches.map(renderMatchCard)}
-                  </section>
-                ))}
-              </div>
-            )}
-
-          </article>
-        ))}
       </div>
     </section>
   );
