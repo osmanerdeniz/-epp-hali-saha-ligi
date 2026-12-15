@@ -35,7 +35,7 @@ const Ratings = lazy(loadRatings);
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.15';
+const APP_VERSION = '2.16';
 
 const homeIconPaths = {
   home: <><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></>,
@@ -911,8 +911,11 @@ export default function App() {
     }
   }
 
+  const isStadiumSubpage = ['Sahalar', 'Maçlar', 'Katılım'].includes(section);
+  const hasStadiumTheme = section === 'Ana Sayfa' || isStadiumSubpage;
+
   return (
-    <div className={section === 'Ana Sayfa' ? 'shell stadium-home' : 'shell'}>
+    <div className={isStadiumSubpage ? 'shell stadium-home stadium-subpage' : hasStadiumTheme ? 'shell stadium-home' : 'shell'}>
       <header className="top">
         <img className="brandmark" src="/epp-logo.svg" alt="EPP Halı Saha Ligi arması" />
 
@@ -964,13 +967,13 @@ export default function App() {
             }
             onClick={() => navigate(item)}
           >
-            {section === 'Ana Sayfa' && <HomeIcon name={navIconNames[item]}/>}{item}
+            {hasStadiumTheme && <HomeIcon name={navIconNames[item]}/>}{item}
           </button>
         ))}
 
         {session && account.isAdmin && !accountLoading && (
           <button type="button" className={inManagement ? 'active' : ''} aria-current={inManagement ? 'page' : undefined} onClick={() => navigate('Yönetim Paneli')}>
-            {section === 'Ana Sayfa' && <HomeIcon name="settings"/>}Yönetim Paneli
+            {hasStadiumTheme && <HomeIcon name="settings"/>}Yönetim Paneli
           </button>
         )}
 
@@ -983,12 +986,12 @@ export default function App() {
           }
           onClick={() => navigate('Giriş')}
         >
-          {section === 'Ana Sayfa' && <HomeIcon name="user"/>}{session
+          {hasStadiumTheme && <HomeIcon name="user"/>}{session
             ? 'Hesabım'
             : 'Giriş'}
         </button>
       </nav>
-      {section === 'Ana Sayfa' && <p className="mobile-nav-hint">Diğer menüler için yana kaydır ›</p>}
+      {hasStadiumTheme && <p className="mobile-nav-hint">Diğer menüler için yana kaydır ›</p>}
 
       {session && account.isAdmin && !accountLoading && (
         <div className="app-admin-status" style={{ textAlign: 'right', fontSize: '11px', opacity: 0.7, padding: '4px 2px' }}>
