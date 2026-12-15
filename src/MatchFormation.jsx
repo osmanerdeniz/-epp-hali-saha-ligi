@@ -37,20 +37,55 @@ function rowSizes(n) {
   return [1,defense,left-attack-defense,attack].filter(Boolean);
 }
 function Shirt({team}) {
-  return <svg viewBox="0 0 48 42" className="epp-formation-shirt" aria-hidden="true">
-    <path d="M15 4 5 9 1 21 11 25 13 19 13 40 35 40 35 19 37 25 47 21 43 9 33 4 29 8 19 8Z" fill={team==='A'?'#a61428':'#164caa'} stroke="#fff" strokeWidth="1.6" strokeLinejoin="round"/>
-    <path d="M19 7Q24 16 29 7M15 4 13 19M33 4 35 19" fill="none" stroke="#e9eef5" strokeWidth="1.4"/>
-    <path d="M18 16V38M30 16V38" stroke="#ffffff" strokeOpacity=".12" strokeWidth="5"/>
+  const uid=React.useId().replace(/:/g,'');
+  const red=team==='A',body=uid+'body',sleeve=uid+'sleeve',shade=uid+'shade';
+  const jersey=red?['#f04448','#a70e23','#45000b']:['#4275dc','#143b9c','#051440'];
+  return <svg viewBox="0 0 90 72" className="epp-formation-shirt" aria-hidden="true">
+    <defs>
+      <linearGradient id={body} x1="0" x2="1" y1="0" y2=".2"><stop stopColor={jersey[2]}/><stop offset=".22" stopColor={jersey[0]}/><stop offset=".45" stopColor={jersey[1]}/><stop offset=".65" stopColor={jersey[2]}/><stop offset=".84" stopColor={jersey[1]}/><stop offset="1" stopColor={jersey[2]}/></linearGradient>
+      <linearGradient id={sleeve} x1="0" x2=".5" y1="0" y2="1"><stop stopColor={jersey[0]}/><stop offset="1" stopColor={jersey[2]}/></linearGradient>
+      <linearGradient id={shade} x2="0" y2="1"><stop stopColor="#fff" stopOpacity=".18"/><stop offset=".65" stopColor="#000" stopOpacity="0"/><stop offset="1" stopColor="#000" stopOpacity=".35"/></linearGradient>
+    </defs>
+    <path d="M31 5Q22 6 13 12L2 37 21 46 26 35 25 67Q45 73 65 67L64 35 69 46 88 37 77 12Q68 6 59 5L51 8H39Z" fill={'url(#'+body+')'} stroke="#f5f6ed" strokeWidth="2" strokeLinejoin="round"/>
+    <path d="M31 6Q20 8 13 12L2 37 21 46 26 35 28 17M59 6Q70 8 77 12L88 37 69 46 64 35 62 17" fill={'url(#'+sleeve+')'} stroke="#e9ecec" strokeWidth="1.5"/>
+    <path d="M33 5Q45 12 57 5L55 12Q45 25 35 12Z" fill="#f8f9ee"/>
+    <path d="M38 7Q45 12 52 7L50 11Q45 17 40 11Z" fill={jersey[2]}/>
+    <path d="M28 17Q35 30 33 65M62 17Q55 30 57 65M43 22L41 67M48 22L50 67" fill="none" stroke="#000" strokeOpacity=".22" strokeWidth="3"/>
+    <path d="M31 5Q22 6 13 12L2 37 21 46 26 35 25 67Q45 73 65 67L64 35 69 46 88 37 77 12Q68 6 59 5L51 8H39Z" fill={'url(#'+shade+')'}/>
+    <path d="M3 37L21 45M69 45L87 37" stroke="#fff" strokeWidth="2.3"/>
+  </svg>;
+}
+function TeamCrest({team,name}) {
+  const red=team==='A';
+  const words=String(name||team+' Takımı').trim().split(/\s+/);
+  const short=words.length>1?words.map(word=>word[0]).slice(0,4).join(''):words[0].slice(0,4);
+  const uid=React.useId().replace(/:/g,'')+'crest';
+  return <svg className="epp-formation-crest" viewBox="0 0 112 132" aria-hidden="true">
+    <defs><linearGradient id={uid} x2="1" y2="1"><stop stopColor={red?'#ca2438':'#2653a4'}/><stop offset="1" stopColor={red?'#180006':'#04112c'}/></linearGradient></defs>
+    {!red&&<path d="m37 12 5-8 8 8 6-12 6 12 8-8 5 8-5 10H42Z" fill="#eec15c" stroke="#fff0a2" strokeWidth="1"/>}
+    <path d="M56 15 104 29 98 79Q93 111 56 128 19 111 14 79L8 29Z" fill={'url(#'+uid+')'} stroke="#f5f5f0" strokeWidth="3"/>
+    <path d="M56 22 96 34 91 78Q86 104 56 119 26 104 21 78L16 34Z" fill="none" stroke={red?'#d2a84f':'#cddfff'} strokeWidth="1.5"/>
+    {red&&[28,49,70].map(x=><path key={x} d={'M'+x+' 31v65'} stroke="#f13542" strokeOpacity=".4" strokeWidth="11"/>)}
+    <circle cx="56" cy="42" r="14" fill="#f4f4ef" stroke="#060a12" strokeWidth="1.2"/><path d="m56 34 7 5-3 8h-8l-3-8Zm-12 2 5 3m14 0 5-3m-8 11 4 7m-12-7-4 7" fill="#111827" stroke="#111827" strokeWidth="1.5"/>
+    <rect x="15" y="57" width="82" height="25" rx="2" fill="#09121b" fillOpacity=".9"/>
+    <text x="56" y="74" fill="white" fontSize="16" fontWeight="900" textAnchor="middle">{short.toLocaleUpperCase('tr-TR')}</text>
+    {[0,1].map(i=><g key={i} transform={i?'translate(112,0) scale(-1,1)':''} fill="#e8bc55"><path d="M31 84Q34 103 53 111" fill="none" stroke="#e8bc55" strokeWidth="2"/>{[0,1,2,3].map(j=><ellipse key={j} cx={29+j*5} cy={88+j*5} rx="2.8" ry="6" transform={'rotate(-40 '+(29+j*5)+' '+(88+j*5)+')'}/>)}</g>)}
+    <path d="m56 99 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z" fill="#e9b94e"/>
   </svg>;
 }
 function PitchLines() {
+  const id=React.useId().replace(/:/g,'')+'net';
   return <svg className="epp-formation-lines" viewBox="0 0 100 150" preserveAspectRatio="none" aria-hidden="true">
-    <g fill="none" stroke="#eefbe6" strokeOpacity=".9" strokeWidth=".65">
-      <rect x="3" y="3" width="94" height="144" rx=".3"/>
-      <path d="M3 75H97M26 3V25H74V3M38 3V12H62V3M26 147V125H74V147M38 147V138H62V147"/>
-      <ellipse cx="50" cy="75" rx="15" ry="12"/>
-      <path d="M37 25Q50 40 63 25M37 125Q50 110 63 125M42 3V0H58V3M42 147V150H58V147"/>
-      <circle cx="50" cy="75" r=".9" fill="#eefbe6"/>
+    <defs><pattern id={id} width="1.8" height="1.8" patternUnits="userSpaceOnUse"><path d="M0 0H1.8V1.8" fill="none" stroke="#f7ffeb" strokeWidth=".14" strokeOpacity=".85"/></pattern></defs>
+    <g fill="none" stroke="#f6ffe9" strokeWidth=".8" strokeLinejoin="round">
+      <path d="M8 5H92L98 147H2Z" strokeWidth="1.15"/>
+      <path d="M5 76H95M29 5L28 24H72L71 5M39 5V13H61V5M27 147L28 125H72L73 147M37 147V139H63V147"/>
+      <ellipse cx="50" cy="76" rx="15" ry="13"/>
+      <path d="M40 24Q50 37 60 24M40 125Q50 111 60 125"/>
+      <path d="M8 10Q13 10 13 5M87 5Q87 10 92 10M2 141Q8 141 8 147M92 147Q92 141 98 141"/>
+      <rect x="42" y="1" width="16" height="4" fill={'url(#'+id+')'}/>
+      <rect x="40" y="137" width="20" height="10" fill={'url(#'+id+')'} strokeWidth=".55"/>
+      <circle cx="50" cy="76" r=".8" fill="#f4ffeb"/>
     </g>
   </svg>;
 }
@@ -163,14 +198,19 @@ export default function MatchFormation({match,session,players=[],editable=false,
       return {row,label:index===0?'Kaleci':index===sizes.length-1?'Forvet':index===1?'Savunma':'Orta saha'};
     }).reverse();
     return <div className={'epp-formation-team team-'+team.toLowerCase()} key={team}>
-      <h4>{(team==='A'?match.team_a_name:match.team_b_name)||(team+' Takımı')}</h4>
+      <div className="epp-formation-banner">
+        <TeamCrest team={team} name={team==='A'?match.team_a_name:match.team_b_name}/>
+        <h4>{(team==='A'?match.team_a_name:match.team_b_name)||(team+' Takımı')}</h4>
+      </div>
       <div className="epp-formation-pitch">
         <PitchLines/>
         <div className="epp-formation-rows">
           {rows.length?rows.map((row,i)=><div className="epp-formation-line" key={i} aria-label={row.label}>
+            <span className="epp-formation-position" aria-hidden="true">{row.label}</span>
             {row.row.map(({id,index})=>{
               const cls='epp-formation-slot'+(selected?.team===team && selected.index===index?' is-selected':'');
-              const inner=<><Shirt team={team}/><span>{name(id)}</span></>;
+              const player=players.find(p=>p.id===id);
+              const inner=<><Shirt team={team}/><span className="epp-formation-name">{player?<>{player.first_name}<b>{player.last_name}</b></>:name(id)}</span></>;
               return draft?<button type="button" className={cls} key={index}
                 data-formation-slot="" data-team={team} data-index={index} aria-label={row.label+': '+name(id)}
                 onPointerDown={e=>pointerDown(e,team,index,id)} onPointerMove={pointerMove}
@@ -193,7 +233,13 @@ export default function MatchFormation({match,session,players=[],editable=false,
     {!busy && !lineup && saved && <p className="muted">Kadro değişti. Diziliş yeniden düzenlenmeli.</p>}
     {!busy && !lineup && !saved && total>0 && canEdit && <p className="muted">Kayıtlı diziliş yok. Oyuncuları sahaya yerleştirip kaydet.</p>}
     {draft && <p className="muted">İsmi aynı takımda başka bir mevkiye sürükle ve bırak. İstersen iki oyuncuya sırayla dokunarak yerlerini değiştir.</p>}
-    {lineup && <div className="epp-formation-grid">{teamKeys.map(renderTeam)}</div>}
+    {lineup && <div className="epp-formation-poster">
+      <div className="epp-formation-poster-title">
+        <h4>{roster.A.length===roster.B.length?roster.A.length+"'li Maç Dizilişleri":'Maç Dizilişleri'}</h4>
+        <p>{draft?'Mevkileri düzenle':'EPP HALI SAHA LİGİ'}</p>
+      </div>
+      <div className="epp-formation-grid">{teamKeys.map(renderTeam)}</div>
+    </div>}
     {draft && <div className="actions"><button type="button" className="primary" disabled={saving} onClick={save}>Dizilişi kaydet</button>
       <button type="button" disabled={saving} onClick={()=>{setDraft(null);setSelected(null);setNotice('');}}>Vazgeç</button>
       <button type="button" disabled={saving} onClick={()=>setReload(v=>v+1)}>Kadroyu yenile</button></div>}
