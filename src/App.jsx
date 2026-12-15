@@ -23,6 +23,8 @@ import Ratings from './Ratings';
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
+const APP_VERSION = '2.2';
+
 const sections = [
   'Ana Sayfa',
   'Oyuncu Profil Kartı',
@@ -1025,6 +1027,12 @@ export default function App() {
             : 'Giriş'}
         </button>
       </nav>
+
+      {session && account.isAdmin && !accountLoading && (
+        <div style={{ textAlign: 'right', fontSize: '11px', opacity: 0.7, padding: '4px 2px' }}>
+          Sürüm V{APP_VERSION}
+        </div>
+      )}
 
       <main>
         {!isSupabaseConfigured && (
