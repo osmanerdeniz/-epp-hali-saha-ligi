@@ -327,10 +327,68 @@ export default function Venues({ session, isAdmin = false }) {
     return null;
   }
 
-  const orderedVenues = currentVenueId
-    ? [...venues.filter(venue => venue.id === currentVenueId),
-       ...venues.filter(venue => venue.id !== currentVenueId)]
-    : venues;
+  const currentVenue = venues.find(venue => venue.id === currentVenueId);
+  const otherVenues = currentVenue ? venues.filter(venue => venue.id !== currentVenue.id) : venues;
+  const renderVenueCard = venue => {
+            const mapUrl = safeMapUrl(venue);
+
+            return (
+              <article className="tile" key={venue.id}>
+                {venue.id === currentVenueId && (
+                  <strong className="epp-current-match">Güncel maçın sahası</strong>
+                )}
+                <strong>{venue.name}</strong>
+
+                <p>
+                  {venue.address || 'Adres belirtilmedi'}
+                </p>
+
+                <p className="muted">
+                  {venue.latitude != null &&
+                   venue.longitude != null
+                    ? 'Hava durumu altyapısı hazır'
+                    : 'Koordinat bilgisi eksik'}
+                </p>
+
+                {venue.id === currentVenueId && (
+                  <MatchWeather matchDate={currentMatch.match_date} startTime={currentMatch.start_time} latitude={venue.latitude} longitude={venue.longitude}/>
+                )}
+
+                {mapUrl && (
+                  <p>
+                    <a
+                      href={mapUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Haritada aç
+                    </a>
+                  </p>
+                )}
+
+                {isAdmin && (
+                  <div className="actions">
+                    <button
+                      type="button"
+                      onClick={() => startEditing(venue)}
+                      disabled={loading}
+                    >
+                      Düzenle
+                    </button>
+
+                    <button
+                      type="button"
+                      className="danger"
+                      onClick={() => deleteVenue(venue)}
+                      disabled={loading}
+                    >
+                      Sil
+                    </button>
+                  </div>
+                )}
+              </article>
+            );
+  };
 
   if (!session) {
     return (
@@ -349,6 +407,12 @@ export default function Venues({ session, isAdmin = false }) {
           {venues.length} saha
         </span>
       </div>
+
+      {currentVenue && (
+        <div className="player-list">
+          {renderVenueCard(currentVenue)}
+        </div>
+      )}
 
       {isAdmin && (
         <form ref={formRef} onSubmit={saveVenue}>
@@ -456,73 +520,14 @@ export default function Venues({ session, isAdmin = false }) {
       )}
 
       <div className="player-list">
-        <h3>Kayıtlı sahalar</h3>
+        <h3>{currentVenue ? 'Diğer sahalar' : 'Kayıtlı sahalar'}</h3>
 
         {loading && venues.length === 0 ? (
           <p>Sahalar yükleniyor…</p>
-        ) : venues.length === 0 ? (
-          <p>Henüz saha kaydı yok.</p>
+        ) : otherVenues.length === 0 ? (
+          <p>{currentVenue ? 'Başka saha kaydı yok.' : 'Henüz saha kaydı yok.'}</p>
         ) : (
-          orderedVenues.map(venue => {
-            const mapUrl = safeMapUrl(venue);
-
-            return (
-              <article className="tile" key={venue.id}>
-                {venue.id === currentVenueId && (
-                  <strong className="epp-current-match">Güncel maçın sahası</strong>
-                )}
-                <strong>{venue.name}</strong>
-
-                <p>
-                  {venue.address || 'Adres belirtilmedi'}
-                </p>
-
-                <p className="muted">
-                  {venue.latitude != null &&
-                   venue.longitude != null
-                    ? 'Hava durumu altyapısı hazır'
-                    : 'Koordinat bilgisi eksik'}
-                </p>
-
-                {venue.id === currentVenueId && (
-                  <MatchWeather matchDate={currentMatch.match_date} startTime={currentMatch.start_time} latitude={venue.latitude} longitude={venue.longitude}/>
-                )}
-
-                {mapUrl && (
-                  <p>
-                    <a
-                      href={mapUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Haritada aç
-                    </a>
-                  </p>
-                )}
-
-                {isAdmin && (
-                  <div className="actions">
-                    <button
-                      type="button"
-                      onClick={() => startEditing(venue)}
-                      disabled={loading}
-                    >
-                      Düzenle
-                    </button>
-
-                    <button
-                      type="button"
-                      className="danger"
-                      onClick={() => deleteVenue(venue)}
-                      disabled={loading}
-                    >
-                      Sil
-                    </button>
-                  </div>
-                )}
-              </article>
-            );
-          })
+          otherVenues.map(renderVenueCard)
         )}
       </div>
     </section>
