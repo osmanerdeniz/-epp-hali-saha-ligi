@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { supabase } from './supabase';
+import { supabase, readViewSnapshot, writeViewSnapshot, viewSnapshotGeneration } from './supabase';
 import MatchWeather from './MatchWeather';
 import MatchFee from './MatchFee';
 
@@ -165,13 +165,21 @@ export default function Matches({
     if (!supabase || !session) return;
 
     async function initialize() {
-      setLoading(true);
+      const userId = session?.user?.id;
+      const generation = viewSnapshotGeneration();
+      const cached = !isAdmin ? readViewSnapshot(userId, 'matches') : null;
+      if (cached) applyData(cached);
+      setLoading(!cached);
 
       try {
         const data = await fetchAll();
-        if (!cancelled) applyData(data);
+        if (!cancelled) {
+          applyData(data);
+          if (!isAdmin) writeViewSnapshot(userId, 'matches', data, generation);
+        }
       } catch (error) {
         if (!cancelled) {
+          setMatches([]); setPolls([]); setPlayers([]); setVenues([]); setPeriods([]);
           setMessage(`Veriler yüklenemedi: ${error.message}`);
         }
       } finally {
