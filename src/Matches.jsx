@@ -584,6 +584,144 @@ export default function Matches({
     );
   }
 
+  const today = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(new Date());
+  const currentMatch = matches.find(match => match.status === 'planned' && match.match_date >= today);
+  const otherMatches = currentMatch ? matches.filter(match => match.id !== currentMatch.id) : matches;
+  const renderMatchCard = match => (
+          <article className="tile" key={match.id}>
+            {match.id === currentMatch?.id && <strong className="epp-current-match">Güncel maç</strong>}
+            <h3>
+              {match.venues?.name || 'Saha belirtilmedi'}
+            </h3>
+
+            <p>Tarih: {match.match_date}</p>
+
+            <p>
+              Saat: {match.start_time?.slice(0, 5)}
+              {match.end_time
+                ? ` - ${match.end_time.slice(0, 5)}`
+                : ''}
+            </p>
+
+            <p>
+              Durum: {
+                statusLabels[match.status] || match.status
+              }
+            </p>
+
+            <strong>
+              {match.team_a_name}
+              {' '}
+              {match.score_a ?? '-'}
+              {' : '}
+              {match.score_b ?? '-'}
+              {' '}
+              {match.team_b_name}
+            </strong>
+
+            {match.description && (
+              <p>{match.description}</p>
+            )}
+
+            {mapLink(match.venues) && (
+              <p>
+                <a
+                  href={mapLink(match.venues)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Saha konumunu haritada aç
+                </a>
+              </p>
+            )}
+
+            {match.status === 'planned' && <MatchWeather matchDate={match.match_date} startTime={match.start_time} latitude={match.venues?.latitude} longitude={match.venues?.longitude}/>}
+
+            <div className="actions">
+              <button
+                type="button"
+                onClick={() => showDetails(match)}
+                disabled={loading}
+              >
+                {expandedMatch === match.id
+                  ? 'Detayları kapat'
+                  : 'Maç detayları'}
+              </button>
+
+              {isAdmin && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => startEditing(match)}
+                    disabled={loading}
+                  >
+                    Düzenle
+                  </button>
+
+                  {(match.status !== 'completed' || isMainAdmin) && (
+                    <button
+                      type="button"
+                      className="danger"
+                      onClick={() => deleteMatch(match)}
+                      disabled={loading}
+                    >
+                      Sil
+                    </button>
+                  )}
+                </>
+              )}
+
+
+            </div>
+
+            {expandedMatch === match.id && matchDetails && (
+              <div className="grid">
+                {['A', 'B'].map(team => (
+                  <section className="panel" key={team}>
+                    <h3>
+                      {team === 'A'
+                        ? match.team_a_name
+                        : match.team_b_name}
+                    </h3>
+
+                    {matchDetails.members
+                      .filter(member => member.team === team)
+                      .map(member => (
+                        <div key={member.player_id}>
+                          <strong>
+                            {playerName(member.player_id)}
+                          </strong>
+
+                          <p>
+                            {attendanceOptions[
+                              member.attendance_status
+                            ] || 'Belirlenmedi'}
+                          </p>
+
+                          {match.status === 'completed' && (
+                            <p>
+                              Gol: {
+                                matchDetails.goals.find(
+                                  item =>
+                                    item.player_id ===
+                                    member.player_id
+                                )?.goal_count || 0
+                              }
+                              {' | Asist: '}
+                              {
+                                matchDetails.assists.find(
+                                  item =>
+                                    item.player_id ===
+                                    member.player_id
+                                )?.assist_count || 0
+                              }
+                            </p>
+                          )}
+                        </div>
+                );
+
   return (
     <section className="panel">
       <div className="panelhead">
@@ -596,6 +734,12 @@ export default function Matches({
       {message && (
         <div className="notice" role="status">
           {message}
+        </div>
+      )}
+
+      {currentMatch && (
+        <div className="player-list">
+          {renderMatchCard(currentMatch)}
         </div>
       )}
 
@@ -898,148 +1042,17 @@ export default function Matches({
       )}
 
       <div className="player-list">
-        <h3>Maç takvimi</h3>
+        <h3>{currentMatch ? 'Diğer maçlar' : 'Maç takvimi'}</h3>
 
-        {matches.length === 0 && (
+        {otherMatches.length === 0 && (
           <p>
             {loading
               ? 'Maçlar yükleniyor…'
-              : 'Henüz maç kaydı yok.'}
+              : currentMatch ? 'Başka maç kaydı yok.' : 'Henüz maç kaydı yok.'}
           </p>
         )}
 
-        {matches.map((match, index) => (
-          <article className="tile" key={match.id}>
-            {index === 0 && match.status === 'planned' && match.match_date >= new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()) && <strong className="epp-current-match">Güncel maç</strong>}
-            <h3>
-              {match.venues?.name || 'Saha belirtilmedi'}
-            </h3>
-
-            <p>Tarih: {match.match_date}</p>
-
-            <p>
-              Saat: {match.start_time?.slice(0, 5)}
-              {match.end_time
-                ? ` - ${match.end_time.slice(0, 5)}`
-                : ''}
-            </p>
-
-            <p>
-              Durum: {
-                statusLabels[match.status] || match.status
-              }
-            </p>
-
-            <strong>
-              {match.team_a_name}
-              {' '}
-              {match.score_a ?? '-'}
-              {' : '}
-              {match.score_b ?? '-'}
-              {' '}
-              {match.team_b_name}
-            </strong>
-
-            {match.description && (
-              <p>{match.description}</p>
-            )}
-
-            {mapLink(match.venues) && (
-              <p>
-                <a
-                  href={mapLink(match.venues)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Saha konumunu haritada aç
-                </a>
-              </p>
-            )}
-
-            {match.status === 'planned' && <MatchWeather matchDate={match.match_date} startTime={match.start_time} latitude={match.venues?.latitude} longitude={match.venues?.longitude}/>}
-
-            <div className="actions">
-              <button
-                type="button"
-                onClick={() => showDetails(match)}
-                disabled={loading}
-              >
-                {expandedMatch === match.id
-                  ? 'Detayları kapat'
-                  : 'Maç detayları'}
-              </button>
-
-              {isAdmin && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => startEditing(match)}
-                    disabled={loading}
-                  >
-                    Düzenle
-                  </button>
-
-                  {(match.status !== 'completed' || isMainAdmin) && (
-                    <button
-                      type="button"
-                      className="danger"
-                      onClick={() => deleteMatch(match)}
-                      disabled={loading}
-                    >
-                      Sil
-                    </button>
-                  )}
-                </>
-              )}
-
-
-            </div>
-
-            {expandedMatch === match.id && matchDetails && (
-              <div className="grid">
-                {['A', 'B'].map(team => (
-                  <section className="panel" key={team}>
-                    <h3>
-                      {team === 'A'
-                        ? match.team_a_name
-                        : match.team_b_name}
-                    </h3>
-
-                    {matchDetails.members
-                      .filter(member => member.team === team)
-                      .map(member => (
-                        <div key={member.player_id}>
-                          <strong>
-                            {playerName(member.player_id)}
-                          </strong>
-
-                          <p>
-                            {attendanceOptions[
-                              member.attendance_status
-                            ] || 'Belirlenmedi'}
-                          </p>
-
-                          {match.status === 'completed' && (
-                            <p>
-                              Gol: {
-                                matchDetails.goals.find(
-                                  item =>
-                                    item.player_id ===
-                                    member.player_id
-                                )?.goal_count || 0
-                              }
-                              {' | Asist: '}
-                              {
-                                matchDetails.assists.find(
-                                  item =>
-                                    item.player_id ===
-                                    member.player_id
-                                )?.assist_count || 0
-                              }
-                            </p>
-                          )}
-                        </div>
-                      ))}
+        {otherMatches.map(renderMatchCard)}
                   </section>
                 ))}
               </div>
