@@ -822,3 +822,25 @@ footer {margin-top:36px;padding-block:14px;}
 .epp-preferred-position strong {color:#ffe294;}
 .admin-rating-table th:first-child,.admin-rating-table td:first-child {position:sticky;left:0;text-align:left;background:#143524;z-index:1;}
 .admin-rating-table td:nth-child(2) {text-align:center;font-weight:700;}
+
+
+/* Compact player list and full-card dialog */
+.epp-profile-list {display:flex;flex-direction:column;gap:5px;}
+.epp-profile-row {display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:64px;padding:5px 8px;text-align:left;border-radius:9px;}
+.epp-profile-row:focus-visible {outline:2px solid #f3d07c;outline-offset:2px;}
+.epp-profile-name {min-width:0;flex:1;font-size:14px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.epp-mini-card {flex:none;display:flex;align-items:center;gap:6px;padding:3px 5px;border:1px solid #d4ae59;border-radius:7px;background:#153d26;color:#f3e4b9;}
+.epp-mini-scores {display:grid;grid-template-columns:repeat(2,minmax(40px,1fr));gap:2px 7px;line-height:1.15;text-align:center;}
+.epp-mini-score {display:flex;flex-direction:column;gap:1px;}
+.epp-mini-score small {font-size:9px;color:#d9e7d2;}
+.epp-mini-score b {font-size:12px;font-variant-numeric:tabular-nums;}
+.epp-mini-best b {color:#ffdc82;}
+.epp-mini-photo {width:36px;height:45px;overflow:hidden;display:grid;place-items:center;border-radius:3px;background:#244b34;}
+.epp-mini-photo img {width:100%;height:100%;object-fit:cover;}
+.epp-mini-photo svg {width:100%;height:100%;}
+.epp-profile-dialog {width:min(420px,calc(100% - 20px));max-height:92vh;max-height:92dvh;overflow:auto;padding:10px;background:#102b1b;color:#fff;border:1px solid #d4ae59;border-radius:14px;}
+.epp-profile-dialog::backdrop {background:#000b;}
+.epp-profile-dialog .epp-card {margin:8px auto 0;}
+.epp-profile-dialog-close {display:flex;justify-content:flex-end;}
+.epp-profile-dialog-close button {min-height:40px;}
+@media(max-width:400px){.epp-profile-row{gap:5px;padding-inline:5px;}.epp-profile-name{font-size:12px;}.epp-mini-card{gap:4px;padding-inline:3px;}.epp-mini-scores{gap:2px 4px;grid-template-columns:repeat(2,minmax(32px,1fr));}.epp-mini-score b{font-size:11px;}.epp-mini-photo{width:32px;height:40px;}}
