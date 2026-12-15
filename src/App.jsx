@@ -2,6 +2,7 @@ import React, {
   useEffect,
   useState,
   useCallback,
+  useRef,
   lazy,
   Suspense
 } from 'react';
@@ -35,7 +36,7 @@ const Ratings = lazy(loadRatings);
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.17';
+const APP_VERSION = '2.18';
 
 const homeIconPaths = {
   home: <><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></>,
@@ -165,6 +166,8 @@ export default function App() {
 
   const [message, setMessage] = useState('');
   const [onlineCount, setOnlineCount] = useState(null);
+  const navRef = useRef(null);
+  const swipeStart = useRef(null);
 
   useEffect(() => {
     if (!supabase) {
@@ -913,6 +916,69 @@ export default function App() {
 
   const isStadiumSubpage = section !== 'Ana Sayfa';
   const hasStadiumTheme = true;
+  const showManagementTab = Boolean(session && account.isAdmin && !accountLoading);
+
+  // Keep the selected top-level tab visible without moving the vertical page.
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    function followActive() {
+      const active = nav.querySelector('button.active');
+      if (!active || nav.scrollWidth <= nav.clientWidth + 1) return;
+      const outer = nav.getBoundingClientRect();
+      const inner = active.getBoundingClientRect();
+      const left = Math.max(0, Math.min(nav.scrollWidth - nav.clientWidth,
+        nav.scrollLeft + inner.left - outer.left - (nav.clientWidth - inner.width) / 2));
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      nav.scrollTo({left, behavior: reduced ? 'auto' : 'smooth'});
+    }
+    followActive();
+    window.addEventListener('resize', followActive);
+    return () => window.removeEventListener('resize', followActive);
+  }, [section, showManagementTab, Boolean(session)]);
+
+  function startPageSwipe(event) {
+    swipeStart.current = null;
+    if (event.touches.length !== 1 || authLoading || accountLoading ||
+        managementPage || document.querySelector('dialog[open]')) return;
+    const target = event.target;
+    if (!(target instanceof Element) ||
+        target.closest('button,a,input,select,textarea,label,form,fieldset,dialog,[contenteditable],[role="slider"],.table-wrap,.rating-picker-menu,.jersey-number-grid')) return;
+    // Don't steal a gesture from any horizontally scrollable element.
+    for (let node = target; node && node !== event.currentTarget; node = node.parentElement) {
+      const overflow = window.getComputedStyle(node).overflowX;
+      if ((overflow === 'auto' || overflow === 'scroll') && node.scrollWidth > node.clientWidth + 1) return;
+    }
+    const t = event.touches[0];
+    // Leave screen-edge gestures to the phone/browser.
+    if (t.clientX < 24 || t.clientX > window.innerWidth - 24) return;
+    swipeStart.current = {x:t.clientX,y:t.clientY,time:Date.now(),id:t.identifier};
+  }
+
+  function movePageSwipe(event) {
+    const start = swipeStart.current;
+    if (!start) return;
+    if (event.touches.length !== 1) { swipeStart.current = null; return; }
+    const t = event.touches[0];
+    if (t.identifier !== start.id || (Math.abs(t.clientY - start.y) > 20 &&
+        Math.abs(t.clientY - start.y) > Math.abs(t.clientX - start.x))) swipeStart.current = null;
+  }
+
+  function endPageSwipe(event) {
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    if (!start || event.touches.length || Date.now() - start.time > 800) return;
+    const t = Array.from(event.changedTouches).find(t => t.identifier === start.id);
+    if (!t) return;
+    const dx = t.clientX - start.x, dy = t.clientY - start.y;
+    if (Math.abs(dx) < 65 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+    const tabs = [...sections, ...(showManagementTab ? ['Yönetim Paneli'] : []), 'Giriş'];
+    const index = tabs.indexOf(inManagement ? 'Yönetim Paneli' : section);
+    const next = index + (dx < 0 ? 1 : -1);
+    if (index < 0 || next < 0 || next >= tabs.length) return;
+    navigate(tabs[next]);
+    window.scrollTo({top:0,behavior:'auto'});
+  }
 
   return (
     <div className={isStadiumSubpage ? 'shell stadium-home stadium-subpage' : 'shell stadium-home'}>
@@ -949,6 +1015,7 @@ export default function App() {
 
       <nav
         className="nav"
+        ref={navRef}
         aria-label="Ana menü"
       >
         {sections.map(item => (
@@ -984,6 +1051,7 @@ export default function App() {
               ? 'active'
               : ''
           }
+          aria-current={section === 'Giriş' ? 'page' : undefined}
           onClick={() => navigate('Giriş')}
         >
           {hasStadiumTheme && <HomeIcon name="user"/>}{session
@@ -991,7 +1059,7 @@ export default function App() {
             : 'Giriş'}
         </button>
       </nav>
-      {hasStadiumTheme && <p className="mobile-nav-hint">Diğer menüler için yana kaydır ›</p>}
+      {hasStadiumTheme && <p className="mobile-nav-hint">Menüyü veya ekranı yana kaydır ›</p>}
 
       {session && account.isAdmin && !accountLoading && (
         <div className="app-admin-status" style={{ textAlign: 'right', fontSize: '11px', opacity: 0.7, padding: '4px 2px' }}>
@@ -1003,7 +1071,8 @@ export default function App() {
         </div>
       )}
 
-      <main>
+      <main onTouchStart={startPageSwipe} onTouchMove={movePageSwipe}
+        onTouchEnd={endPageSwipe} onTouchCancel={() => { swipeStart.current = null; }}>
         {!isSupabaseConfigured && (
           <div className="notice warning">
             Supabase bağlantısı
