@@ -8,9 +8,27 @@
     <link rel="icon" type="image/svg+xml" href="/epp-logo.svg" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>EPP Halı Saha Ligi</title>
+    <style>
+      html{background:#08291e;color-scheme:dark}
+      body{margin:0}
+      #epp-startup{min-height:100vh;box-sizing:border-box;background:linear-gradient(180deg,#042a23,#13391e);color:#fff;font-family:system-ui,-apple-system,sans-serif}
+      #epp-startup header{display:flex;align-items:center;gap:10px;padding:12px 18px;background:#042a23;border-bottom:1px solid #4b8a7a}
+      #epp-startup header img{width:42px;height:42px;object-fit:contain}
+      #epp-startup header strong{font-size:16px;display:block}
+      #epp-startup header small{font-size:11px}
+      #epp-startup main{text-align:center;padding:24px 16px}
+      #epp-startup h1{font-size:clamp(27px,5vw,46px);margin:12px 0}
+      #epp-startup p{font-size:14px}
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="epp-startup" role="status" aria-live="polite">
+        <header><img src="/epp-logo.svg" alt="" width="42" height="42"/><div><strong>EPP HALI SAHA LİGİ</strong><small>Birlikte mücadele, birlikte rekabet!</small></div></header>
+        <main><h1>Lig yönetim sistemi</h1><p>Uygulama açılıyor…</p></main>
+      </div>
+    </div>
+    <noscript>Uygulamayı kullanabilmek için JavaScript etkin olmalı.</noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
