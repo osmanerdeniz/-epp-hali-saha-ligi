@@ -11,6 +11,7 @@ import {
 
 import AuthPanel from './AuthPanel';
 import Players from './Players';
+import PlayerProfiles from './PlayerProfiles';
 import Venues from './Venues';
 import Matches from './Matches';
 import Rankings from './Rankings';
@@ -23,6 +24,7 @@ const LEAGUE_ID =
 
 const sections = [
   'Ana Sayfa',
+  'Oyuncu Profil Kartı',
   'Oyuncular',
   'Sahalar',
   'Maçlar',
@@ -916,6 +918,9 @@ export default function App() {
     }
 
     switch (section) {
+      case 'Oyuncu Profil Kartı':
+        return <PlayerProfiles {...sharedProps} />;
+
       case 'Oyuncular':
         return <Players {...sharedProps} />;
 

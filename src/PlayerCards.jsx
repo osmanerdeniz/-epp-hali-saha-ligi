@@ -37,7 +37,7 @@ export default function PlayerCards({ players, jerseys, periodId, periodName, se
   const regular = players.filter(p => !p.is_guest);
   const find = (rows, id) => rows.find(r => r.player_id === id);
   return <section className="panel epp-cards">
-    <h3>Oyuncu kartları</h3>
+    <h3>Oyuncu Profil Kartı</h3>
     <p className="muted">{periodName || 'Sezon seçilmedi'} · Altın yıldızlar yetenek seviyesini gösterir. Başarı ödülleri henüz etkin değil.</p>
     {!regular.length && <p>Henüz normal oyuncu kaydı bulunmuyor.</p>}
     <div className="epp-card-grid">
