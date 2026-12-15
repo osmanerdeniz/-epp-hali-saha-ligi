@@ -752,3 +752,59 @@ body {
 .rating-picker-options .rating-picker-rated,.rating-picker-options .rating-picker-rated:hover:not(:disabled) {background:#202834;color:#9ba3ae;font-weight:800;cursor:not-allowed;}
 .rating-picker-rated small {font-size:11px;font-weight:600;white-space:nowrap;color:#9ba3ae;}
 .rating-picker-option[aria-pressed=true] {outline:2px solid var(--green);outline-offset:-2px;}
+
+/* Genel kompakt görünüm: dikey boşluklar yaklaşık %20 azaltıldı. */
+body {line-height:1.4;}
+.shell {padding-block:18px;}
+.top {padding-block:10px;}
+.top small {margin-top:3px;}
+.nav {padding-block:6px;margin-block:11px;row-gap:6px;}
+.hero {padding-block:27px 20px;margin-bottom:10px;}
+.hero h1 {margin-block:6px;}
+.grid {row-gap:11px;margin-block:11px;}
+.tile,.panel {padding-block:16px;}
+.panel+.panel {margin-top:13px;}
+.panel .panel {margin-top:14px;}
+.panelhead {row-gap:10px;margin-bottom:11px;}
+.panel p,.tile p {margin-block:.8em;}
+.panel h2,.panel h3 {margin-bottom:.65em;}
+.panelhead h2,.panelhead h3 {margin:0;}
+.tile h3 {margin-top:4px;}
+.tile b {margin-block:8px;}
+.empty {margin-top:14px;padding-block:20px;}
+form {row-gap:10px;margin-block:13px;}
+form h3 {margin-block:6px;}
+fieldset {row-gap:10px;}
+label {row-gap:5px;}
+input:not([type=checkbox]):not([type=range]),select,textarea {padding-block:10px;}
+textarea {min-height:72px;}
+button {padding-block:8px;}
+.notice {margin-block:13px;padding-block:10px;}
+.actions,.ranking-tabs {row-gap:6px;margin-block:11px;}
+.player-list {row-gap:10px;margin-top:18px;}
+progress {margin-block:10px;}
+.table-wrap {margin-block:12px;}
+.ranking-table th,.ranking-table td {padding-block:10px;}
+ol,ul {margin-block:.8em;}
+li {padding-block:3px;}
+footer {margin-top:36px;padding-block:14px;}
+.rating-player-picker {row-gap:5px;margin-block:6px;}
+.rating-picker-options button {padding-block:7px;}
+.epp-card-grid {row-gap:13px;}
+.epp-card {padding-top:8px;padding-bottom:12px;line-height:1.2;}
+.epp-card-top {padding-top:5px;}
+.epp-position-score-list {gap:2px;}
+.epp-category-comparison {gap:1.6px;margin-block:5px;padding-block:3px;}
+.epp-category-comparison>div {min-height:14px;}
+.epp-category-comparison progress {margin:0;}
+.epp-awards-pending {margin-block:3px 5px;}
+.epp-overall-compare>div {padding-block:2px;}
+.epp-card .epp-stat-grid b {margin-block:0;}
+@media(max-width:600px){
+  .shell {padding-block:12px;}
+  .hero {padding-block:18px 14px;}
+  .tile,.panel {padding-block:11px;}
+  .grid {row-gap:8px;}
+  .ranking-table th,.ranking-table td {padding-block:8px;}
+  .nav button,.actions button,form>button,fieldset>button,form select,form input:not([type=checkbox]):not([type=range]),.rating-picker-trigger,.rating-picker-options button {min-height:44px;}
+}
