@@ -311,13 +311,12 @@ export default function App() {
         supabase
           .from('weekly_polls')
           .select(
-            'id, week_start, status, opens_at, closes_at, player_limit'
+            'id, match_id, week_start, status, opens_at, closes_at, player_limit'
           )
           .eq('league_id', LEAGUE_ID)
           .order('week_start', {
             ascending: false
           })
-          .limit(1)
       ]);
 
       const [
@@ -516,7 +515,9 @@ export default function App() {
       match.match_date >= today
   );
 
-  const latestPoll = polls[0];
+  const openPolls = polls.filter(p=>p.status==='open' && Date.parse(p.opens_at)<=Date.now() && (!p.closes_at || Date.parse(p.closes_at)>Date.now()))
+    .sort((a,b)=>a.week_start.localeCompare(b.week_start));
+  const latestPoll = openPolls.find(p=>p.match_id===nextMatch?.id) || openPolls[0] || polls.find(p=>p.match_id===nextMatch?.id) || polls[0];
 
   const currentPollOpen =
     latestPoll?.status === 'open' &&

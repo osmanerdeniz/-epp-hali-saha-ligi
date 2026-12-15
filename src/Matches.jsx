@@ -79,6 +79,7 @@ export default function Matches({
 }) {
   const formRef = useRef(null);
   const [matches, setMatches] = useState([]);
+  const [polls, setPolls] = useState([]);
   const [players, setPlayers] = useState([]);
   const [venues, setVenues] = useState([]);
   const [periods, setPeriods] = useState([]);
@@ -123,7 +124,8 @@ export default function Matches({
         .from('league_periods')
         .select('id, name, status, start_date, end_date')
         .eq('league_id', LEAGUE_ID)
-        .order('created_at', { ascending: false })
+        .order('created_at', { ascending: false }),
+      supabase.from('weekly_polls').select('id,match_id,week_start,status,opens_at,closes_at').eq('league_id',LEAGUE_ID)
     ]);
 
     return results.map(checkResult);
@@ -137,6 +139,7 @@ export default function Matches({
     setPlayers(data[1] || []);
     setVenues(data[2] || []);
     setPeriods(data[3] || []);
+    setPolls(data[4] || []);
   }
 
   async function refresh() {
@@ -147,6 +150,7 @@ export default function Matches({
     let cancelled = false;
 
     setMatches([]);
+    setPolls([]);
     setPlayers([]);
     setVenues([]);
     setPeriods([]);
@@ -560,6 +564,29 @@ export default function Matches({
     }
   }
 
+  async function openMatchPoll(match) {
+    if (!session || !isAdmin || loading || match.status !== 'planned') return;
+    if (!window.confirm(match.match_date + ' tarihli maçın katılım anketi şimdi açılsın mı? Mevcut haftalık anket varsa uygun olduğu takdirde maça bağlanacak.')) return;
+    setLoading(true);setMessage('');
+    try {
+      checkResult(await supabase.rpc('admin_open_match_poll',{p_match_id:match.id}));
+      await refresh();
+      setMessage('Katılım anketi açıldı ve maça bağlandı. Katılım bölümünden cevapları takip edebilirsin.');
+    } catch (error) {
+      setMessage('Anket açılamadı: '+error.message);
+    } finally {setLoading(false);}
+  }
+  function renderPollAction(match) {
+    const linked=polls.find(p=>p.match_id===match.id);
+    const starts=Date.parse(match.match_date+'T'+match.start_time?.slice(0,5)+':00+03:00');
+    const active=linked?.status==='open' && Date.parse(linked.opens_at)<=Date.now() && (!linked.closes_at || Date.parse(linked.closes_at)>Date.now());
+    if (linked && (active || ['closed','cancelled'].includes(linked.status) || (linked.closes_at && Date.parse(linked.closes_at)<=Date.now()))) {
+      return <p className="muted">Katılım anketi: {active?'Açık':linked.status==='cancelled'?'İptal edildi':'Kapalı'}</p>;
+    }
+    if (!isAdmin || match.status!=='planned' || !Number.isFinite(starts) || starts<=Date.now()) return null;
+    return <button type="button" className="primary" disabled={loading} onClick={()=>openMatchPoll(match)}>Katılım anketi aç</button>;
+  }
+
   async function showDetails(match) {
     if (expandedMatch === match.id) {
       setExpandedMatch(null);
@@ -660,6 +687,7 @@ export default function Matches({
 
             {match.status === 'planned' && <MatchWeather matchDate={match.match_date} startTime={match.start_time} latitude={match.venues?.latitude} longitude={match.venues?.longitude}/>}
 
+            {renderPollAction(match)}
             <div className="actions">
               <button
                 type="button"

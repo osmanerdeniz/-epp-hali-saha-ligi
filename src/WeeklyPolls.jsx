@@ -126,10 +126,13 @@ export default function WeeklyPolls({
     setLeague(data.league);
     setPeriods(data.periods);
 
+    const now=Date.now();
+    const active=data.polls.filter(p=>p.status==='open' && Date.parse(p.opens_at)<=now && (!p.closes_at || Date.parse(p.closes_at)>now))
+      .sort((a,b)=>a.week_start.localeCompare(b.week_start));
     setSelectedPoll(previous =>
       data.polls.some(poll => poll.id === previous)
         ? previous
-        : data.polls[0]?.id || ''
+        : active[0]?.id || data.polls[0]?.id || ''
     );
   }
 
