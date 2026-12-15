@@ -6,7 +6,8 @@ import React, {
 
 import {
   supabase,
-  isSupabaseConfigured
+  isSupabaseConfigured,
+  clearViewSnapshots
 } from './supabase';
 
 import AuthPanel from './AuthPanel';
@@ -23,7 +24,7 @@ import Ratings from './Ratings';
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.10';
+const APP_VERSION = '2.11';
 
 const sections = [
   'Ana Sayfa',
@@ -150,6 +151,7 @@ export default function App() {
           }
 
           if (event === 'SIGNED_OUT') {
+            clearViewSnapshots();
             setSection('Ana Sayfa');
           }
         }
@@ -231,6 +233,7 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
 
+    clearViewSnapshots();
     setAccount({ ...emptyAccount });
     setAccountLoading(false);
 
@@ -448,6 +451,7 @@ export default function App() {
       return;
     }
 
+    clearViewSnapshots();
     setAccountLoading(true);
     setMessage('');
 
@@ -518,6 +522,7 @@ export default function App() {
   }
 
   function navigate(nextSection) {
+    if (nextSection !== section && (section.startsWith('admin:') || section === 'Değerlendirme' || section === 'Katılım' || section === 'Giriş')) clearViewSnapshots();
     setMessage('');
     setSection(nextSection);
   }
