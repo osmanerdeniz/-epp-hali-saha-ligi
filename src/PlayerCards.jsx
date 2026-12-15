@@ -59,12 +59,23 @@ const positions = [
   }
 ];
 
-function getPositions(scores){
-return positions.flatMap(p=>{
-const entries=Object.entries(p.weights);
-if(entries.some(([key])=>scores?.[key]==null||!Number.isFinite(Number(scores[key]))||Number(scores[key])<1||Number(scores[key])>10))return [];
-return [{code:p.code,name:p.name,fit:entries.reduce((sum,[key,weight])=>sum+Number(scores[key])*weight,0)/100}];
-}).sort((a,b)=>b.fit-a.fit);
+// Beyan edilen mevki yalnızca mevki uygunluğunu etkiler; ham yetenek puanları değişmez.
+const positionFactors = {
+  DF: { DF: 1.25, FV: 0.83, OS: 0.92, KL: 1 },
+  FV: { DF: 0.83, FV: 1.25, OS: 0.92, KL: 1 },
+  OS: { DF: 0.875, FV: 0.875, OS: 1.25, KL: 1 },
+  KL: { DF: 11/12, FV: 11/12, OS: 11/12, KL: 1.25 }
+};
+
+function getPositions(scores, preferredCode){
+  const factors = positionFactors[preferredCode];
+  return positions.flatMap(p=>{
+    const entries=Object.entries(p.weights);
+    if(entries.some(([key])=>scores?.[key]==null||!Number.isFinite(Number(scores[key]))||Number(scores[key])<1||Number(scores[key])>10))return [];
+    const rawFit=entries.reduce((sum,[key,weight])=>sum+Number(scores[key])*weight,0)/100;
+    const weightedFit=rawFit*(factors?.[p.code]??1);
+    return [{code:p.code,name:p.name,fit:Math.min(10,weightedFit),weightedFit}];
+  }).sort((a,b)=>b.fit-a.fit || b.weightedFit-a.weightedFit);
 }
 
 export default function PlayerCards({ players, preferences = [], jerseys, periodId, periodName, session, isAdmin }) {
@@ -100,7 +111,7 @@ export default function PlayerCards({ players, preferences = [], jerseys, period
   const find = (rows, id) => rows.find(r => r.player_id === id);
   return <section className="panel epp-cards">
     <h3>Oyuncu Profil Kartı</h3>
-    <p className="muted">{periodName || 'Sezon seçilmedi'} · Sol üstteki dört mevki puanı güncel kriterlerden hesaplanır; en yüksek puan önerilen mevkiyi belirler. Beyan edilen mevki oyuncunun kendi tercihidir ve puanlamadan bağımsızdır. Altın yıldızlar başlangıç yetenek seviyesini gösterir. Çubuklar güncel puanı gösterir; maç katkıları sezonun planlanan maç sayısına bölünür. Başarı ödülleri henüz etkin değil.</p>
+    <p className="muted">{periodName || 'Sezon seçilmedi'} · Sol üstteki dört mevki puanı güncel kriterler ve beyan edilen mevki katsayılarıyla hesaplanır (en fazla 100); en yüksek puan önerilen mevkiyi belirler. Beyan ile öneri farklı olabilir. Beyan tercihi, 12 ham kriteri ve genel yetenek puanını değiştirmez. Altın yıldızlar başlangıç yetenek seviyesini gösterir. Çubuklar güncel puanı gösterir; maç katkıları sezonun planlanan maç sayısına bölünür. Başarı ödülleri henüz etkin değil.</p>
     {!regular.length && <p>Henüz normal oyuncu kaydı bulunmuyor.</p>}
     <div className="epp-card-grid">
     {regular.map(player => {
@@ -112,9 +123,10 @@ export default function PlayerCards({ players, preferences = [], jerseys, period
       const current = progress?.current_scores || initial;
       const initialOverall = progress?.initial_scores?.overall ?? skill?.average_rating;
       const currentOverall = progress?.current_scores?.overall ?? initialOverall;
-      const positionScores = skill?.is_ready ? getPositions(current) : [];
+      const preferredCode = preferences.find(p=>p.player_id===player.id)?.position;
+      const positionScores = skill?.is_ready ? getPositions(current, preferredCode) : [];
       const primary = positionScores[0];
-      const preferred = preferredPositionLabels[preferences.find(p=>p.player_id===player.id)?.position];
+      const preferred = preferredPositionLabels[preferredCode];
       const primaryName = primary?.code === 'FV' ? 'Hücum' : primary?.name;
       return <article className="epp-card" key={player.id}>
         <div className="epp-card-top">
