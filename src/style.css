@@ -1354,3 +1354,19 @@ footer {margin-top:36px;padding-block:14px;}
   .epp-formation-pro .epp-formation-slot .epp-formation-name {font-size:10px;}
   .epp-formation-pro .epp-formation-poster-title h4 {letter-spacing:0;}
 }
+
+
+/* V2.26 — let native vertical scrolling coexist with the horizontal page gesture. */
+@media (pointer:coarse) {
+  .epp-page-viewport {touch-action:pan-y pinch-zoom;overscroll-behavior-x:contain;}
+  .epp-page-viewport .table-wrap,
+  .epp-page-viewport .rating-picker-menu,
+  .epp-page-viewport .jersey-number-grid {touch-action:auto;}
+  .epp-page-viewport.epp-is-sliding .epp-page-pane {backface-visibility:hidden;-webkit-backface-visibility:hidden;}
+}
+.epp-page-viewport.epp-is-settling .epp-page-pane {
+  transition:transform 180ms cubic-bezier(.22,.75,.28,1);
+}
+@media(prefers-reduced-motion:reduce) {
+  .epp-page-viewport.epp-is-settling .epp-page-pane {transition:none;}
+}
