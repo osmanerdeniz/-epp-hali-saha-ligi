@@ -111,10 +111,14 @@ export default function PlayerCards({ players, preferences = [], jerseys, period
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [selectedPlayer, setSelectedPlayer] = useState(null);
+  const [comparisonOpen, setComparisonOpen] = useState(false);
+  const [compareA, setCompareA] = useState('');
+  const [compareB, setCompareB] = useState('');
   const [photoRevisions, setPhotoRevisions] = useState({});
   const dialogRef = useRef(null);
   const rowRef = useRef(null);
   useEffect(() => { setSelectedPlayer(null); setPhotoRevisions({}); }, [session?.user?.id, periodId]);
+  useEffect(() => { setComparisonOpen(false); setCompareA(''); setCompareB(''); }, [session?.user?.id]);
   useEffect(() => {
     if (selectedPlayer && data && dialogRef.current && !dialogRef.current.open) dialogRef.current.showModal();
   }, [selectedPlayer, data]);
@@ -151,10 +155,71 @@ export default function PlayerCards({ players, preferences = [], jerseys, period
   if (!data) return <p>Oyuncu kartları yükleniyor…</p>;
   const regular = players.filter(p => !p.is_guest);
   const find = (rows, id) => rows.find(r => r.player_id === id);
+  function comparisonData(id) {
+    const player = regular.find(p => p.id === id);
+    if (!player) return null;
+    const skill = find(data.skills, id);
+    const progress = find(data.progress, id);
+    const initial = progress?.initial_scores || find(data.categories, id) || {};
+    const current = progress?.current_scores || initial;
+    const preferredCode = preferences.find(p => p.player_id === id)?.position;
+    const ready = Boolean(skill?.is_ready);
+    return {
+      player, skill, ready, initial, current,
+      initialOverall: ready ? (progress?.initial_scores?.overall ?? skill?.average_rating) : null,
+      overall: ready ? (progress?.current_scores?.overall ?? progress?.initial_scores?.overall ?? skill?.average_rating) : null,
+      positions: ready ? getPositions(current, preferredCode) : [],
+      preferred: preferredPositionLabels[preferredCode] || '—',
+      stats: find(data.stats, id)
+    };
+  }
+  const a = comparisonOpen ? comparisonData(compareA) : null;
+  const b = comparisonOpen ? comparisonData(compareB) : null;
+  const name = player => player.first_name + ' ' + player.last_name;
+  const comparisonRows = [
+    ['Genel yetenek', v => v.overall, score],
+    ['Başlangıç yeteneği', v => v.initialOverall, score],
+    ...miniPositions.map(([code,,label]) => [label + ' gücü', v => v.positions.find(p => p.code === code)?.fit, score]),
+    ['Beyan edilen mevki', v => v.preferred, v => v],
+    ['Önerilen mevki', v => v.positions[0]?.name || '—', v => v],
+    ...skillCategories.map(({key,label}) => [label, v => v.ready ? v.current?.[key] : null, score]),
+    ...[['matches_played','Oynanan maç'],['goals','Gol'],['assists','Asist']].map(([key,label]) => [label, v => v.stats?.[key] ?? (periodId ? 0 : null), v => v ?? '—'])
+  ];
   return <section className="panel epp-cards">
     <h3>Oyuncu Profil Kartı</h3>
     <p className="muted">{periodName || 'Sezon seçilmedi'} · Küçük kart genel yetenek puanını ve dört mevki puanını gösterir. Dört mevki puanı güncel kriterler ve beyan edilen mevki katsayılarıyla hesaplanır (en fazla 100); en yüksek puan önerilen mevkiyi belirler. Beyan ile öneri farklı olabilir. Beyan tercihi, 12 ham kriteri ve genel yetenek puanını değiştirmez. Altın yıldızlar başlangıç yetenek seviyesini gösterir. Çubuklar güncel puanı gösterir; maç katkıları sezonun planlanan maç sayısına bölünür. Başarı ödülleri henüz etkin değil. Ayrıntılı kartı açmak için oyuncunun satırına dokun.</p>
     {!regular.length && <p>Henüz normal oyuncu kaydı bulunmuyor.</p>}
+    {regular.length >= 2 && <div style={{ margin: '8px 0 12px' }}>
+      <button type="button" className="primary" aria-expanded={comparisonOpen} onClick={() => setComparisonOpen(v => !v)}>
+        {comparisonOpen ? 'Karşılaştırmayı kapat' : 'İki oyuncuyu karşılaştır'}
+      </button>
+      {comparisonOpen && <section className="panel" aria-label="Oyuncu karşılaştırması">
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 8 }}>
+          <label>1. Oyuncu<select style={{ width: '100%', minWidth: 0 }} value={compareA} onChange={e => setCompareA(e.target.value)}>
+            <option value="">Oyuncu seç</option>
+            {regular.map(p => <option key={p.id} value={p.id} disabled={p.id === compareB}>{name(p)}</option>)}
+          </select></label>
+          <label>2. Oyuncu<select style={{ width: '100%', minWidth: 0 }} value={compareB} onChange={e => setCompareB(e.target.value)}>
+            <option value="">Oyuncu seç</option>
+            {regular.map(p => <option key={p.id} value={p.id} disabled={p.id === compareA}>{name(p)}</option>)}
+          </select></label>
+        </div>
+        {a && b && compareA !== compareB ? <>
+          <p className="muted">{periodName || 'Sezon seçilmedi'} · Güncel yetenekler (100 üzerinden). Yeterli değerlendirme olmayan puanlar — olarak gösterilir.</p>
+          <table style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: 12 }}>
+            <thead><tr>
+              <th scope="col" style={{ width: '40%', textAlign: 'left', padding: 5 }}>Ölçüt</th>
+              {[a,b].map(v => <th key={v.player.id} scope="col" style={{ width: '30%', padding: 5, overflowWrap: 'anywhere' }}><span style={{display:'flex',justifyContent:'center',marginBottom:4}}><MiniPhoto playerId={v.player.id} userId={session?.user?.id} revision={photoRevisions[v.player.id] || 0}/></span>{name(v.player)}</th>)}
+            </tr></thead>
+            <tbody>{comparisonRows.map(([label,getValue,format]) => <tr key={label} style={{ borderTop: '1px solid #8a945644' }}>
+              <th scope="row" style={{ textAlign: 'left', fontWeight: 500, padding: '6px 3px', overflowWrap: 'anywhere' }}>{label}</th>
+              {[a,b].map(v => <td key={v.player.id} style={{ textAlign: 'center', padding: '6px 3px', overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums', fontWeight: label === 'Genel yetenek' ? 700 : 400 }}>{format(getValue(v))}</td>)}
+            </tr>)}</tbody>
+          </table>
+          <div className="actions" style={{ marginTop: 8 }}><button type="button" onClick={() => { setCompareA(compareB); setCompareB(compareA); }}>Yer değiştir</button><button type="button" onClick={() => { setCompareA(''); setCompareB(''); }}>Seçimi temizle</button></div>
+        </> : <p className="muted">Karşılaştırmak için iki farklı oyuncu seç.</p>}
+      </section>}
+    </div>}
     <div className="epp-profile-list">
     {regular.map(player => {
       const skill = find(data.skills, player.id);
