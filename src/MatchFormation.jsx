@@ -7,6 +7,11 @@ function checked(result) {
 }
 
 const teamKeys = ['A','B'];
+const formationOptions = ['1-3-2-1','1-2-3-1','1-3-1-2','1-2-2-2','1-1-3-2'];
+const defaultFormation = formationOptions[0];
+function normalizeStyle(n, style) {
+  return n===7 ? (formationOptions.includes(style)?style:defaultFormation) : null;
+}
 const emptyLineup = () => ({ A:[], B:[] });
 function samePlayers(a,b) {
   return a.length === b.length && new Set(a).size === a.length && a.every(id=>b.includes(id));
@@ -21,7 +26,7 @@ function arrange(roster,saved) {
   }));
 }
 // From goalkeeper towards attack. Seven-player matches use the approved 1-3-2-1.
-function rowSizes(n) {
+function rowSizes(n,style) {
   if (n===0) return [];
   if (n===1) return [1];
   if (n===2) return [1,1];
@@ -29,7 +34,7 @@ function rowSizes(n) {
   if (n===4) return [1,1,1,1];
   if (n===5) return [1,2,1,1];
   if (n===6) return [1,2,2,1];
-  if (n===7) return [1,3,2,1];
+  if (n===7) return normalizeStyle(n,style).split('-').map(Number);
   if (n===8) return [1,3,3,1];
   const left=n-1;
   const attack=Math.max(1,Math.floor(left/4));
@@ -93,6 +98,8 @@ export default function MatchFormation({match,session,players=[],editable=false,
   const [roster,setRoster]=useState(emptyLineup);
   const [saved,setSaved]=useState(null);
   const [draft,setDraft]=useState(null);
+  const [savedStyles,setSavedStyles]=useState({A:null,B:null});
+  const [draftStyles,setDraftStyles]=useState({A:null,B:null});
   const [revision,setRevision]=useState(null);
   const [busy,setBusy]=useState(true);
   const [saving,setSaving]=useState(false);
@@ -107,10 +114,11 @@ export default function MatchFormation({match,session,players=[],editable=false,
     let active=true;
     setBusy(true);setNotice('');setDraft(null);setSelected(null);setDrag(null);pointer.current=null;
     setSaved(null);setRevision(null);setRoster(emptyLineup());
+    setSavedStyles({A:null,B:null});setDraftStyles({A:null,B:null});
     if(!session?.user?.id || !supabase) {setBusy(false);return;}
     Promise.all([
       supabase.from('match_players').select('player_id,team').eq('match_id',match.id).order('created_at'),
-      supabase.from('match_formations').select('team_a,team_b,revision').eq('match_id',match.id).maybeSingle()
+      supabase.from('match_formations').select('team_a,team_b,formation_a,formation_b,revision').eq('match_id',match.id).maybeSingle()
     ]).then(results=>{
       if(!active)return;
       const [members,formation]=results.map(checked);
@@ -119,6 +127,7 @@ export default function MatchFormation({match,session,players=[],editable=false,
       setRoster(next);
       if(formation){
         setSaved({A:formation.team_a||[],B:formation.team_b||[]});
+        setSavedStyles({A:formation.formation_a,B:formation.formation_b});
         setRevision(formation.revision);
       }
     }).catch(error=>{if(active)setNotice('Diziliş yüklenemedi: '+error.message);})
@@ -171,13 +180,15 @@ export default function MatchFormation({match,session,players=[],editable=false,
     if(!editable || match.status!=='planned' || !draft || saving || !validLineup(draft,roster))return;
     setSaving(true);setNotice('');
     try{
-      const fields={team_a:draft.A,team_b:draft.B};
+      const fields={team_a:draft.A,team_b:draft.B,
+        formation_a:normalizeStyle(draft.A.length,draftStyles.A),
+        formation_b:normalizeStyle(draft.B.length,draftStyles.B)};
       const query=revision===null
         ? supabase.from('match_formations').insert({match_id:match.id,...fields})
         : supabase.from('match_formations').update(fields).eq('match_id',match.id).eq('revision',revision);
-      const row=checked(await query.select('team_a,team_b,revision').maybeSingle());
+      const row=checked(await query.select('team_a,team_b,formation_a,formation_b,revision').maybeSingle());
       if(!row)throw new Error('Diziliş başka bir işlemle değişti. Yenile ve tekrar düzenle.');
-      setSaved({A:row.team_a,B:row.team_b});setRevision(row.revision);
+      setSaved({A:row.team_a,B:row.team_b});setSavedStyles({A:row.formation_a,B:row.formation_b});setRevision(row.revision);
       setDraft(null);setSelected(null);setNotice('Diziliş kaydedildi.');
     }catch(error){setNotice('Kaydedilemedi: '+error.message);}
     finally{setSaving(false);}
@@ -190,7 +201,7 @@ export default function MatchFormation({match,session,players=[],editable=false,
   if(!canEdit && !lineup && !saved && !notice)return null;
   if(match.status==='cancelled')return null;
   function renderTeam(team){
-    const ids=lineup[team],sizes=rowSizes(ids.length);
+    const ids=lineup[team],style=normalizeStyle(ids.length,(draft?draftStyles:savedStyles)[team]),sizes=rowSizes(ids.length,style);
     let offset=0;
     const rows=sizes.map((count,index)=>{
       const row=ids.slice(offset,offset+count).map((id,i)=>({id,index:offset+i}));
@@ -202,6 +213,17 @@ export default function MatchFormation({match,session,players=[],editable=false,
         <TeamCrest team={team} name={team==='A'?match.team_a_name:match.team_b_name}/>
         <h4>{(team==='A'?match.team_a_name:match.team_b_name)||(team+' Takımı')}</h4>
       </div>
+      {draft && ids.length===7 && <label className="epp-formation-style">Diziliş stili
+        <select value={style} disabled={saving} onChange={e=>{
+          const value=e.target.value;
+          if(formationOptions.includes(value)){
+            setDraftStyles(old=>({...old,[team]:value}));
+            setSelected(null);setDrag(null);pointer.current=null;
+          }
+        }}>
+          {formationOptions.map(option=><option key={option} value={option}>{option}</option>)}
+        </select>
+      </label>}
       <div className="epp-formation-pitch">
         <PitchLines/>
         <div className="epp-formation-rows">
@@ -226,7 +248,9 @@ export default function MatchFormation({match,session,players=[],editable=false,
   }
   return <section ref={root} className="panel epp-match-formation" aria-label="Takım dizilişleri">
     <div className="panelhead"><h3>Takım dizilişleri</h3>
-      {canEdit && !draft && <button type="button" className="primary" disabled={busy||saving||!total} onClick={()=>{setDraft(arrange(roster,saved));setNotice('');}}>{valid?'Dizilişi düzenle':'Dizilişi oluştur'}</button>}
+      {canEdit && !draft && <button type="button" className="primary" disabled={busy||saving||!total} onClick={()=>{const next=arrange(roster,saved);setDraft(next);
+        setDraftStyles({A:normalizeStyle(next.A.length,savedStyles.A),B:normalizeStyle(next.B.length,savedStyles.B)});
+        setNotice('');}}>{valid?'Dizilişi düzenle':'Dizilişi oluştur'}</button>}
     </div>
     {busy?<p role="status">Diziliş yükleniyor…</p>:null}
     {!busy && !total && canEdit?<p className="muted">Önce maç kadrosuna oyuncu ekleyip kaydet.</p>:null}
