@@ -61,6 +61,7 @@ const PromoDeck=React.memo(function PromoDeck({a,b,date,time,venue,data,error,st
 });
 export default function MatchPromo({match,session,active=true,onDetails}){
   const [playing,setPlaying]=useState(false);
+  const [musicOpen,setMusicOpen]=useState(false);
   const [elapsed,setElapsed]=useState(0);
   const [stage,setStage]=useState(0);
   const progressRef=useRef(null);
@@ -99,7 +100,7 @@ export default function MatchPromo({match,session,active=true,onDetails}){
     playingRef.current=true;setPlaying(true);
   }
   useEffect(()=>()=>{generation.current++;loadingRef.current=false;playingRef.current=false;if(prepareFrame.current!==null)window.cancelAnimationFrame(prepareFrame.current);},[]);
-  useEffect(()=>{if(!active)pause();},[active]);
+  useEffect(()=>{if(!active){pause();setMusicOpen(false);}},[active]);
   useEffect(()=>{
     if(!playing)return;
     let frame=null;
@@ -126,6 +127,7 @@ export default function MatchPromo({match,session,active=true,onDetails}){
   },[playing]);
   async function begin(){
     if(!active||loadingRef.current||!session?.user?.id)return;
+    setMusicOpen(false);
     pause();setStarted(true);setError(false);paintTime(0);
     if(!data){
       const request=++generation.current;
@@ -161,7 +163,7 @@ export default function MatchPromo({match,session,active=true,onDetails}){
     if(loading)return;
     if(!started||elapsed>=duration){begin();return;}
     if(playing){pause();return;}
-    if(active)play();
+    if(active){setMusicOpen(false);play();}
   }
   return <section className="epp-match-promo" aria-label="Gündemdeki maç tanıtımı">
     <div className="epp-promo-top"><span><img src="/epp-logo.svg" alt=""/> EPP MATCHDAY</span><span>MAÇ TANITIMI · 00:18</span></div>
@@ -179,6 +181,16 @@ export default function MatchPromo({match,session,active=true,onDetails}){
       <div className="epp-promo-progress" role="progressbar" aria-label="Tanıtım ilerlemesi" aria-valuemin={0} aria-valuemax={duration} aria-valuenow={Math.floor(elapsed)}><span ref={progressRef}/></div>
       <span className="epp-promo-clock">00:{String(elapsed).padStart(2,'0')} / 00:18</span>
       <button type="button" onClick={onDetails}>Maç detayları</button>
+    </div>
+    <div className="epp-promo-music">
+      <div className="epp-promo-music-row">
+        <div><strong>♫ E-Type – Campione 2000</strong><small>Maç müziği · 01:24–01:42 · Resmî YouTube videosu</small></div>
+        <button type="button" aria-expanded={musicOpen} disabled={!active||loading} onClick={()=>{if(!musicOpen)pause();setMusicOpen(v=>!v);}}>{musicOpen?'Müzik oynatıcısını kapat':'Müziği dinle'}</button>
+      </div>
+      {musicOpen && active && <div className="epp-promo-music-video">
+        <iframe title="E-Type – Campione 2000 (01:24–01:42)" src="https://www.youtube-nocookie.com/embed/lETNZ-eIaFM?start=84&end=102&playsinline=1&rel=0" allow="encrypted-media; picture-in-picture; fullscreen" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen/>
+        <a href="https://www.youtube.com/watch?v=lETNZ-eIaFM&t=84s" target="_blank" rel="noopener noreferrer">YouTube'da 01:24'ten itibaren aç</a>
+      </div>}
     </div>
   </section>;
 }
