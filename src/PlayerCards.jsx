@@ -119,7 +119,7 @@ export default function PlayerCards({ players, jerseys, periodId, periodName, se
           <div className="epp-score-block epp-position-block epp-position-scores">
             <strong className="epp-position-title">MEVKİ/{primaryName ? primaryName.toLocaleUpperCase('tr-TR') : '—'}</strong>
             <dl className="epp-position-score-list">
-              {[['DF','DFS-PUANI'],['FV','HÜC-PUANI'],['OS','ORT-PUAN'],['KL','KLC-PUAN']].map(([code,label]) => (
+              {[['DF','DFS'],['FV','HÜC'],['OS','ORT'],['KL','KLC']].map(([code,label]) => (
                 <div key={code} className={primary?.code === code ? 'epp-position-best' : undefined}>
                   <dt>{label}</dt>
                   <dd>{score(positionScores.find(p => p.code === code)?.fit)}</dd>

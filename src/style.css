@@ -733,3 +733,9 @@ body {
 .epp-stat-grid {padding:3px 0 5px;}
 .epp-stat-grid b {line-height:1.15;}
 .epp-card-season {padding-top:6px;}
+
+/* Mevki kısaltmaları ile puanları bitişik, hizalı göster */
+.epp-position-score-list {justify-content:center;}
+.epp-position-score-list>div {display:grid;grid-template-columns:3ch max-content;justify-content:start;column-gap:5px;align-items:baseline;}
+.epp-position-score-list dt {font-size:clamp(10px,1.4vw,12px);}
+.epp-position-score-list dd {margin:0;text-align:right;}
