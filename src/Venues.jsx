@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
+import MatchWeather from './MatchWeather';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
@@ -14,7 +15,8 @@ const emptyForm = {
 export default function Venues({ session, isAdmin = false }) {
   const formRef = useRef(null);
   const [venues, setVenues] = useState([]);
-  const [currentVenueId, setCurrentVenueId] = useState(null);
+  const [currentMatch, setCurrentMatch] = useState(null);
+  const currentVenueId = currentMatch?.venue_id;
   const [form, setForm] = useState({ ...emptyForm });
   const [editingVenue, setEditingVenue] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -32,13 +34,13 @@ export default function Venues({ session, isAdmin = false }) {
     return data || [];
   }
 
-  async function fetchCurrentVenueId() {
+  async function fetchCurrentMatch() {
     const today = new Intl.DateTimeFormat('sv-SE', {
       timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit'
     }).format(new Date());
     const { data, error } = await supabase
       .from('matches')
-      .select('venue_id')
+      .select('venue_id, match_date, start_time')
       .eq('league_id', LEAGUE_ID)
       .eq('status', 'planned')
       .gte('match_date', today)
@@ -48,13 +50,13 @@ export default function Venues({ session, isAdmin = false }) {
       .limit(1)
       .maybeSingle();
     if (error) throw error;
-    return data?.venue_id || null;
+    return data || null;
   }
 
   async function fetchVenueData() {
     const [list, current] = await Promise.all([
       fetchVenues(),
-      fetchCurrentVenueId().catch(() => null)
+      fetchCurrentMatch().catch(() => null)
     ]);
     return { list, current };
   }
@@ -62,14 +64,14 @@ export default function Venues({ session, isAdmin = false }) {
   async function loadVenues() {
     const { list, current } = await fetchVenueData();
     setVenues(list);
-    setCurrentVenueId(current);
+    setCurrentMatch(current);
   }
 
   useEffect(() => {
     let cancelled = false;
 
     setVenues([]);
-    setCurrentVenueId(null);
+    setCurrentMatch(null);
     setForm({ ...emptyForm });
     setEditingVenue(null);
     setMessage('');
@@ -85,7 +87,7 @@ export default function Venues({ session, isAdmin = false }) {
 
         if (!cancelled) {
           setVenues(list);
-          setCurrentVenueId(current);
+          setCurrentMatch(current);
         }
       } catch (error) {
         if (!cancelled) {
@@ -481,6 +483,10 @@ export default function Venues({ session, isAdmin = false }) {
                     ? 'Hava durumu altyapısı hazır'
                     : 'Koordinat bilgisi eksik'}
                 </p>
+
+                {venue.id === currentVenueId && (
+                  <MatchWeather matchDate={currentMatch.match_date} startTime={currentMatch.start_time} latitude={venue.latitude} longitude={venue.longitude}/>
+                )}
 
                 {mapUrl && (
                   <p>

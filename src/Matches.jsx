@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
+import MatchWeather from './MatchWeather';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
@@ -72,8 +73,6 @@ export default function Matches({
   const [editingMatch, setEditingMatch] = useState(null);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
-  const [weather, setWeather] = useState({});
-  const [weatherLoading, setWeatherLoading] = useState({});
   const [expandedMatch, setExpandedMatch] = useState(null);
   const [matchDetails, setMatchDetails] = useState(null);
 
@@ -137,8 +136,6 @@ export default function Matches({
     setPlayers([]);
     setVenues([]);
     setPeriods([]);
-    setWeather({});
-    setWeatherLoading({});
     setExpandedMatch(null);
     setMatchDetails(null);
     setEditingMatch(null);
@@ -498,7 +495,6 @@ export default function Matches({
       resetForm();
       setExpandedMatch(null);
       setMatchDetails(null);
-      setWeather({});
       setMessage('Maç bilgileri başarıyla kaydedildi.');
       await refresh();
     } catch (error) {
@@ -560,107 +556,6 @@ export default function Matches({
       setMessage(error.message);
     } finally {
       setLoading(false);
-    }
-  }
-
-  async function loadWeather(match) {
-    const venue = match.venues;
-
-    if (
-      venue?.latitude == null ||
-      venue?.longitude == null
-    ) {
-      setMessage(
-        'Hava tahmini için sahanın koordinatları gerekli.'
-      );
-      return;
-    }
-
-    setWeatherLoading(previous => ({
-      ...previous,
-      [match.id]: true
-    }));
-
-    try {
-      const params = new URLSearchParams({
-        latitude: venue.latitude,
-        longitude: venue.longitude,
-        hourly:
-          'temperature_2m,precipitation_probability,' +
-          'precipitation,wind_speed_10m,weather_code',
-        timezone: 'Europe/Istanbul',
-        forecast_days: '16'
-      });
-
-      const response = await fetch(
-        `https://api.open-meteo.com/v1/forecast?${params}`
-      );
-
-      if (!response.ok) {
-        throw new Error('Hava durumu servisine ulaşılamadı.');
-      }
-
-      const data = await response.json();
-
-      const target =
-        `${match.match_date}T${match.start_time.slice(0, 2)}:00`;
-
-      const index = data.hourly?.time?.indexOf(target) ?? -1;
-
-      if (index < 0) {
-        throw new Error(
-          'Bu maç tarihi için tahmin henüz mevcut değil.'
-        );
-      }
-
-      const codes = {
-        0: 'Açık',
-        1: 'Az bulutlu',
-        2: 'Parçalı bulutlu',
-        3: 'Kapalı',
-        45: 'Sisli',
-        48: 'Yoğun sis',
-        51: 'Hafif çisenti',
-        53: 'Çisenti',
-        55: 'Yoğun çisenti',
-        61: 'Hafif yağmur',
-        63: 'Yağmur',
-        65: 'Kuvvetli yağmur',
-        71: 'Hafif kar',
-        73: 'Kar',
-        75: 'Kuvvetli kar',
-        80: 'Sağanak',
-        81: 'Sağanak yağış',
-        82: 'Kuvvetli sağanak',
-        95: 'Gök gürültülü fırtına'
-      };
-
-      setWeather(previous => ({
-        ...previous,
-        [match.id]: {
-          description:
-            codes[data.hourly.weather_code[index]] ||
-            'Değişken hava',
-          temperature:
-            data.hourly.temperature_2m[index],
-          rain:
-            data.hourly.precipitation_probability[index],
-          precipitation:
-            data.hourly.precipitation[index],
-          wind:
-            data.hourly.wind_speed_10m[index]
-        }
-      }));
-    } catch (error) {
-      setWeather(previous => ({
-        ...previous,
-        [match.id]: { error: error.message }
-      }));
-    } finally {
-      setWeatherLoading(previous => ({
-        ...previous,
-        [match.id]: false
-      }));
     }
   }
 
@@ -1061,6 +956,8 @@ export default function Matches({
               </p>
             )}
 
+            {match.status === 'planned' && <MatchWeather matchDate={match.match_date} startTime={match.start_time} latitude={match.venues?.latitude} longitude={match.venues?.longitude}/>}
+
             <div className="actions">
               <button
                 type="button"
@@ -1095,15 +992,7 @@ export default function Matches({
                 </>
               )}
 
-              <button
-                type="button"
-                onClick={() => loadWeather(match)}
-                disabled={weatherLoading[match.id]}
-              >
-                {weatherLoading[match.id]
-                  ? 'Tahmin alınıyor…'
-                  : 'Hava durumu'}
-              </button>
+
             </div>
 
             {expandedMatch === match.id && matchDetails && (
@@ -1156,43 +1045,6 @@ export default function Matches({
               </div>
             )}
 
-            {weather[match.id] && (
-              <div className="notice">
-                {weather[match.id].error ? (
-                  <p>{weather[match.id].error}</p>
-                ) : (
-                  <>
-                    <strong>
-                      {weather[match.id].description}
-                    </strong>
-
-                    <p>
-                      Sıcaklık: {
-                        weather[match.id].temperature
-                      } °C
-                    </p>
-
-                    <p>
-                      Yağış ihtimali: {
-                        weather[match.id].rain ?? 'Bilinmiyor'
-                      }%
-                    </p>
-
-                    <p>
-                      Yağış miktarı: {
-                        weather[match.id].precipitation
-                      } mm
-                    </p>
-
-                    <p>
-                      Rüzgâr: {
-                        weather[match.id].wind
-                      } km/sa
-                    </p>
-                  </>
-                )}
-              </div>
-            )}
           </article>
         ))}
       </div>
