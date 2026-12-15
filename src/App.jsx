@@ -23,7 +23,7 @@ import Ratings from './Ratings';
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.2';
+const APP_VERSION = '2.3';
 
 const sections = [
   'Ana Sayfa',
@@ -117,6 +117,7 @@ export default function App() {
     useState(false);
 
   const [message, setMessage] = useState('');
+  const [onlineCount, setOnlineCount] = useState(null);
 
   useEffect(() => {
     if (!supabase) {
@@ -263,6 +264,40 @@ export default function App() {
       cancelled = true;
     };
   }, [session?.user?.id, fetchAccount]);
+
+  useEffect(() => {
+    setOnlineCount(null);
+    if (!supabase || !session?.user?.id || accountLoading || !account.isMember) return;
+
+    let cancelled = false;
+    let inFlight = false;
+
+    async function heartbeat() {
+      if (cancelled || inFlight || document.visibilityState === 'hidden') return;
+      inFlight = true;
+      try {
+        const { data, error } = await supabase.rpc('epp_online_heartbeat', {
+          p_league_id: LEAGUE_ID
+        });
+        if (cancelled) return;
+        if (error) throw error;
+        setOnlineCount(account.isAdmin && typeof data === 'number' ? data : null);
+      } catch {
+        if (!cancelled) setOnlineCount(null);
+      } finally {
+        inFlight = false;
+      }
+    }
+
+    heartbeat();
+    const timer = window.setInterval(heartbeat, 45000);
+    document.addEventListener('visibilitychange', heartbeat);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', heartbeat);
+    };
+  }, [session?.user?.id, account.isMember, account.isAdmin, accountLoading]);
 
   const fetchHomeData = useCallback(
     async () => {
@@ -1030,7 +1065,11 @@ export default function App() {
 
       {session && account.isAdmin && !accountLoading && (
         <div style={{ textAlign: 'right', fontSize: '11px', opacity: 0.7, padding: '4px 2px' }}>
-          Sürüm V{APP_VERSION}
+          <span title="Son iki dakikada aktif olan benzersiz lig üyeleri; yaklaşık 45 saniyede bir güncellenir">
+            <span aria-hidden="true" style={{ color: onlineCount === null ? 'inherit' : '#16803c' }}>●</span>
+            {' '}Çevrimiçi: {onlineCount === null ? '—' : onlineCount}
+          </span>
+          {'  ·  '}Sürüm V{APP_VERSION}
         </div>
       )}
 
