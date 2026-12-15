@@ -151,10 +151,19 @@ export default function Players({ session, isAdmin = false }) {
 
     if (!session || !isAdmin || loading) return;
 
-    if (!firstName.trim() || !lastName.trim()) {
+    if (!firstName.trim() || (!lastName.trim() && (!editingPlayer || editingPlayer.last_name?.trim()))) {
       setMessage('Ad ve soyad zorunludur.');
       return;
     }
+
+    if (editingPlayer && isGuest && !editingPlayer.is_guest && editingPlayer.auth_user_id) {
+      setMessage('Hesabı eşleştirilmiş oyuncu misafire dönüştürülemez.');
+      return;
+    }
+
+    if (editingPlayer && isGuest !== editingPlayer.is_guest && !window.confirm(
+      isGuest ? 'Oyuncu misafir olarak işaretlensin mi? Mevcut kayıtları korunur.' : 'Oyuncu normal oyuncu olarak işaretlensin mi?'
+    )) return;
 
     setLoading(true);
     setMessage('');
@@ -166,18 +175,20 @@ export default function Players({ session, isAdmin = false }) {
       };
 
       if (editingPlayer) {
-        const { data, error } = await supabase
+        let query = supabase
           .from('players')
-          .update(payload)
+          .update({ ...payload, is_guest: isGuest })
           .eq('id', editingPlayer.id)
-          .eq('league_id', LEAGUE_ID)
-          .select('id')
-          .single();
+          .eq('league_id', LEAGUE_ID);
+        if (isGuest && !editingPlayer.is_guest) {
+          query = query.is('auth_user_id', null);
+        }
+        const { data, error } = await query.select('id').maybeSingle();
 
         if (error) throw error;
-        if (!data) throw new Error('Oyuncu güncellenemedi.');
+        if (!data) throw new Error('Oyuncu güncellenemedi. Hesap bağlantısını ve yetkini kontrol et.');
 
-        setMessage('Oyuncu bilgileri güncellendi.');
+        setMessage(isGuest !== editingPlayer.is_guest ? (isGuest ? 'Oyuncu misafire dönüştürüldü.' : 'Oyuncu normal oyuncuya dönüştürüldü.') : 'Oyuncu bilgileri güncellendi.');
       } else {
         const { error } = await supabase
           .from('players')
@@ -352,19 +363,23 @@ export default function Players({ session, isAdmin = false }) {
             <input
               value={lastName}
               onChange={e => setLastName(e.target.value)}
-              required
+              required={!editingPlayer || Boolean(editingPlayer.last_name?.trim())}
             />
           </label>
 
-          {!editingPlayer && (
-            <label>
-              <input
-                type="checkbox"
-                checked={isGuest}
-                onChange={e => setIsGuest(e.target.checked)}
-              />
-              Misafir oyuncu
-            </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={isGuest}
+              disabled={loading || Boolean(editingPlayer?.auth_user_id && !editingPlayer.is_guest)}
+              onChange={e => setIsGuest(e.target.checked)}
+            />
+            Misafir oyuncu
+          </label>
+          {editingPlayer?.auth_user_id && !editingPlayer.is_guest ? (
+            <p className="muted">Hesabı eşleştirilmiş oyuncu misafire dönüştürülemez.</p>
+          ) : editingPlayer && (
+            <p className="muted">İşareti değiştirerek normal ve misafir oyuncu arasında geçiş yapabilirsin. Geçmiş kayıtlar silinmez.</p>
           )}
 
           <button
