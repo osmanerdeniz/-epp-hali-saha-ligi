@@ -4,21 +4,25 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#10291f" />
+    <link rel="preload" as="image" href="/epp-stadium.webp" fetchpriority="high" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/epp-logo.svg" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>EPP Halı Saha Ligi</title>
     <style>
-      html{background:#08291e;color-scheme:dark}
-      body{margin:0}
-      #epp-startup{min-height:100vh;box-sizing:border-box;background:linear-gradient(180deg,#042a23,#13391e);color:#fff;font-family:system-ui,-apple-system,sans-serif}
-      #epp-startup header{display:flex;align-items:center;gap:10px;padding:12px 18px;background:#042a23;border-bottom:1px solid #4b8a7a}
-      #epp-startup header img{width:42px;height:42px;object-fit:contain}
-      #epp-startup header strong{font-size:16px;display:block}
-      #epp-startup header small{font-size:11px}
-      #epp-startup main{text-align:center;padding:24px 16px}
+      html{background:#13391e;color-scheme:dark}
+      body{margin:0;min-height:100vh;position:relative;isolation:isolate;background:#13391e}
+      body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-color:#13391e;background-image:linear-gradient(180deg,rgba(2,21,30,.20),rgba(3,23,12,.16) 60%,rgba(3,24,12,.38)),url('/epp-stadium.webp');background-size:cover,cover;background-position:center,center;background-repeat:no-repeat}
+      @media(max-width:720px),(max-width:950px) and (pointer:coarse){body::before{height:100vh;height:100svh;background-image:linear-gradient(180deg,rgba(2,21,30,.22),rgba(3,23,12,.12) 65%,rgba(3,24,12,.25)),url('/epp-stadium.webp');background-position:center,center 53%}}
+      #epp-startup{min-height:100vh;box-sizing:border-box;background:transparent;color:#fff;font-family:system-ui,-apple-system,sans-serif}
+      #epp-startup header{display:flex;align-items:center;gap:12px;padding:10px clamp(14px,3vw,48px);min-height:68px;box-sizing:border-box;background:rgba(3,35,28,.74);border-bottom:1px solid #4b8a7a}
+      #epp-startup header img{width:58px;height:58px;object-fit:contain}
+      #epp-startup header strong{font-size:clamp(15px,2vw,26px);display:block;font-style:italic;font-weight:850}
+      #epp-startup header small{font-size:clamp(10px,1.2vw,14px);font-style:italic}
+      #epp-startup main{text-align:center;padding:24px 16px;text-shadow:0 2px 5px #001b25}
       #epp-startup h1{font-size:clamp(27px,5vw,46px);margin:12px 0}
       #epp-startup p{font-size:14px}
+      @media(max-width:720px),(max-width:950px) and (pointer:coarse){#epp-startup header{min-height:48px;padding:5px 10px;gap:7px}#epp-startup header img{width:37px;height:37px}#epp-startup header strong{font-size:clamp(12px,3.3vw,16px)}#epp-startup header small{font-size:10px}}
     </style>
   </head>
   <body>
