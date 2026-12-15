@@ -1439,3 +1439,19 @@ footer {margin-top:36px;padding-block:14px;}
  .epp-promo-top {padding:7px 9px;font-size:9px;}
 }
 @media(prefers-reduced-motion:reduce){.epp-promo-screen.is-playing .epp-promo-scene{animation:none;}}
+
+
+/* V2.28 — stable pre-mounted scenes, compositor transitions, lightweight pitch. */
+.epp-promo-smooth {contain:layout paint;isolation:isolate;}
+.epp-promo-smooth .epp-promo-deck {display:grid;width:100%;min-width:0;align-self:stretch;align-items:stretch;}
+.epp-promo-smooth .epp-promo-frame {grid-area:1/1;display:flex;align-items:center;justify-content:center;min-width:0;opacity:0;visibility:hidden;pointer-events:none;transform:translate3d(0,6px,0);transition:opacity 320ms ease,transform 320ms ease,visibility 0s linear 320ms;}
+.epp-promo-smooth .epp-promo-frame.is-visible {opacity:1;visibility:visible;transform:translate3d(0,0,0);transition:opacity 320ms ease,transform 320ms ease,visibility 0s;z-index:1;}
+.epp-promo-smooth .epp-promo-scene {animation:none;}
+.epp-promo-smooth .epp-promo-pitch {background:repeating-linear-gradient(0deg,#347c2e 0 12.5%,#2d7128 12.5% 25%);box-shadow:0 2px 6px #0005;}
+.epp-promo-smooth .epp-promo-crest,.epp-promo-smooth .epp-promo-shirt,.epp-promo-smooth .epp-promo-opening img {filter:none;}
+.epp-promo-smooth .epp-promo-player span {box-shadow:none;}
+.epp-promo-smooth .epp-promo-opening h3,.epp-promo-smooth .epp-promo-final h3 {text-shadow:0 2px 5px #0009;}
+.epp-promo-progress>span {width:100%;transform:scaleX(0);transform-origin:left center;will-change:transform;}
+@media(prefers-reduced-motion:reduce){
+ .epp-promo-smooth .epp-promo-frame,.epp-promo-smooth .epp-promo-frame.is-visible {transition:none;transform:none;}
+}
