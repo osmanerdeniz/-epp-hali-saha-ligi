@@ -40,7 +40,9 @@ function formatDate(value) {
 
 export default function WeeklyPolls({
   session,
-  isAdmin = false
+  isAdmin = false,
+  onManageMatches,
+  onManagePlayers
 }) {
   const [polls, setPolls] = useState([]);
   const [responses, setResponses] = useState([]);
@@ -91,7 +93,7 @@ export default function WeeklyPolls({
       supabase
         .from('leagues')
         .select(
-          'weekly_player_limit, weekly_poll_day, weekly_poll_time, attendance_bonus_points'
+          'weekly_player_limit, minimum_match_players, weekly_poll_day, weekly_poll_time, attendance_bonus_points'
         )
         .eq('id', LEAGUE_ID)
         .single(),
@@ -342,6 +344,30 @@ export default function WeeklyPolls({
     (poll.match_id
       ? linkedMatch?.status === 'planned' && Number.isFinite(matchStartsAt) && clock < matchStartsAt
       : isOpen && Date.parse(localToday) < Date.parse(poll.week_start) + 7 * 86400000));
+  const minimumMatch = Math.min(Number(league?.minimum_match_players ?? 12), Number(poll?.player_limit ?? 16));
+  const reducedApproved = poll?.status === 'closed' && poll.reduced_match_count != null && Number(poll.reduced_match_count) === accepted.length;
+  const canDecideReduced = Boolean(isAdmin && league && canManageResponses && linkedMatch && remaining > 0);
+  const canExtend = Boolean(canDecideReduced && (poll.status === 'closed' || (poll.closes_at && Date.parse(poll.closes_at) < matchStartsAt)));
+  async function confirmReducedMatch() {
+    if (!canDecideReduced || accepted.length < minimumMatch || loading || !window.confirm(accepted.length + ' kişiyle maç onaylansın ve oyuncuların anket cevapları kapatılsın mı?')) return;
+    setLoading(true); setMessage('');
+    try {
+      checkResult(await supabase.rpc('admin_confirm_reduced_match', { p_poll_id: poll.id, p_expected_count: accepted.length }));
+      await refresh(); await refreshDetails(poll.id);
+      setMessage('Alternatif maç onaylandı. Kadro ve ücret bilgilerini Maç Yönetimi bölümünden kontrol edin.');
+    } catch (error) { setMessage('Maç onayı kaydedilemedi: ' + error.message); }
+    finally { setLoading(false); }
+  }
+  async function extendPoll() {
+    if (!canExtend || loading || !window.confirm('Anket maç başlangıcına kadar yeniden açık kalsın mı? Mevcut cevaplar korunacak, alternatif maç onayı kaldırılacak.')) return;
+    setLoading(true); setMessage('');
+    try {
+      checkResult(await supabase.from('weekly_polls').update({status:'open',closes_at:new Date(matchStartsAt).toISOString(),reduced_match_count:null}).eq('id',poll.id).eq('league_id',LEAGUE_ID).eq('status',poll.status).select('id').single());
+      await refresh(); await refreshDetails(poll.id);
+      setMessage('Anket maç başlangıcına kadar açıldı.');
+    } catch(error) { setMessage('Anket uzatılamadı: ' + error.message); }
+    finally { setLoading(false); }
+  }
   const manualPlayers = players.filter(player => player.is_active && !player.is_guest)
     .sort((a,b) => (a.first_name + ' ' + a.last_name).localeCompare(b.first_name + ' ' + b.last_name,'tr'));
   const manualCurrent = responses.find(item => item.player_id === manualPlayer);
@@ -515,6 +541,7 @@ export default function WeeklyPolls({
             match_id: adminForm.match_id || null,
             season_id: adminForm.season_id || null,
             status: adminForm.status,
+            ...(adminForm.status !== 'closed' || (adminForm.match_id || null) !== poll.match_id || limit !== poll.player_limit ? { reduced_match_count: null } : {}),
             cancellation_reason:
               adminForm.status === 'cancelled'
                 ? adminForm.cancellation_reason
@@ -737,7 +764,26 @@ export default function WeeklyPolls({
                 max={poll.player_limit}
               />
 
-              {poll.status === 'cancelled' && (
+              {poll.status === 'closed' && poll.reduced_match_count != null && (
+                 <div className="notice" role="status">{reducedApproved ? 'Alternatif maç onaylandı: ' + accepted.length + ' oyuncu.' : 'Onay sonrası katılım değişti; yönetici kararı yeniden kontrol edilmeli.'}</div>
+               )}
+               {canDecideReduced && (
+                 <section className="panel">
+                   <h3>Eksik katılım kararı</h3>
+                   <p>Hedef: {poll.player_limit} · Minimum: {minimumMatch} · Katılan: {accepted.length} · Eksik: {remaining}</p>
+                   <p className="muted">{accepted.length >= minimumMatch ? (Math.floor(accepted.length/2) + "'e " + Math.floor(accepted.length/2) + (accepted.length%2 ? ' + 1 dönüşümlü oyuncu' : '') + ' oynanabilir. Saha uygunluğunu kontrol edin.') : 'Minimum katılım henüz sağlanmadı. Oyuncu arayın, anketi uzatın veya iptal/erteleme kararı verin.'}</p>
+                   <div className="actions">
+                     <button type="button" className="primary" disabled={loading || accepted.length < minimumMatch || reducedApproved} onClick={confirmReducedMatch}>{accepted.length} kişiyle maçı onayla</button>
+                     <button type="button" disabled={loading || !canExtend} onClick={extendPoll}>Anketi maç saatine kadar uzat</button>
+                     {onManagePlayers && <button type="button" onClick={onManagePlayers}>Misafir oyuncu kaydı</button>}
+                     {onManageMatches && <button type="button" onClick={onManageMatches}>Kadro, ücret veya erteleme</button>}
+                     <button type="button" className="danger" disabled={loading} onClick={() => {startEditing();setAdminForm(previous=>({...previous,status:'cancelled',cancellation_reason:'insufficient_players'}));}}>Yetersiz katılımla anketi iptal et</button>
+                   </div>
+                   <small>Anket iptali ve maç kaydı ayrı işlemlerdir. Maçın durumunu Maç Yönetimi bölümünden de kontrol edin.</small>
+                 </section>
+               )}
+
+               {poll.status === 'cancelled' && (
                 <div className="notice warning">
                   İptal nedeni:
                   {' '}
