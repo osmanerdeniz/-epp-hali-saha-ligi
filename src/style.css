@@ -1131,3 +1131,24 @@ footer {margin-top:36px;padding-block:14px;}
   .stadium-subpage main .epp-profile-dialog {max-width:calc(100% - 20px);}
   .stadium-subpage main .epp-profile-dialog select {font-size:16px;}
 }
+
+
+/* V2.19 — native-like horizontal drag. Only clip content during a gesture. */
+.epp-page-viewport {position:relative;min-width:0;}
+.epp-page-viewport.epp-is-sliding {overflow:hidden;overflow:clip;isolation:isolate;}
+.epp-page-pane {min-width:0;position:relative;}
+.epp-is-sliding .epp-page-pane.is-current {
+  transform:translate3d(var(--epp-slide-x,0px),0,0);will-change:transform;
+}
+.epp-is-sliding .epp-page-pane.is-preview {
+  position:absolute;top:var(--epp-preview-top,0px);left:0;width:100%;min-height:100%;
+  transform:translate3d(calc(var(--epp-slide-x,0px) + var(--epp-slide-side,100%)),0,0);
+  will-change:transform;pointer-events:none;user-select:none;
+}
+.epp-page-viewport.epp-is-settling .epp-page-pane {
+  transition:transform 220ms cubic-bezier(.22,.75,.28,1);
+}
+.epp-is-sliding .epp-page-pane.is-current {user-select:none;}
+@media(prefers-reduced-motion:reduce) {
+  .epp-page-viewport.epp-is-settling .epp-page-pane {transition:none;}
+}
