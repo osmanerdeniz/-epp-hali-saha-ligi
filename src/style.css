@@ -739,3 +739,16 @@ body {
 .epp-position-score-list>div {display:grid;grid-template-columns:3ch max-content;justify-content:start;column-gap:5px;align-items:baseline;}
 .epp-position-score-list dt {font-size:clamp(10px,1.4vw,12px);}
 .epp-position-score-list dd {margin:0;text-align:right;}
+
+/* Başlangıç değerlendirmesi: tamamlanan oyuncular seçilemez, açıklama gösterilir. */
+.rating-player-picker {display:grid;gap:6px;margin:8px 0;min-width:0;}
+.rating-picker-label {font-weight:600;}
+.rating-picker-trigger {display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;width:100%;}
+.rating-picker-menu {border:1px solid var(--border);border-radius:9px;overflow:hidden;background:var(--surface);}
+.rating-picker-message:not(:empty) {padding:8px 10px;background:#303a49;color:#f5e6b8;font-size:13px;font-weight:600;}
+.rating-picker-options {max-height:280px;overflow-y:auto;}
+.rating-picker-options button {display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:0;border-bottom:1px solid var(--border);border-radius:0;text-align:left;padding:9px 10px;}
+.rating-picker-options button:last-child {border-bottom:0;}
+.rating-picker-options .rating-picker-rated,.rating-picker-options .rating-picker-rated:hover:not(:disabled) {background:#202834;color:#9ba3ae;font-weight:800;cursor:not-allowed;}
+.rating-picker-rated small {font-size:11px;font-weight:600;white-space:nowrap;color:#9ba3ae;}
+.rating-picker-option[aria-pressed=true] {outline:2px solid var(--green);outline-offset:-2px;}

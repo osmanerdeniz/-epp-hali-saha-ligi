@@ -44,6 +44,48 @@ function RatingSelect({ value, onChange, label, optional = false }) {
   );
 }
 
+function InitialPlayerPicker({ players, ratedIds, selected, onSelect, disabled }) {
+  const [open, setOpen] = useState(false);
+  const [notice, setNotice] = useState('');
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(''), 3500);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  const chosen = players.find(player => player.id === selected && !ratedIds.has(player.id));
+  return (
+    <div className="rating-player-picker">
+      <span className="rating-picker-label">Değerlendirilecek oyuncu</span>
+      <button type="button" className="rating-picker-trigger" aria-expanded={open} disabled={disabled}
+        onClick={() => { setOpen(value => !value); setNotice(''); }}>
+        <span>{chosen ? playerName(chosen) : 'Oyuncu seç'}</span><span aria-hidden="true">{open ? '▴' : '▾'}</span>
+      </button>
+      {open && (
+        <div className="rating-picker-menu">
+          <div role="status" aria-live="polite" className="rating-picker-message">{notice}</div>
+          <div className="rating-picker-options" role="group" aria-label="Oyuncular">
+            {players.map(player => {
+              const rated = ratedIds.has(player.id);
+              return (
+                <button key={player.id} type="button" className={rated ? 'rating-picker-rated' : 'rating-picker-option'}
+                  aria-disabled={rated || disabled} disabled={disabled}
+                  aria-pressed={!rated && player.id === selected}
+                  onClick={() => {
+                    if (disabled) return;
+                    if (rated) { setNotice(playerName(player) + ' — Bu oyuncuyu zaten puanladınız.'); return; }
+                    onSelect(player.id); setOpen(false); setNotice('');
+                  }}>
+                  <span>{playerName(player)}</span>{rated && <small>Puanlandı</small>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Ratings({ session, isMainAdmin = false }) {
   const [mode, setMode] = useState('initial');
   const [players, setPlayers] = useState([]);
@@ -89,13 +131,6 @@ export default function Ratings({ session, isMainAdmin = false }) {
         .eq('status', 'completed')
         .order('match_date', { ascending: false }),
 
-      supabase
-        .from('player_initial_ratings')
-        .select(
-          'id, rater_player_id, rated_player_id'
-        )
-        .eq('league_id', LEAGUE_ID),
-
       supabase.rpc('get_initial_rating_groups', {
         p_league_id: LEAGUE_ID
       }),
@@ -110,10 +145,18 @@ export default function Ratings({ session, isMainAdmin = false }) {
     const [
       playerData,
       matchData,
-      initialData,
       summaryData,
       leagueData
     ] = results.map(checkResult);
+
+    const currentRater = (playerData || []).find(player =>
+      player.auth_user_id === session?.user?.id && player.is_active && !player.is_guest
+    );
+    const initialData = currentRater ? checkResult(await supabase
+      .from('player_initial_ratings')
+      .select('id, rater_player_id, rated_player_id')
+      .eq('league_id', LEAGUE_ID)
+      .eq('rater_player_id', currentRater.id)) : [];
 
     return {
       players: playerData || [],
@@ -266,6 +309,8 @@ export default function Ratings({ session, isMainAdmin = false }) {
     vote => vote.rater_player_id === myPlayer?.id
   );
 
+  const ratedInitialIds = new Set(myInitialVotes.map(vote => vote.rated_player_id));
+
   const eligiblePlayers = players.filter(
     player =>
       player.id !== myPlayer?.id &&
@@ -275,9 +320,7 @@ export default function Ratings({ session, isMainAdmin = false }) {
 
   const availablePlayers = eligiblePlayers.filter(
     player =>
-      !myInitialVotes.some(
-        vote => vote.rated_player_id === player.id
-      )
+      !ratedInitialIds.has(player.id)
   );
 
   const myMatchAttendance = matchMembers.find(
@@ -401,6 +444,9 @@ export default function Ratings({ session, isMainAdmin = false }) {
           })
       );
 
+      setInitialVotes(previous => [...previous, {
+        rater_player_id: myPlayer.id, rated_player_id: selectedPlayer
+      }]);
       setSelectedPlayer('');
       setRatings({ ...emptyRatings });
 
@@ -597,7 +643,7 @@ export default function Ratings({ session, isMainAdmin = false }) {
 
                 {initialLocked ? (
                   <div className="notice">Başlangıç oylaması tamamlandı.</div>
-                ) : availablePlayers.length === 0 ? (
+                ) : eligiblePlayers.length === 0 ? (
                   <div className="empty">
                     Değerlendirebileceğin başka oyuncu
                     bulunmuyor.
@@ -605,38 +651,18 @@ export default function Ratings({ session, isMainAdmin = false }) {
                 ) : (
                   <form onSubmit={saveInitialRating}>
                     <fieldset disabled={loading}>
-                      <label>
-                        Değerlendirilecek oyuncu
+                      <InitialPlayerPicker players={eligiblePlayers} ratedIds={ratedInitialIds}
+                        selected={selectedPlayer} disabled={loading}
+                        onSelect={id => {
+                          if (ratedInitialIds.has(id)) return;
+                          setSelectedPlayer(id);
+                          setRatings({ ...emptyRatings });
+                        }}/>
 
-                        <select
-                          value={selectedPlayer}
-                          onChange={e => {
-                            setSelectedPlayer(
-                              e.target.value
-                            );
-                            setRatings({
-                              ...emptyRatings
-                            });
-                          }}
-                          required
-                        >
-                          <option value="">
-                            Oyuncu seç
-                          </option>
-
-                          {availablePlayers.map(
-                            player => (
-                              <option
-                                key={player.id}
-                                value={player.id}
-                              >
-                                {playerName(player)}
-                              </option>
-                            )
-                          )}
-                        </select>
-                      </label>
-
+                      {availablePlayers.length === 0 ? (
+                        <p className="notice">Tüm uygun oyuncuları değerlendirdin.</p>
+                      ) : (
+                        <>
                       {categories.map(category => (
                         <RatingSelect
                           key={category.key}
@@ -674,6 +700,7 @@ export default function Ratings({ session, isMainAdmin = false }) {
                         disabled={
                           loading ||
                           !selectedPlayer ||
+                          ratedInitialIds.has(selectedPlayer) ||
                           !allCategoriesFilled
                         }
                       >
@@ -681,6 +708,8 @@ export default function Ratings({ session, isMainAdmin = false }) {
                           ? 'Kaydediliyor…'
                           : 'Değerlendirmeyi kaydet'}
                       </button>
+                        </>
+                      )}
                     </fieldset>
                   </form>
                 )}
