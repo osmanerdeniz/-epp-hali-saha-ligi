@@ -24,7 +24,31 @@ import Ratings from './Ratings';
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.11';
+const APP_VERSION = '2.12';
+
+const homeIconPaths = {
+  home: <><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></>,
+  user: <><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2z"/></>,
+  field: <><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M12 4v16M2 8h4v8H2m20-8h-4v8h4"/><circle cx="12" cy="12" r="3"/></>,
+  calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></>,
+  users: <><circle cx="9" cy="7" r="3"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M17 4a3 3 0 0 1 0 6m1 4a5 5 0 0 1 4 5v2"/></>,
+  guest: <><circle cx="8" cy="6" r="3.5"/><path d="M2 21v-2a6 6 0 0 1 12 0v2m4-11v10m-5-5h10"/></>,
+  star: <path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3 1.2-6.9-5-4.9 6.9-1z"/>,
+  chart: <path d="M4 20v-4m5 4V11m5 9V7m5 13V3"/>,
+  trophy: <><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v3a4 4 0 0 0 5 4m9-7h4v3a4 4 0 0 1-5 4m-4 2v5m-5 2h10"/></>,
+  settings: <><circle cx="12" cy="12" r="3"/><path d="m9 3-1 3-3 1-2 4 2 2v3l4 3 3-1 3 1 4-3v-3l2-2-2-4-3-1-1-3z"/></>,
+  check: <><circle cx="12" cy="12" r="9"/><path d="m7 12 3 3 7-7"/></>,
+  clipboard: <><rect x="5" y="4" width="14" height="18" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="m8 11 1 1 2-2m2 1h3m-8 6 1 1 2-2m2 1h3"/></>,
+  clock: <><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></>,
+  refresh: <><path d="M20 7v5h-5M4 17v-5h5M5 8a8 8 0 0 1 14-2l1 6M4 12l1 6a8 8 0 0 0 14-2"/></>,
+  ball: <><circle cx="12" cy="12" r="10"/><path d="m12 7 5 4-2 6H9l-2-6zM12 7V2M17 11l5-2M15 17l3 3M9 17l-3 3M7 11 2 9"/></>,
+  coins: <><ellipse cx="8" cy="6" rx="6" ry="3"/><path d="M2 6v5c0 4 12 4 12 0V6M2 11v5c0 4 12 4 12 0v-5m1-1c6 0 9 2 7 5-1 2-5 3-8 2m8-3v4c0 2-4 4-9 3"/></>,
+  list: <path d="M8 5h13M8 12h13M8 19h13M3 5h1M3 12h1M3 19h1"/>
+};
+const navIconNames = {'Ana Sayfa':'home','Oyuncu Profil Kartı':'user','Sahalar':'field','Maçlar':'calendar','Katılım':'users','Değerlendirme':'star','Sıralamalar':'chart','Lig ve Sezon':'trophy'};
+function HomeIcon({name,className=''}) {
+  return <svg className={'home-icon '+className} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{homeIconPaths[name] || homeIconPaths.home}</svg>;
+}
 
 const sections = [
   'Ana Sayfa',
@@ -661,272 +685,71 @@ export default function App() {
     }
 
     return (
-      <>
-        <section className="panel">
-          <div className="panelhead">
-            <h2>
-              {league?.name ||
-                'EPP Halı Saha Ligi'}
-            </h2>
-
-            <button
-              type="button"
-              onClick={refreshHome}
-              disabled={homeLoading}
-            >
-              {homeLoading
-                ? 'Yenileniyor…'
-                : 'Yenile'}
-            </button>
+      <div className="stadium-dashboard">
+        <section className="panel home-season">
+          <HomeIcon name="trophy" className="home-card-icon"/>
+          <div className="home-card-content">
+            <div className="panelhead">
+              <h2>{league?.name || 'EPP Halı Saha Ligi'}</h2>
+              <button type="button" onClick={refreshHome} disabled={homeLoading}><HomeIcon name="refresh"/>{homeLoading ? 'Yenileniyor…' : 'Yenile'}</button>
+            </div>
+            <p className="home-welcome">{account.player && <>Hoş geldin, <strong>{account.player.first_name} {account.player.last_name}</strong></>} <span className="home-role">{account.isMainAdmin ? 'Ana yönetici' : account.isAdmin ? 'Yardımcı yönetici' : 'Lig oyuncusu'}</span></p>
+            {currentPeriod ? <>
+              <h3><HomeIcon name="calendar"/>{currentPeriod.name}</h3>
+              <div className="home-season-bottom">
+                <div className="home-inline-details"><span>Sezon durumu: {statusLabels[currentPeriod.status] || currentPeriod.status}</span><span>Başlangıç: {formatDate(currentPeriod.start_date)}</span><span>Bitiş: {formatDate(currentPeriod.end_date)}</span></div>
+                <button className="primary" type="button" onClick={()=>navigate(account.isAdmin ? 'admin:league' : 'Lig ve Sezon')}><HomeIcon name="settings"/>{account.isAdmin ? 'Lig ve sezon ayarları' : 'Sezon bilgileri'}</button>
+              </div>
+            </> : <><p>Henüz sezon oluşturulmadı.</p><button type="button" onClick={()=>navigate(account.isAdmin ? 'admin:league' : 'Lig ve Sezon')}>{account.isAdmin ? 'Lig ve sezon ayarları' : 'Sezon bilgileri'}</button></>}
           </div>
-
-          {account.player && (
-            <p>
-              Hoş geldin,
-              {' '}
-              <strong>
-                {account.player.first_name}
-                {' '}
-                {account.player.last_name}
-              </strong>
-            </p>
-          )}
-
-          <p className="muted">
-            {account.isMainAdmin
-              ? 'Ana yönetici'
-              : account.isAdmin
-                ? 'Yardımcı yönetici'
-                : 'Lig oyuncusu'}
-          </p>
-
-          {currentPeriod ? (
-            <>
-              <h3>{currentPeriod.name}</h3>
-
-              <p>
-                Sezon durumu:
-                {' '}
-                {statusLabels[
-                  currentPeriod.status
-                ] || currentPeriod.status}
-              </p>
-
-              <p>
-                Başlangıç:
-                {' '}
-                {formatDate(
-                  currentPeriod.start_date
-                )}
-              </p>
-
-              <p>
-                Bitiş:
-                {' '}
-                {formatDate(
-                  currentPeriod.end_date
-                )}
-              </p>
-            </>
-          ) : (
-            <p>
-              Henüz sezon oluşturulmadı.
-            </p>
-          )}
-
-          <button
-            type="button"
-            onClick={() =>
-              navigate(account.isAdmin ? 'admin:league' : 'Lig ve Sezon')
-            }
-          >
-            {account.isAdmin
-              ? 'Lig ve sezon ayarları'
-              : 'Sezon bilgileri'}
-          </button>
         </section>
 
-        <section className="panel">
-          <h2>Sıradaki maç</h2>
-
-          {nextMatch ? (
-            <>
-              <h3>
-                {nextMatch.venues?.name ||
-                  'Saha bilgisi yok'}
-              </h3>
-
-              <p>
-                Tarih:
-                {' '}
-                {formatDate(
-                  nextMatch.match_date
-                )}
-              </p>
-
-              <p>
-                Saat:
-                {' '}
-                {nextMatch.start_time?.slice(
-                  0,
-                  5
-                )}
-
-                {nextMatch.end_time
-                  ? ` - ${nextMatch.end_time.slice(0, 5)}`
-                  : ''}
-              </p>
-
-              <p>
-                {nextMatch.team_a_name}
-                {' — '}
-                {nextMatch.team_b_name}
-              </p>
-
-              <button
-                type="button"
-                onClick={() =>
-                  navigate('Maçlar')
-                }
-              >
-                Maç detayları
-              </button>
-            </>
-          ) : (
-            <p className="muted">
-              Henüz planlanmış yeni maç yok.
-            </p>
-          )}
-        </section>
-
-        {nextMatch && <MatchFee key={nextMatch.id} matchId={nextMatch.id} session={session} isAdmin={false} compact/>}
-        <div className="grid">
-          <article className="tile">
-            <span>Aktif oyuncular</span>
-            <b>{activePlayers.length}</b>
-            <small>Lig oyuncuları</small>
-
-            <button
-              type="button"
-              onClick={() =>
-                navigate('Oyuncu Profil Kartı')
-              }
-            >
-              Oyuncu profillerini gör
-            </button>
-          </article>
-
-          <article className="tile">
-            <span>Misafir oyuncular</span>
-            <b>{guestPlayers.length}</b>
-            <small>Aktif misafirler</small>
-          </article>
-
-          <article className="tile">
-            <span>Toplam maç</span>
-            <b>{matches.length}</b>
-            <small>Bütün maç kayıtları</small>
-          </article>
-
-          <article className="tile">
-            <span>Oynanan maçlar</span>
-            <b>{completedMatches.length}</b>
-            <small>Tamamlanan maçlar</small>
-          </article>
+        <div className="home-match-row">
+          <section className="panel home-next-match">
+            <HomeIcon name="ball" className="home-card-icon"/>
+            <div className="home-card-content">
+              <h2>Sıradaki maç</h2>
+              {nextMatch ? <>
+                <h3>{nextMatch.venues?.name || 'Saha bilgisi yok'}</h3>
+                <div className="home-inline-details"><span><HomeIcon name="calendar"/>Tarih: {formatDate(nextMatch.match_date)}</span><span><HomeIcon name="clock"/>Saat: {nextMatch.start_time?.slice(0,5)}{nextMatch.end_time ? ' - '+nextMatch.end_time.slice(0,5) : ''}</span></div>
+                <p>{nextMatch.team_a_name} — {nextMatch.team_b_name}</p>
+                <button type="button" onClick={()=>navigate('Maçlar')}><HomeIcon name="list"/>Maç detayları</button>
+              </> : <p className="muted">Henüz planlanmış yeni maç yok.</p>}
+            </div>
+          </section>
+          {nextMatch && <MatchFee key={nextMatch.id} matchId={nextMatch.id} session={session} isAdmin={false} compact/>}
         </div>
 
-        <section className="panel">
-          <h2>Haftalık katılım</h2>
+        <div className="home-stats">
+          {[
+            ['users','Aktif oyuncular',activePlayers.length,'Lig oyuncuları'],
+            ['guest','Misafir oyuncular',guestPlayers.length,'Aktif misafirler'],
+            ['calendar','Toplam maç',matches.length,'Bütün maç kayıtları'],
+            ['check','Oynanan maçlar',completedMatches.length,'Tamamlanan maçlar']
+          ].map(([icon,title,value,subtitle],i)=><article className="tile home-stat" key={title}>
+            <HomeIcon name={icon} className="home-card-icon"/>
+            <div className="home-card-content"><span>{title}</span><b>{value}</b><small>{subtitle}</small>{i===0 && <button type="button" onClick={()=>navigate('Oyuncu Profil Kartı')}>Oyuncu profillerini gör ›</button>}</div>
+          </article>)}
+        </div>
 
-          {latestPoll ? (
-            <>
-              <p>
-                Hafta:
-                {' '}
-                {formatDate(
-                  latestPoll.week_start
-                )}
-              </p>
-
-              <p>
-                Anket durumu:
-                {' '}
-                {statusLabels[
-                  latestPoll.status
-                ] || latestPoll.status}
-              </p>
-
-              <p>
-                Oyuncu kontenjanı:
-                {' '}
-                {latestPoll.player_limit}
-              </p>
-
-              <button
-                type="button"
-                className={
-                  currentPollOpen
-                    ? 'primary'
-                    : ''
-                }
-                onClick={() =>
-                  navigate('Katılım')
-                }
-              >
-                {currentPollOpen
-                  ? 'Katılım cevabını bildir'
-                  : 'Katılım anketlerini gör'}
-              </button>
-            </>
-          ) : (
-            <>
-              <p className="muted">
-                Henüz haftalık katılım
-                anketi oluşturulmadı.
-              </p>
-
-              <button
-                type="button"
-                onClick={() =>
-                  navigate('Katılım')
-                }
-              >
-                Katılım ekranı
-              </button>
-            </>
-          )}
-        </section>
-
-        <section className="panel">
-          <h2>Lig sıralamaları</h2>
-
-          <p className="muted">
-            Yetenek, performans, istikrar,
-            gol krallığı ve asist krallığı.
-          </p>
-
-          <div className="actions">
-            <button
-              type="button"
-              className="primary"
-              onClick={() =>
-                navigate('Sıralamalar')
-              }
-            >
-              Sıralamaları gör
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                navigate('Değerlendirme')
-              }
-            >
-              Oyuncu değerlendir
-            </button>
-          </div>
-        </section>
-      </>
+        <div className="home-bottom-row">
+          <section className="panel home-participation">
+            <HomeIcon name="clipboard" className="home-card-icon"/>
+            <div className="home-card-content"><h2>Haftalık katılım</h2>
+              {latestPoll ? <>
+                <div className="home-inline-details"><span>Hafta: {formatDate(latestPoll.week_start)}</span><span>Anket durumu: {statusLabels[latestPoll.status] || latestPoll.status}</span><span>Oyuncu kontenjanı: <strong>{latestPoll.player_limit}</strong></span></div>
+                <button type="button" className={currentPollOpen ? 'primary' : ''} onClick={()=>navigate('Katılım')}><HomeIcon name="check"/>{currentPollOpen ? 'Katılım cevabını bildir' : 'Katılım anketlerini gör'}</button>
+              </> : <><p className="muted">Henüz haftalık katılım anketi oluşturulmadı.</p><button type="button" onClick={()=>navigate('Katılım')}>Katılım ekranı</button></>}
+            </div>
+          </section>
+          <section className="panel home-rankings">
+            <HomeIcon name="trophy" className="home-card-icon"/>
+            <div className="home-card-content"><h2>Lig sıralamaları</h2><p className="muted">Yetenek, performans, istikrar, gol krallığı ve asist krallığı.</p>
+              <div className="actions"><button type="button" className="primary" onClick={()=>navigate('Sıralamalar')}><HomeIcon name="chart"/>Sıralamaları gör</button><button type="button" onClick={()=>navigate('Değerlendirme')}><HomeIcon name="star"/>Oyuncu değerlendir</button></div>
+            </div>
+          </section>
+        </div>
+      </div>
     );
   }
 
@@ -1050,7 +873,7 @@ export default function App() {
   }
 
   return (
-    <div className="shell">
+    <div className={section === 'Ana Sayfa' ? 'shell stadium-home' : 'shell'}>
       <header className="top">
         <img className="brandmark" src="/epp-logo.svg" alt="EPP Halı Saha Ligi arması" />
 
@@ -1102,13 +925,13 @@ export default function App() {
             }
             onClick={() => navigate(item)}
           >
-            {item}
+            {section === 'Ana Sayfa' && <HomeIcon name={navIconNames[item]}/>}{item}
           </button>
         ))}
 
         {session && account.isAdmin && !accountLoading && (
           <button type="button" className={inManagement ? 'active' : ''} aria-current={inManagement ? 'page' : undefined} onClick={() => navigate('Yönetim Paneli')}>
-            Yönetim Paneli
+            {section === 'Ana Sayfa' && <HomeIcon name="settings"/>}Yönetim Paneli
           </button>
         )}
 
@@ -1121,14 +944,14 @@ export default function App() {
           }
           onClick={() => navigate('Giriş')}
         >
-          {session
+          {section === 'Ana Sayfa' && <HomeIcon name="user"/>}{session
             ? 'Hesabım'
             : 'Giriş'}
         </button>
       </nav>
 
       {session && account.isAdmin && !accountLoading && (
-        <div style={{ textAlign: 'right', fontSize: '11px', opacity: 0.7, padding: '4px 2px' }}>
+        <div className="app-admin-status" style={{ textAlign: 'right', fontSize: '11px', opacity: 0.7, padding: '4px 2px' }}>
           <span title="Son iki dakikada aktif olan benzersiz lig üyeleri; yaklaşık 45 saniyede bir güncellenir">
             <span aria-hidden="true" style={{ color: onlineCount === null ? 'inherit' : '#16803c' }}>●</span>
             {' '}Çevrimiçi: {onlineCount === null ? '—' : onlineCount}
