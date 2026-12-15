@@ -1185,3 +1185,86 @@ footer {margin-top:36px;padding-block:14px;}
  .epp-formation-shirt {width:34px;height:30px;}
  .epp-formation-slot span {font-size:12px;}
 }
+
+
+/* V2.23 — match broadcast poster, not a plain list or flat pitch. */
+.epp-formation-poster {
+ position:relative;isolation:isolate;overflow:hidden;
+ padding:clamp(8px,1.5vw,20px) clamp(8px,2.3vw,30px) 20px;
+ border:1px solid #9eafb1;border-radius:9px;
+ background-image:radial-gradient(ellipse at 0 0,#e0f3ff98,transparent 20%),radial-gradient(ellipse at 100% 0,#e0f3ff98,transparent 20%),linear-gradient(180deg,#03101f9e,#041622a3 28%,#0c28166b 80%,#031409c9),url('/epp-stadium.webp');
+ background-position:center;background-size:cover;background-repeat:no-repeat;
+ box-shadow:0 10px 26px #00140e90,inset 0 0 30px #0012219e;
+}
+.epp-formation-poster-title {position:relative;text-align:center;color:#fff;margin:0 0 14px;}
+.epp-formation-poster-title h4 {
+ display:flex;align-items:center;justify-content:center;gap:clamp(5px,1.5vw,18px);
+ font-size:clamp(21px,4.3vw,48px);line-height:1.08;font-style:italic;font-weight:950;
+ letter-spacing:-.04em;margin:0;text-shadow:0 3px 4px #00111b;
+}
+.epp-formation-poster-title h4::before,.epp-formation-poster-title h4::after {
+ content:"";height:9px;flex:1;max-width:84px;
+ background:linear-gradient(90deg,#8b061900,#ea1e32);transform:skewX(-32deg);
+}
+.epp-formation-poster-title h4::after {transform:skewX(-32deg) rotate(180deg);}
+.epp-formation-poster-title p {font-size:clamp(10px,1.5vw,15px);font-style:italic;letter-spacing:.04em;margin:4px 0 0;color:#e8f2f4;}
+.epp-formation-poster .epp-formation-grid {gap:clamp(12px,2vw,26px);align-items:stretch;}
+.epp-formation-poster .epp-formation-team {display:flex;flex-direction:column;--team-dark:#670313;--team-light:#e9e9df;--team-mid:#af0c23;}
+.epp-formation-poster .epp-formation-team.team-b {--team-dark:#031841;--team-mid:#1649a1;}
+.epp-formation-banner {position:relative;display:flex;align-items:center;min-height:84px;margin-bottom:4px;}
+.epp-formation-crest {width:clamp(63px,9vw,110px);height:auto;flex:0 0 auto;position:relative;z-index:2;filter:drop-shadow(0 4px 3px #0009);}
+.epp-formation-poster .epp-formation-banner h4 {
+ flex:1;position:relative;isolation:isolate;align-self:center;
+ margin:0 0 0 -13px;padding:12px 10px 12px 22px;min-height:52px;
+ display:flex;align-items:center;justify-content:center;
+ border:0;border-radius:0;background:none;box-shadow:none;
+ text-transform:uppercase;font-style:italic;font-size:clamp(14px,2.4vw,27px);
+ line-height:1.06;font-weight:950;letter-spacing:-.025em;text-shadow:0 3px 3px #0008;
+}
+.epp-formation-banner h4::before {content:"";position:absolute;inset:0 6px;z-index:-1;transform:skewX(-13deg);border:1.5px solid #eef0eb;background:linear-gradient(110deg,var(--team-dark),var(--team-mid) 48%,var(--team-dark));box-shadow:inset 0 2px 3px #ffffff45,0 5px 8px #0006;}
+.epp-formation-poster .epp-formation-pitch {
+ flex:1;position:relative;isolation:isolate;min-height:390px;aspect-ratio:.92;
+ border:none;border-radius:0;overflow:visible;background:transparent;
+}
+.epp-formation-poster .epp-formation-pitch::before {
+ content:"";position:absolute;inset:0;z-index:-1;
+ background-image:linear-gradient(180deg,#06230326,#9dd5460e 48%,#011b02a6),repeating-linear-gradient(90deg,#102e103b 0 14%,#b6ef4514 14% 28%),url('/epp-grass.svg');
+ background-size:cover,cover,180px 180px;background-position:center;
+ clip-path:polygon(8% 3.3%,92% 3.3%,98% 98%,2% 98%);
+}
+.epp-formation-poster .epp-formation-lines {filter:drop-shadow(0 1px 1px #062c095e);}
+.epp-formation-poster .epp-formation-rows {min-height:390px;padding:clamp(20px,3vw,32px) 5% 12px;gap:2px;position:relative;}
+.epp-formation-poster .epp-formation-line {position:relative;gap:3px;}
+.epp-formation-poster .epp-formation-line:not(:last-child)::after {content:"";position:absolute;bottom:-1px;left:-2%;right:-2%;border-bottom:1px dashed #d9f3d68f;pointer-events:none;}
+.epp-formation-poster .epp-formation-position {
+ position:absolute;left:0;top:0;font-size:clamp(8px,1vw,12px);line-height:1.1;
+ background:linear-gradient(90deg,#081727eb,#133326cc);color:#fff;
+ padding:3px 5px;border-left:2px solid #e4efd8;font-weight:700;font-style:italic;z-index:2;pointer-events:none;
+}
+.epp-formation-poster .epp-formation-shirt {width:clamp(40px,6.4vw,74px);height:auto;filter:drop-shadow(0 4px 3px #061307ac);margin-bottom:-4px;z-index:1;}
+.epp-formation-poster .epp-formation-slot,
+.stadium-subpage main .epp-match-formation .epp-formation-poster button.epp-formation-slot {max-width:152px;gap:0;position:relative;justify-content:center;}
+.epp-formation-poster .epp-formation-slot .epp-formation-name {
+ position:relative;z-index:2;width:100%;padding:5px 3px;background:linear-gradient(180deg,var(--team-mid),var(--team-dark) 75%);
+ border:1.5px solid #f5f4e9;border-radius:9px;font-size:clamp(10px,1.36vw,15px);line-height:1.08;font-weight:800;
+ color:white;text-shadow:0 1px 2px #000;box-shadow:0 3px 6px #0007;overflow-wrap:anywhere;
+}
+.epp-formation-name b {display:block;margin:0!important;font:inherit!important;color:inherit!important;}
+.epp-formation-poster .epp-formation-system {
+ align-self:center;position:relative;isolation:isolate;
+ border:none;background:none;border-radius:0;padding:8px 23px;margin-top:8px;
+ font-size:clamp(14px,2.1vw,21px);font-weight:900;font-style:italic;text-shadow:0 2px 3px #000;
+}
+.epp-formation-system::before {content:"";position:absolute;inset:0;z-index:-1;border:1.5px solid #eef1eb;border-radius:7px;background:linear-gradient(180deg,var(--team-mid),var(--team-dark));transform:skewX(-13deg);box-shadow:0 4px 8px #0007;}
+@media(max-width:680px) {
+ .epp-formation-poster {padding:9px 7px 13px;}
+ .epp-formation-poster .epp-formation-grid {grid-template-columns:1fr;gap:22px;}
+ .epp-formation-banner {min-height:72px;}
+ .epp-formation-crest {width:69px;}
+ .epp-formation-poster .epp-formation-banner h4 {font-size:clamp(17px,5vw,24px);}
+ .epp-formation-poster .epp-formation-pitch {min-height:375px;aspect-ratio:.95;}
+ .epp-formation-poster .epp-formation-rows {min-height:375px;padding:25px 5% 12px;}
+ .epp-formation-poster .epp-formation-shirt {width:56px;}
+ .epp-formation-poster .epp-formation-slot .epp-formation-name {font-size:12px;}
+ .epp-formation-poster .epp-formation-position {font-size:10px;}
+}
