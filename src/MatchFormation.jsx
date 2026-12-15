@@ -41,6 +41,25 @@ function rowSizes(n,style) {
   const defense=Math.ceil((left-attack)/2);
   return [1,defense,left-attack-defense,attack].filter(Boolean);
 }
+function FormationPicker({team,style,onChange,disabled}) {
+  return <fieldset className="epp-pro-formation-picker">
+    <legend>Diziliş stili · {team} Takımı</legend>
+    <div className="epp-pro-options">
+      {formationOptions.map(option=><button key={option} type="button"
+        className={'epp-pro-option'+(style===option?' is-active':'')}
+        aria-pressed={style===option} disabled={disabled} onClick={()=>onChange(option)}>
+        <svg viewBox="0 0 48 34" aria-hidden="true">
+          <rect x="2" y="2" width="44" height="30" rx="2" fill="none" stroke="currentColor" opacity=".35"/>
+          <path d="M2 17H46M16 2V7H32V2M16 32V27H32V32" stroke="currentColor" fill="none" opacity=".3"/>
+          {option.split('-').map(Number).map((count,row)=>Array.from({length:count},(_,i)=>
+            <circle key={row+'-'+i} cx={5+38*(i+1)/(count+1)} cy={28-row*7.2} r="2" fill="currentColor"/>
+          ))}
+        </svg>
+        <span>{option}</span>
+      </button>)}
+    </div>
+  </fieldset>;
+}
 function Shirt({team}) {
   const uid=React.useId().replace(/:/g,'');
   const red=team==='A',body=uid+'body',sleeve=uid+'sleeve',shade=uid+'shade';
@@ -213,17 +232,13 @@ export default function MatchFormation({match,session,players=[],editable=false,
         <TeamCrest team={team} name={team==='A'?match.team_a_name:match.team_b_name}/>
         <h4>{(team==='A'?match.team_a_name:match.team_b_name)||(team+' Takımı')}</h4>
       </div>
-      {draft && ids.length===7 && <label className="epp-formation-style">Diziliş stili
-        <select value={style} disabled={saving} onChange={e=>{
-          const value=e.target.value;
-          if(formationOptions.includes(value)){
-            setDraftStyles(old=>({...old,[team]:value}));
-            setSelected(null);setDrag(null);pointer.current=null;
-          }
-        }}>
-          {formationOptions.map(option=><option key={option} value={option}>{option}</option>)}
-        </select>
-      </label>}
+      {draft && ids.length===7 && <FormationPicker team={team} style={style} disabled={saving} onChange={value=>{
+        if(formationOptions.includes(value)){
+          setDraftStyles(old=>({...old,[team]:value}));
+          setSelected(null);setDrag(null);pointer.current=null;
+        }
+      }}/>}
+      <div className="epp-pro-team-meta"><span>{ids.length} oyuncu</span><span>{sizes.join(' - ')||'—'}</span></div>
       <div className="epp-formation-pitch">
         <PitchLines/>
         <div className="epp-formation-rows">
@@ -243,7 +258,7 @@ export default function MatchFormation({match,session,players=[],editable=false,
           </div>):<p>Henüz oyuncu yok.</p>}
         </div>
       </div>
-      <p className="epp-formation-system">Diziliş: {sizes.join(' - ')||'—'}</p>
+      <p className="epp-formation-system"><span>DİZİLİŞ</span> <strong>{sizes.join(' - ')||'—'}</strong></p>
     </div>;
   }
   return <section ref={root} className="panel epp-match-formation" aria-label="Takım dizilişleri">
@@ -257,12 +272,21 @@ export default function MatchFormation({match,session,players=[],editable=false,
     {!busy && !lineup && saved && <p className="muted">Kadro değişti. Diziliş yeniden düzenlenmeli.</p>}
     {!busy && !lineup && !saved && total>0 && canEdit && <p className="muted">Kayıtlı diziliş yok. Oyuncuları sahaya yerleştirip kaydet.</p>}
     {draft && <p className="muted">İsmi aynı takımda başka bir mevkiye sürükle ve bırak. İstersen iki oyuncuya sırayla dokunarak yerlerini değiştir.</p>}
-    {lineup && <div className="epp-formation-poster">
+    {lineup && <div className="epp-formation-poster epp-formation-pro">
+      <div className="epp-pro-masthead">
+        <div className="epp-pro-brand"><img src="/epp-logo.svg" alt="" width="36" height="36"/><span>EPP<span className="epp-pro-brand-secondary">HALI SAHA LİGİ</span></span></div>
+        <div className="epp-pro-match-meta">
+          <span>{match.match_date?.split('-').reverse().join('.')}</span>
+          {match.start_time && <span>{match.start_time.slice(0,5)}</span>}
+          {match.venues?.name && <span>{match.venues.name}</span>}
+        </div>
+      </div>
       <div className="epp-formation-poster-title">
-        <h4>{roster.A.length===roster.B.length?roster.A.length+"'li Maç Dizilişleri":'Maç Dizilişleri'}</h4>
-        <p>{draft?'Mevkileri düzenle':'EPP HALI SAHA LİGİ'}</p>
+        <h4>MAÇ KADROLARI</h4>
+        <p>{roster.A.length===roster.B.length?roster.A.length+"'e "+roster.B.length:roster.A.length+" - "+roster.B.length} · {draft?'Diziliş düzenleme':match.status==='completed'?'Maç dizilişi':'Planlanan diziliş'}</p>
       </div>
       <div className="epp-formation-grid">{teamKeys.map(renderTeam)}</div>
+      <div className="epp-pro-footer"><span>EPP HALI SAHA LİGİ</span><span>TAKTİK TAHTASI</span></div>
     </div>}
     {draft && <div className="actions"><button type="button" className="primary" disabled={saving} onClick={save}>Dizilişi kaydet</button>
       <button type="button" disabled={saving} onClick={()=>{setDraft(null);setSelected(null);setNotice('');}}>Vazgeç</button>
