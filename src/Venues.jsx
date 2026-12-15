@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { supabase } from './supabase';
+import { supabase, readViewSnapshot, writeViewSnapshot, viewSnapshotGeneration } from './supabase';
 import MatchWeather from './MatchWeather';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
@@ -81,7 +81,11 @@ export default function Venues({ session, isAdmin = false }) {
     if (!supabase || !session) return;
 
     async function initialize() {
-      setLoading(true);
+      const userId = session?.user?.id;
+      const generation = viewSnapshotGeneration();
+      const cached = !isAdmin ? readViewSnapshot(userId, 'venues') : null;
+      if (cached) { setVenues(cached.list); setCurrentMatch(cached.current); }
+      setLoading(!cached);
 
       try {
         const { list, current } = await fetchVenueData();
@@ -89,9 +93,11 @@ export default function Venues({ session, isAdmin = false }) {
         if (!cancelled) {
           setVenues(list);
           setCurrentMatch(current);
+          if (!isAdmin) writeViewSnapshot(userId, 'venues', { list, current }, generation);
         }
       } catch (error) {
         if (!cancelled) {
+          setVenues([]); setCurrentMatch(null);
           setMessage(`Sahalar yüklenemedi: ${error.message}`);
         }
       } finally {
