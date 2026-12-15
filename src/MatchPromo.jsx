@@ -45,9 +45,28 @@ function TeamRoster({team,name,roster,formation,unavailable}){
     {!valid&&list.length>0&&<small className="epp-promo-roster-note">Saha dizilişi henüz kaydedilmedi.</small>}
   </div>;
 }
+const PromoDeck=React.memo(function PromoDeck({a,b,date,time,venue,data,error,stage}){
+  const attrs=i=>({className:'epp-promo-frame'+(stage===i?' is-visible':''), 'aria-hidden':stage!==i});
+  return <div className="epp-promo-deck">
+    <div {...attrs(0)}><div className="epp-promo-opening epp-promo-scene"><img src="/epp-logo.svg" alt="EPP Halı Saha Ligi"/><div className="epp-promo-kicker">EPP HALI SAHA LİGİ</div><h3>SAHNE SENİN</h3><p>Birlikte mücadele, birlikte rekabet!</p></div></div>
+    <div {...attrs(1)}><div className="epp-promo-versus epp-promo-scene">
+      <div className="epp-promo-kicker">SIRADAKİ MAÇ</div>
+      <div className="epp-promo-duel"><div><Crest team="A" name={a}/><h3>{a}</h3></div><strong>VS</strong><div><Crest team="B" name={b}/><h3>{b}</h3></div></div>
+      <div className="epp-promo-when">{date}{time?' · '+time:''} · {venue}</div>
+    </div></div>
+    <div {...attrs(2)}><div className="epp-promo-scene epp-promo-roster-scene"><TeamRoster team="A" name={a} roster={data?.roster.A} formation={data?.formations.A} unavailable={error}/></div></div>
+    <div {...attrs(3)}><div className="epp-promo-scene epp-promo-roster-scene"><TeamRoster team="B" name={b} roster={data?.roster.B} formation={data?.formations.B} unavailable={error}/></div></div>
+    <div {...attrs(4)}><div className="epp-promo-final epp-promo-scene"><div className="epp-promo-kicker">EPP HALI SAHA LİGİ</div><h3>MAÇ GÜNÜ</h3><div className="epp-promo-final-duel"><Crest team="A" name={a}/><span>{a} <b>VS</b> {b}</span><Crest team="B" name={b}/></div><strong>{date}{time?' · '+time:''}</strong><p>{venue}</p></div></div>
+  </div>;
+});
 export default function MatchPromo({match,session,active=true,onDetails}){
   const [playing,setPlaying]=useState(false);
   const [elapsed,setElapsed]=useState(0);
+  const [stage,setStage]=useState(0);
+  const progressRef=useRef(null);
+  const playingRef=useRef(false);
+  const startRef=useRef(null);
+  const prepareFrame=useRef(null);
   const [started,setStarted]=useState(false);
   const [loading,setLoading]=useState(false);
   const [data,setData]=useState(null);
@@ -58,24 +77,56 @@ export default function MatchPromo({match,session,active=true,onDetails}){
   const date=match.match_date?.split('-').reverse().join('.')||'Tarih açıklanacak';
   const time=[match.start_time?.slice(0,5),match.end_time?.slice(0,5)].filter(Boolean).join(' – ');
   const venue=match.venues?.name||'Saha açıklanacak';
-  useEffect(()=>{return()=>{generation.current++;loadingRef.current=false;}},[]);
-  useEffect(()=>{if(!active)setPlaying(false);},[active]);
+  function paintTime(value){
+    const next=Math.max(0,Math.min(duration,value));
+    elapsedRef.current=next;
+    if(progressRef.current)progressRef.current.style.transform='scaleX('+(next/duration)+')';
+    const second=Math.floor(next);
+    setElapsed(previous=>previous===second?previous:second);
+    const phase=next>=duration?4:scenes.findIndex(s=>next<s.end);
+    setStage(previous=>previous===phase?previous:phase);
+  }
+  function pause(){
+    if(prepareFrame.current!==null){window.cancelAnimationFrame(prepareFrame.current);prepareFrame.current=null;}
+    if(playingRef.current&&startRef.current!==null){
+      paintTime((performance.now()-startRef.current)/1000);
+    }
+    playingRef.current=false;startRef.current=null;setPlaying(false);
+  }
+  function play(){
+    if(!activeRef.current||document.hidden)return;
+    startRef.current=performance.now()-elapsedRef.current*1000;
+    playingRef.current=true;setPlaying(true);
+  }
+  useEffect(()=>()=>{generation.current++;loadingRef.current=false;playingRef.current=false;if(prepareFrame.current!==null)window.cancelAnimationFrame(prepareFrame.current);},[]);
+  useEffect(()=>{if(!active)pause();},[active]);
   useEffect(()=>{
     if(!playing)return;
-    const from=elapsedRef.current,start=performance.now();
-    const tick=()=>{
-      const next=Math.min(duration,from+(performance.now()-start)/1000);
-      elapsedRef.current=next;setElapsed(next);
-      if(next>=duration)setPlaying(false);
+    let frame=null;
+    // Update the compositor-only progress transform continuously; React changes
+    // only at whole seconds / scene boundaries, not on every frame.
+    let lastSecond=-1,lastPhase=-1;
+    const tick=now=>{
+      if(!playingRef.current||startRef.current===null)return;
+      const next=Math.max(0,Math.min(duration,(now-startRef.current)/1000));
+      elapsedRef.current=next;
+      if(progressRef.current)progressRef.current.style.transform='scaleX('+(next/duration)+')';
+      const second=Math.floor(next),phase=next>=duration?4:scenes.findIndex(s=>next<s.end);
+      if(second!==lastSecond){
+        lastSecond=second;setElapsed(second);
+      }
+      if(phase!==lastPhase){lastPhase=phase;setStage(phase);}
+      if(next>=duration){playingRef.current=false;startRef.current=null;setPlaying(false);return;}
+      frame=window.requestAnimationFrame(tick);
     };
-    const timer=window.setInterval(tick,100);
-    const visibility=()=>{if(document.hidden){tick();setPlaying(false);}};
+    frame=window.requestAnimationFrame(tick);
+    const visibility=()=>{if(document.hidden)pause();};
     document.addEventListener('visibilitychange',visibility);
-    return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',visibility);};
+    return()=>{if(frame!==null)window.cancelAnimationFrame(frame);document.removeEventListener('visibilitychange',visibility);};
   },[playing]);
   async function begin(){
     if(!active||loadingRef.current||!session?.user?.id)return;
-    setStarted(true);setError(false);elapsedRef.current=0;setElapsed(0);
+    pause();setStarted(true);setError(false);paintTime(0);
     if(!data){
       const request=++generation.current;
       loadingRef.current=true;setLoading(true);
@@ -97,33 +148,36 @@ export default function MatchPromo({match,session,active=true,onDetails}){
       finally{if(request===generation.current){setLoading(false);loadingRef.current=false;}}
       if(request!==generation.current)return;
     }
-    if(activeRef.current&&!document.hidden)setPlaying(true);
+    // Give the prepared scene deck one paint before starting the playback clock.
+    if(activeRef.current&&!document.hidden){
+      prepareFrame.current=window.requestAnimationFrame(()=>{
+        prepareFrame.current=window.requestAnimationFrame(()=>{
+          prepareFrame.current=null;play();
+        });
+      });
+    }
   }
   function toggle(){
     if(loading)return;
     if(!started||elapsed>=duration){begin();return;}
-    if(playing){setPlaying(false);return;}
-    if(active)setPlaying(true);
+    if(playing){pause();return;}
+    if(active)play();
   }
-  const phase=elapsed>=duration?4:scenes.findIndex(s=>elapsed<s.end);
-  const stage=started&&!loading?Math.max(0,phase):-1;
   return <section className="epp-match-promo" aria-label="Gündemdeki maç tanıtımı">
     <div className="epp-promo-top"><span><img src="/epp-logo.svg" alt=""/> EPP MATCHDAY</span><span>MAÇ TANITIMI · 00:18</span></div>
-    <div className={'epp-promo-screen'+(playing?' is-playing':'')} data-promo-scene={stage}>
+    <div className={'epp-promo-screen epp-promo-smooth'+(started&&!loading?' is-ready':'')} data-promo-scene={started&&!loading?stage:-1}>
       <div className="epp-promo-lights" aria-hidden="true"/>
-      {stage===-1||stage===1?<div className="epp-promo-versus epp-promo-scene" key="versus">
+      {started&&!loading?<PromoDeck a={a} b={b} date={date} time={time} venue={venue} data={data} error={error} stage={stage}/>:<div className="epp-promo-versus epp-promo-scene">
         <div className="epp-promo-kicker">{loading?'KADROLAR HAZIRLANIYOR':'SIRADAKİ MAÇ'}</div>
         <div className="epp-promo-duel"><div><Crest team="A" name={a}/><h3>{a}</h3></div><strong>VS</strong><div><Crest team="B" name={b}/><h3>{b}</h3></div></div>
         <div className="epp-promo-when">{date}{time?' · '+time:''} · {venue}</div>
-      </div>:stage===0?<div className="epp-promo-opening epp-promo-scene" key="opening"><img src="/epp-logo.svg" alt="EPP Halı Saha Ligi"/><div className="epp-promo-kicker">EPP HALI SAHA LİGİ</div><h3>SAHNE SENİN</h3><p>Birlikte mücadele, birlikte rekabet!</p></div>
-      :stage===2||stage===3?<div className="epp-promo-scene epp-promo-roster-scene" key={stage}><TeamRoster team={stage===2?'A':'B'} name={stage===2?a:b} roster={data?.roster[stage===2?'A':'B']} formation={data?.formations[stage===2?'A':'B']} unavailable={error}/></div>
-      :<div className="epp-promo-final epp-promo-scene" key="final"><div className="epp-promo-kicker">EPP HALI SAHA LİGİ</div><h3>MAÇ GÜNÜ</h3><div className="epp-promo-final-duel"><Crest team="A" name={a}/><span>{a} <b>VS</b> {b}</span><Crest team="B" name={b}/></div><strong>{date}{time?' · '+time:''}</strong><p>{venue}</p></div>}
+      </div>}
       {!started&&!loading&&<button type="button" className="epp-promo-big-play" onClick={begin} disabled={!active} aria-label="Maç tanıtımını oynat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 12 7-12 7Z" fill="currentColor"/></svg></button>}
     </div>
     <div className="epp-promo-controls">
       <button type="button" onClick={toggle} disabled={loading||!active}>{loading?'Hazırlanıyor…':playing?'Duraklat':elapsed>=duration?'Tekrar oynat':started?'Devam et':'Tanıtımı izle'}</button>
-      <div className="epp-promo-progress" role="progressbar" aria-label="Tanıtım ilerlemesi" aria-valuemin={0} aria-valuemax={duration} aria-valuenow={Math.floor(elapsed)}><span style={{width:(elapsed/duration*100)+'%'}}/></div>
-      <span className="epp-promo-clock">00:{String(Math.floor(elapsed)).padStart(2,'0')} / 00:18</span>
+      <div className="epp-promo-progress" role="progressbar" aria-label="Tanıtım ilerlemesi" aria-valuemin={0} aria-valuemax={duration} aria-valuenow={Math.floor(elapsed)}><span ref={progressRef}/></div>
+      <span className="epp-promo-clock">00:{String(elapsed).padStart(2,'0')} / 00:18</span>
       <button type="button" onClick={onDetails}>Maç detayları</button>
     </div>
   </section>;
