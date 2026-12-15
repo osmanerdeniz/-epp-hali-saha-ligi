@@ -63,7 +63,7 @@ return positions.flatMap(p=>{
 const entries=Object.entries(p.weights);
 if(entries.some(([key])=>scores?.[key]==null||!Number.isFinite(Number(scores[key]))||Number(scores[key])<1||Number(scores[key])>10))return [];
 return [{code:p.code,name:p.name,fit:entries.reduce((sum,[key,weight])=>sum+Number(scores[key])*weight,0)/100}];
-}).sort((a,b)=>b.fit-a.fit).slice(0,2);
+}).sort((a,b)=>b.fit-a.fit);
 }
 
 export default function PlayerCards({ players, jerseys, periodId, periodName, session, isAdmin }) {
@@ -99,7 +99,7 @@ export default function PlayerCards({ players, jerseys, periodId, periodName, se
   const find = (rows, id) => rows.find(r => r.player_id === id);
   return <section className="panel epp-cards">
     <h3>Oyuncu Profil Kartı</h3>
-    <p className="muted">{periodName || 'Sezon seçilmedi'} · Sol üstteki mevkiler güncel kriter puanlarından hesaplanan önerilerdir. Altın yıldızlar başlangıç yetenek seviyesini gösterir. Çubuklar güncel puanı gösterir; maç katkıları sezonun planlanan maç sayısına bölünür. Başarı ödülleri henüz etkin değil.</p>
+    <p className="muted">{periodName || 'Sezon seçilmedi'} · Sol üstteki dört mevki puanı güncel kriterlerden hesaplanır; en yüksek puan önerilen mevkiyi belirler. Altın yıldızlar başlangıç yetenek seviyesini gösterir. Çubuklar güncel puanı gösterir; maç katkıları sezonun planlanan maç sayısına bölünür. Başarı ödülleri henüz etkin değil.</p>
     {!regular.length && <p>Henüz normal oyuncu kaydı bulunmuyor.</p>}
     <div className="epp-card-grid">
     {regular.map(player => {
@@ -111,14 +111,21 @@ export default function PlayerCards({ players, jerseys, periodId, periodName, se
       const current = progress?.current_scores || initial;
       const initialOverall = progress?.initial_scores?.overall ?? skill?.average_rating;
       const currentOverall = progress?.current_scores?.overall ?? initialOverall;
-      const [primary, secondary] = skill?.is_ready ? getPositions(current) : [];
+      const positionScores = skill?.is_ready ? getPositions(current) : [];
+      const primary = positionScores[0];
+      const primaryName = primary?.code === 'FV' ? 'Hücum' : primary?.name;
       return <article className="epp-card" key={player.id}>
         <div className="epp-card-top">
-          <div className="epp-score-block epp-position-block">
-            <small>Mevki</small>
-            <strong className="epp-score epp-position-primary" title={primary?.name || 'Yeterli değerlendirme yok'}>{primary?.code ?? '—'}</strong>
-            <small>{primary?.name || 'Bekleniyor'}</small>
-            {secondary && <div className="epp-position-secondary" title={secondary.name}><strong>{secondary.code}</strong><small>{secondary.name}</small></div>}
+          <div className="epp-score-block epp-position-block epp-position-scores">
+            <strong className="epp-position-title">MEVKİ/{primaryName ? primaryName.toLocaleUpperCase('tr-TR') : '—'}</strong>
+            <dl className="epp-position-score-list">
+              {[['DF','DFS-PUANI'],['FV','HÜC-PUANI'],['OS','ORT-PUAN'],['KL','KLC-PUAN']].map(([code,label]) => (
+                <div key={code} className={primary?.code === code ? 'epp-position-best' : undefined}>
+                  <dt>{label}</dt>
+                  <dd>{score(positionScores.find(p => p.code === code)?.fit)}</dd>
+                </div>
+              ))}
+            </dl>
             <b>#{jerseys.find(j => j.player_id === player.id)?.jersey_number ?? '—'}</b>
           </div>
           <PlayerPhoto player={player} session={session} isAdmin={isAdmin}/>

@@ -700,3 +700,14 @@ body {
 .epp-position-secondary small {margin-top:2px;}
 .epp-position-block>small {overflow-wrap:anywhere;}
 .epp-overall-compare .epp-skill-stars {margin-top:4px;font-size:13px;}
+
+/* Dört mevkinin güncel uygunluk puanları */
+.epp-position-scores {padding-top:5px;min-width:0;text-align:left;}
+.epp-position-title {display:block;color:#ffe294;font-size:clamp(10px,1.55vw,13px);line-height:1.25;overflow-wrap:anywhere;text-align:center;margin-bottom:7px;}
+.epp-position-score-list {display:grid;gap:4px;margin:0;font-variant-numeric:tabular-nums;}
+.epp-position-score-list>div {display:flex;align-items:center;justify-content:space-between;gap:3px;min-width:0;}
+.epp-position-score-list dt {font-size:clamp(8px,1.15vw,10px);white-space:nowrap;color:#d9e7d2;}
+.epp-position-score-list dd {margin:0;font-size:clamp(10px,1.45vw,12px);font-weight:750;color:#ffe294;white-space:nowrap;}
+.epp-position-score-list .epp-position-best dt {color:#ffe294;font-weight:800;}
+.epp-position-scores>b {text-align:center;}
+@media(max-width:380px){.epp-position-score-list>div{flex-wrap:wrap;gap:0 3px;}.epp-position-score-list dd{margin-left:auto;}}
