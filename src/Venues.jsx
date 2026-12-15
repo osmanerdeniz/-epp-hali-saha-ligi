@@ -14,6 +14,7 @@ const emptyForm = {
 export default function Venues({ session, isAdmin = false }) {
   const formRef = useRef(null);
   const [venues, setVenues] = useState([]);
+  const [currentVenueId, setCurrentVenueId] = useState(null);
   const [form, setForm] = useState({ ...emptyForm });
   const [editingVenue, setEditingVenue] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -31,14 +32,44 @@ export default function Venues({ session, isAdmin = false }) {
     return data || [];
   }
 
+  async function fetchCurrentVenueId() {
+    const today = new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(new Date());
+    const { data, error } = await supabase
+      .from('matches')
+      .select('venue_id')
+      .eq('league_id', LEAGUE_ID)
+      .eq('status', 'planned')
+      .gte('match_date', today)
+      .order('match_date', { ascending: true })
+      .order('start_time', { ascending: true })
+      .order('id', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw error;
+    return data?.venue_id || null;
+  }
+
+  async function fetchVenueData() {
+    const [list, current] = await Promise.all([
+      fetchVenues(),
+      fetchCurrentVenueId().catch(() => null)
+    ]);
+    return { list, current };
+  }
+
   async function loadVenues() {
-    setVenues(await fetchVenues());
+    const { list, current } = await fetchVenueData();
+    setVenues(list);
+    setCurrentVenueId(current);
   }
 
   useEffect(() => {
     let cancelled = false;
 
     setVenues([]);
+    setCurrentVenueId(null);
     setForm({ ...emptyForm });
     setEditingVenue(null);
     setMessage('');
@@ -50,10 +81,11 @@ export default function Venues({ session, isAdmin = false }) {
       setLoading(true);
 
       try {
-        const data = await fetchVenues();
+        const { list, current } = await fetchVenueData();
 
         if (!cancelled) {
-          setVenues(data);
+          setVenues(list);
+          setCurrentVenueId(current);
         }
       } catch (error) {
         if (!cancelled) {
@@ -293,6 +325,11 @@ export default function Venues({ session, isAdmin = false }) {
     return null;
   }
 
+  const orderedVenues = currentVenueId
+    ? [...venues.filter(venue => venue.id === currentVenueId),
+       ...venues.filter(venue => venue.id !== currentVenueId)]
+    : venues;
+
   if (!session) {
     return (
       <section className="panel">
@@ -424,11 +461,14 @@ export default function Venues({ session, isAdmin = false }) {
         ) : venues.length === 0 ? (
           <p>Henüz saha kaydı yok.</p>
         ) : (
-          venues.map(venue => {
+          orderedVenues.map(venue => {
             const mapUrl = safeMapUrl(venue);
 
             return (
               <article className="tile" key={venue.id}>
+                {venue.id === currentVenueId && (
+                  <strong className="epp-current-match">Güncel maçın sahası</strong>
+                )}
                 <strong>{venue.name}</strong>
 
                 <p>
