@@ -153,7 +153,7 @@ export default function PlayerCards({ players, preferences = [], jerseys, period
   const find = (rows, id) => rows.find(r => r.player_id === id);
   return <section className="panel epp-cards">
     <h3>Oyuncu Profil Kartı</h3>
-    <p className="muted">{periodName || 'Sezon seçilmedi'} · Küçük karttaki dört mevki puanı güncel kriterler ve beyan edilen mevki katsayılarıyla hesaplanır (en fazla 100); en yüksek puan önerilen mevkiyi belirler. Beyan ile öneri farklı olabilir. Beyan tercihi, 12 ham kriteri ve genel yetenek puanını değiştirmez. Altın yıldızlar başlangıç yetenek seviyesini gösterir. Çubuklar güncel puanı gösterir; maç katkıları sezonun planlanan maç sayısına bölünür. Başarı ödülleri henüz etkin değil. Ayrıntılı kartı açmak için oyuncunun satırına dokun.</p>
+    <p className="muted">{periodName || 'Sezon seçilmedi'} · Küçük kart genel yetenek puanını ve dört mevki puanını gösterir. Dört mevki puanı güncel kriterler ve beyan edilen mevki katsayılarıyla hesaplanır (en fazla 100); en yüksek puan önerilen mevkiyi belirler. Beyan ile öneri farklı olabilir. Beyan tercihi, 12 ham kriteri ve genel yetenek puanını değiştirmez. Altın yıldızlar başlangıç yetenek seviyesini gösterir. Çubuklar güncel puanı gösterir; maç katkıları sezonun planlanan maç sayısına bölünür. Başarı ödülleri henüz etkin değil. Ayrıntılı kartı açmak için oyuncunun satırına dokun.</p>
     {!regular.length && <p>Henüz normal oyuncu kaydı bulunmuyor.</p>}
     <div className="epp-profile-list">
     {regular.map(player => {
@@ -174,10 +174,13 @@ export default function PlayerCards({ players, preferences = [], jerseys, period
       const expanded = selectedPlayer === player.id;
       return <div key={player.id}>
         <button type="button" className="epp-profile-row" aria-haspopup="dialog" aria-expanded={expanded}
-          aria-label={fullName + ' — ' + miniPositions.map(([code,,label]) => label + ': ' + score(positionScores.find(p => p.code === code)?.fit)).join(', ') + ' — ayrıntılı kartı aç'}
+          aria-label={fullName + ' — ' + miniPositions.map(([code,,label]) => label + ': ' + score(positionScores.find(p => p.code === code)?.fit)).join(', ') + ' — Genel yetenek: ' + (skill?.is_ready ? score(currentOverall) : '—') + ' — ayrıntılı kartı aç'}
           onClick={event => { rowRef.current = event.currentTarget; setSelectedPlayer(player.id); }}>
           <strong className="epp-profile-name" title={fullName}>{fullName}</strong>
           <span className="epp-mini-card">
+            <span className="epp-mini-score" style={{ textAlign: 'center', paddingRight: 5, borderRight: '1px solid #d4ae5966', minWidth: 36 }}>
+              <small>GENEL</small><b style={{ color: '#ffdc82' }}>{skill?.is_ready ? score(currentOverall) : '—'}</b>
+            </span>
             <span className="epp-mini-scores">
               {miniPositions.map(([code,label]) => <span key={code} className={'epp-mini-score' + (primary?.code === code ? ' epp-mini-best' : '')}>
                 <small>{label}</small><b>{score(positionScores.find(p => p.code === code)?.fit)}</b>
