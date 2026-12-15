@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { supabase } from './supabase';
+import { supabase, readViewSnapshot, writeViewSnapshot, viewSnapshotGeneration } from './supabase';
 import SkillStars from './SkillStars';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
@@ -134,7 +134,19 @@ export default function Rankings({ session }) {
     if (!supabase || !session) return;
 
     async function initialize() {
-      setLoading(true);
+      const userId = session.user.id;
+      const generation = viewSnapshotGeneration();
+      const cached = readViewSnapshot(userId, 'rankings-base');
+      function applyBase([periodData, playerData, skillData, leagueData]) {
+        setPeriods(periodData);
+        setPlayers(playerData);
+        setSkillRatings(skillData);
+        setMinimumVotes(leagueData.minimum_rating_votes ?? 15);
+        const currentPeriod = periodData.find(period => period.status === 'active') || periodData.find(period => period.status === 'planned') || periodData[0];
+        setSelectedPeriod(previous => periodData.some(period => period.id === previous) ? previous : currentPeriod?.id || '');
+      }
+      if (cached) applyBase(cached);
+      setLoading(!cached);
 
       try {
         const results = await Promise.all([
@@ -164,34 +176,13 @@ export default function Rankings({ session }) {
 
         if (cancelled) return;
 
-        const [
-          periodData,
-          playerData,
-          skillData,
-          leagueData
-        ] = results.map(checkResult);
-
-        setPeriods(periodData);
-        setPlayers(playerData);
-        setSkillRatings(skillData);
-
-        setMinimumVotes(
-          leagueData.minimum_rating_votes ?? 15
-        );
-
-        const currentPeriod =
-          periodData.find(
-            period => period.status === 'active'
-          ) ||
-          periodData.find(
-            period => period.status === 'planned'
-          ) ||
-          periodData[0];
-
-        setSelectedPeriod(currentPeriod?.id || '');
+        const value = results.map(checkResult);
+        applyBase(value);
+        writeViewSnapshot(userId, 'rankings-base', value, generation);
 
       } catch (error) {
         if (!cancelled) {
+          setPeriods([]); setSelectedPeriod(''); setPlayers([]); setSkillRatings([]);
           setMessage(
             `Sıralamalar yüklenemedi: ${error.message}`
           );
@@ -225,7 +216,17 @@ export default function Rankings({ session }) {
     }
 
     async function loadSeasonRankings() {
-      setSeasonLoading(true);
+      const userId = session.user.id;
+      const key = 'rankings-season:' + selectedPeriod;
+      const generation = viewSnapshotGeneration();
+      const cached = readViewSnapshot(userId, key);
+      const applySeason = ([performanceData, consistencyData, statisticsData]) => {
+        setPerformance(performanceData);
+        setConsistency(consistencyData);
+        setSeasonStats(statisticsData);
+      };
+      if (cached) applySeason(cached);
+      setSeasonLoading(!cached);
       setMessage('');
 
       try {
@@ -253,18 +254,13 @@ export default function Rankings({ session }) {
 
         if (cancelled) return;
 
-        const [
-          performanceData,
-          consistencyData,
-          statisticsData
-        ] = results.map(checkResult);
-
-        setPerformance(performanceData);
-        setConsistency(consistencyData);
-        setSeasonStats(statisticsData);
+        const value = results.map(checkResult);
+        applySeason(value);
+        writeViewSnapshot(userId, key, value, generation);
 
       } catch (error) {
         if (!cancelled) {
+          setPerformance([]); setConsistency([]); setSeasonStats([]);
           setMessage(
             `Sezon istatistikleri yüklenemedi: ${error.message}`
           );
