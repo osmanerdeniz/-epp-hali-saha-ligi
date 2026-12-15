@@ -1,7 +1,9 @@
 import React, {
   useEffect,
   useState,
-  useCallback
+  useCallback,
+  lazy,
+  Suspense
 } from 'react';
 
 import {
@@ -10,21 +12,30 @@ import {
   clearViewSnapshots
 } from './supabase';
 
-import AuthPanel from './AuthPanel';
-import Players from './Players';
-import PlayerProfiles from './PlayerProfiles';
-import Venues from './Venues';
-import Matches from './Matches';
-import Rankings from './Rankings';
-import LeagueSettings from './LeagueSettings';
-import WeeklyPolls from './WeeklyPolls';
+const loadAuthPanel = () => import('./AuthPanel');
+const AuthPanel = lazy(loadAuthPanel);
+const loadPlayers = () => import('./Players');
+const Players = lazy(loadPlayers);
+const loadPlayerProfiles = () => import('./PlayerProfiles');
+const PlayerProfiles = lazy(loadPlayerProfiles);
+const loadVenues = () => import('./Venues');
+const Venues = lazy(loadVenues);
+const loadMatches = () => import('./Matches');
+const Matches = lazy(loadMatches);
+const loadRankings = () => import('./Rankings');
+const Rankings = lazy(loadRankings);
+const loadLeagueSettings = () => import('./LeagueSettings');
+const LeagueSettings = lazy(loadLeagueSettings);
+const loadWeeklyPolls = () => import('./WeeklyPolls');
+const WeeklyPolls = lazy(loadWeeklyPolls);
 import MatchFee from './MatchFee';
-import Ratings from './Ratings';
+const loadRatings = () => import('./Ratings');
+const Ratings = lazy(loadRatings);
 
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.14';
+const APP_VERSION = '2.15';
 
 const homeIconPaths = {
   home: <><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></>,
@@ -136,8 +147,9 @@ export default function App() {
   const [authLoading, setAuthLoading] =
     useState(Boolean(supabase));
 
-  const [accountLoading, setAccountLoading] =
-    useState(false);
+  const [accountBusy, setAccountLoading] = useState(false);
+  const [accountUserId, setAccountUserId] = useState(null);
+  const accountLoading = accountBusy || Boolean(session?.user?.id && accountUserId !== session.user.id);
 
   const [account, setAccount] =
     useState({ ...emptyAccount });
@@ -258,6 +270,7 @@ export default function App() {
     let cancelled = false;
 
     clearViewSnapshots();
+    setAccountUserId(null);
     setAccount({ ...emptyAccount });
     setAccountLoading(false);
 
@@ -290,6 +303,7 @@ export default function App() {
         }
       } finally {
         if (!cancelled) {
+          setAccountUserId(session.user.id);
           setAccountLoading(false);
         }
       }
@@ -304,7 +318,7 @@ export default function App() {
 
   useEffect(() => {
     setOnlineCount(null);
-    if (!supabase || !session?.user?.id || accountLoading || !account.isMember) return;
+    if (!supabase || !session?.user?.id || accountLoading || !account.isMember || (section === 'Ana Sayfa' && !league)) return;
 
     let cancelled = false;
     let inFlight = false;
@@ -334,7 +348,7 @@ export default function App() {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', heartbeat);
     };
-  }, [session?.user?.id, account.isMember, account.isAdmin, accountLoading]);
+  }, [session?.user?.id, account.isMember, account.isAdmin, accountLoading, section === 'Ana Sayfa' && !league]);
 
   const fetchHomeData = useCallback(
     async () => {
@@ -534,6 +548,7 @@ export default function App() {
     if (error) throw error;
 
     setSession(null);
+    setAccountUserId(null);
     setAccount({ ...emptyAccount });
     setLeague(null);
     setPeriods([]);
@@ -620,6 +635,28 @@ export default function App() {
   const managementPage = managementSections.find(item => item.id === section);
   const inManagement = section === 'Yönetim Paneli' || Boolean(managementPage);
 
+  useEffect(() => {
+    if (section !== 'Ana Sayfa' || authLoading || accountLoading || !account.isMember || !league) return;
+    let stopped = false;
+    let handle;
+    const idle = typeof window.requestIdleCallback === 'function';
+    const loaders = [loadPlayerProfiles, loadMatches, loadWeeklyPolls, loadRankings, loadRatings, loadVenues, loadLeagueSettings, loadAuthPanel];
+    const schedule = () => {
+      if (stopped || !loaders.length) return;
+      handle = idle ? window.requestIdleCallback(run, {timeout: 2000}) : window.setTimeout(run, 350);
+    };
+    const run = () => {
+      if (stopped) return;
+      const loader = loaders.shift();
+      Promise.resolve().then(loader).catch(() => {}).finally(schedule);
+    };
+    schedule();
+    return () => {
+      stopped = true;
+      if (idle) window.cancelIdleCallback(handle); else window.clearTimeout(handle);
+    };
+  }, [section, authLoading, accountLoading, account.isMember, Boolean(league)]);
+
   function renderHome() {
     if (authLoading || accountLoading) {
       return (
@@ -683,6 +720,8 @@ export default function App() {
         </section>
       );
     }
+
+    if (!league) return <section className="panel" role="status"><h2>EPP Halı Saha Ligi</h2><p>{message && !homeLoading ? 'Lig bilgileri henüz alınamadı.' : 'Lig bilgileri yükleniyor…'}</p>{message && !homeLoading && <button type="button" onClick={refreshHome}>Tekrar dene</button>}</section>;
 
     return (
       <div className="stadium-dashboard">
@@ -997,7 +1036,9 @@ export default function App() {
             `${session?.user?.id || 'guest'}:${section}`
           }
         >
-          {renderSection()}
+          <Suspense fallback={<section className="panel" role="status"><p>{section} hazırlanıyor…</p></section>}>
+            {renderSection()}
+          </Suspense>
         </div>
       </main>
 
