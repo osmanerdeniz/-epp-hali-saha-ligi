@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { supabase, readViewSnapshot, writeViewSnapshot, viewSnapshotGeneration } from './supabase';
+import { supabase, readViewSnapshot, writeViewSnapshot, viewSnapshotGeneration, clearViewSnapshots } from './supabase';
 import PlayerCards from './PlayerCards';
 import PreferredPosition from './PreferredPosition';
 
@@ -16,6 +16,7 @@ export default function PlayerProfiles({ session, isAdmin = false }) {
   const [periodId, setPeriodId] = useState('');
   const [jerseys, setJerseys] = useState([]);
   const [ready, setReady] = useState(false);
+  const [fresh, setFresh] = useState(false);
   const [jerseyReady, setJerseyReady] = useState(false);
   const [error, setError] = useState('');
   const [jerseyError, setJerseyError] = useState('');
@@ -23,6 +24,7 @@ export default function PlayerProfiles({ session, isAdmin = false }) {
   useEffect(() => {
     let cancelled = false;
     setReady(false);
+    setFresh(false);
     setJerseyReady(false);
     setPlayers([]);
     setPreferences([]);
@@ -51,6 +53,7 @@ export default function PlayerProfiles({ session, isAdmin = false }) {
       const [list, seasons, positions] = results.map(checked);
       const value = {list,seasons,positions};
       apply(value);
+      setFresh(true);
       if (!isAdmin) writeViewSnapshot(userId, 'profile-players', value, generation);
     }).catch(err => { if (!cancelled) setError(err.message || 'Oyuncu profilleri yüklenemedi.'); });
     return () => { cancelled = true; };
@@ -77,7 +80,7 @@ export default function PlayerProfiles({ session, isAdmin = false }) {
 
   const ownPlayer = players.find(player=>player.auth_user_id===session?.user?.id && player.is_active && !player.is_guest);
   return <>
-    {ownPlayer && <PreferredPosition key={ownPlayer.id} playerId={ownPlayer.id} value={preferences.find(p=>p.player_id===ownPlayer.id)?.position || ''} onSaved={position=>setPreferences(previous=>[...previous.filter(p=>p.player_id!==ownPlayer.id),...(position?[{player_id:ownPlayer.id,position}]:[])])}/>}
+    {ownPlayer && fresh && <PreferredPosition key={ownPlayer.id} playerId={ownPlayer.id} value={preferences.find(p=>p.player_id===ownPlayer.id)?.position || ''} onSaved={position=>{clearViewSnapshots();setPreferences(previous=>[...previous.filter(p=>p.player_id!==ownPlayer.id),...(position?[{player_id:ownPlayer.id,position}]:[])]);}}/>}
     <section className="panel">
       <label>Sezon
         <select value={periodId} onChange={e => { setJerseyReady(false); setPeriodId(e.target.value); }}>
