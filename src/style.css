@@ -1061,14 +1061,14 @@ footer {margin-top:36px;padding-block:14px;}
 .stadium-subpage main .muted,.stadium-subpage main .tile small,.stadium-subpage main .tile span {color:#eef7e9;}
 .stadium-subpage main .tile b,.stadium-subpage main .count {color:#ffe68d;}
 .stadium-subpage main .epp-current-match {color:#c5fa9e;}
-.stadium-subpage main button:not(.danger) {
+.stadium-subpage main button:not(.danger):not(:where(.jersey-number,.rating-picker-rated,.rating-picker-option,.epp-card button,.epp-profile-dialog button)) {
   background:#0e3d27;border-color:#b9f5a2;color:#fff;
   border-radius:9px;
 }
-.stadium-subpage main button.primary:not(.danger) {
+.stadium-subpage main button.primary:not(.danger):not(:where(.jersey-number,.rating-picker-rated,.rating-picker-option,.epp-card button,.epp-profile-dialog button)) {
   background:linear-gradient(180deg,#438d3b,#18551d);border-color:#b8f49e;color:#fff;
 }
-.stadium-subpage main button:not(.danger):hover:not(:disabled) {background:#286a38;border-color:#d2ffb7;}
+.stadium-subpage main button:not(.danger):not(:where(.jersey-number,.rating-picker-rated,.rating-picker-option,.epp-card button,.epp-profile-dialog button)):hover:not(:disabled) {background:#286a38;border-color:#d2ffb7;}
 .stadium-subpage main :is(button,input,select,textarea,a):focus-visible {outline-color:#dbffba;}
 .stadium-subpage main :is(input:not([type=checkbox]):not([type=range]),select,textarea) {
   background-color:#092c20;color:#fff;border-color:#7ab18e;
@@ -1090,4 +1090,44 @@ footer {margin-top:36px;padding-block:14px;}
   .stadium-subpage main .actions {flex-wrap:wrap;}
   .stadium-subpage main .actions button {max-width:100%;white-space:normal;}
   .stadium-subpage main :is(input:not([type=checkbox]):not([type=range]),select,textarea) {max-width:100%;font-size:16px;}
+}
+
+/* V2.17 — shared visual theme across the entire app.
+   Preserve specialised card, rating, jersey and table styles. */
+.stadium-subpage main .ranking-table {
+  background:rgba(7,35,24,.92);
+  color:#f5fff4;
+}
+.stadium-subpage main .ranking-table th {background:#1c4932;color:#eef7e9;}
+.stadium-subpage main .ranking-table tbody tr:nth-child(even) {background:#123b29;}
+.stadium-subpage main .ranking-table tbody tr.ranking-top {background:#3a3824;}
+.stadium-subpage main .admin-rating-table {background:#103021;}
+.stadium-subpage main .rating-picker-menu {background:#102b1b;border-color:#8bbd95;}
+.stadium-subpage main .rating-picker-options .rating-picker-option {background:#173f2a;border-bottom-color:#426c4b;color:#fff;}
+.stadium-subpage main .rating-picker-options .rating-picker-option:hover:not(:disabled) {background:#285a39;}
+.stadium-subpage main .rating-picker-options .rating-picker-rated {background:#202834;color:#9ba3ae;}
+.stadium-subpage main .rating-picker-options .rating-picker-rated small {color:#9ba3ae;}
+.stadium-subpage main .epp-profile-row {background:rgba(14,61,39,.88);border-color:#80ac83;}
+.stadium-subpage main .epp-profile-dialog {background:#102b1b;border-color:#d4ae59;text-shadow:none;}
+.stadium-subpage main .epp-card {text-shadow:none;}
+.stadium-subpage main .epp-card h3,.stadium-subpage main .epp-card h2 {color:inherit;}
+.stadium-subpage main .epp-card .muted {color:#d9e7d2;}
+.stadium-subpage main .epp-mini-card {background:#153d26;}
+.stadium-subpage main .epp-mini-score small {color:#d9e7d2;}
+.stadium-subpage main .epp-mini-best b {color:#ffdc82;}
+.stadium-subpage main .jersey-number-grid .jersey-number.selected {color:#211705;text-shadow:none;}
+.stadium-subpage main .jersey-number-grid .jersey-number.taken {color:#b5bcb6;}
+.stadium-subpage main .notice.warning {background:#33291d;color:#ffcf91;}
+.stadium-subpage main .notice.success {background:#183328;color:#a2e9b8;}
+.stadium-subpage main button.danger {background:#411e29;color:#ff9da5;border-color:#953747;}
+.stadium-subpage main button.danger:hover:not(:disabled) {background:#642330;}
+.stadium-subpage main form {max-width:520px;width:100%;min-width:0;}
+.stadium-subpage main .table-wrap {max-width:100%;overflow-x:auto;}
+.stadium-subpage main .ranking-tabs button {white-space:normal;max-width:100%;}
+@media (max-width:720px), (max-width:950px) and (pointer:coarse) {
+  .stadium-subpage main .ranking-tabs {flex-wrap:wrap;gap:5px;}
+  .stadium-subpage main .ranking-tabs button {min-height:44px;}
+  .stadium-subpage main .epp-profile-row {padding:3px 4px;min-height:44px;border-radius:7px;}
+  .stadium-subpage main .epp-profile-dialog {max-width:calc(100% - 20px);}
+  .stadium-subpage main .epp-profile-dialog select {font-size:16px;}
 }
