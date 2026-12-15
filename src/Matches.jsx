@@ -887,11 +887,13 @@ export default function Matches({
                             {playerName(member.player_id)}
                           </strong>
 
-                          <p>
-                            {attendanceOptions[
-                              member.attendance_status
-                            ] || 'Belirlenmedi'}
-                          </p>
+                          {match.status === 'completed' && (
+                            <p>
+                              {attendanceOptions[
+                                member.attendance_status
+                              ] || 'Belirlenmedi'}
+                            </p>
+                          )}
 
                           {match.status === 'completed' && (
                             <p>
