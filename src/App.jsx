@@ -688,41 +688,6 @@ export default function App() {
           </button>
         </section>
 
-        <div className="grid">
-          <article className="tile">
-            <span>Aktif oyuncular</span>
-            <b>{activePlayers.length}</b>
-            <small>Lig oyuncuları</small>
-
-            <button
-              type="button"
-              onClick={() =>
-                navigate('Oyuncular')
-              }
-            >
-              Oyuncuları gör
-            </button>
-          </article>
-
-          <article className="tile">
-            <span>Misafir oyuncular</span>
-            <b>{guestPlayers.length}</b>
-            <small>Aktif misafirler</small>
-          </article>
-
-          <article className="tile">
-            <span>Toplam maç</span>
-            <b>{matches.length}</b>
-            <small>Bütün maç kayıtları</small>
-          </article>
-
-          <article className="tile">
-            <span>Oynanan maçlar</span>
-            <b>{completedMatches.length}</b>
-            <small>Tamamlanan maçlar</small>
-          </article>
-        </div>
-
         <section className="panel">
           <h2>Sıradaki maç</h2>
 
@@ -775,6 +740,41 @@ export default function App() {
             </p>
           )}
         </section>
+
+        <div className="grid">
+          <article className="tile">
+            <span>Aktif oyuncular</span>
+            <b>{activePlayers.length}</b>
+            <small>Lig oyuncuları</small>
+
+            <button
+              type="button"
+              onClick={() =>
+                navigate('Oyuncular')
+              }
+            >
+              Oyuncuları gör
+            </button>
+          </article>
+
+          <article className="tile">
+            <span>Misafir oyuncular</span>
+            <b>{guestPlayers.length}</b>
+            <small>Aktif misafirler</small>
+          </article>
+
+          <article className="tile">
+            <span>Toplam maç</span>
+            <b>{matches.length}</b>
+            <small>Bütün maç kayıtları</small>
+          </article>
+
+          <article className="tile">
+            <span>Oynanan maçlar</span>
+            <b>{completedMatches.length}</b>
+            <small>Tamamlanan maçlar</small>
+          </article>
+        </div>
 
         <section className="panel">
           <h2>Haftalık katılım</h2>
