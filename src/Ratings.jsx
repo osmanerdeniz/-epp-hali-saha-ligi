@@ -132,9 +132,9 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
         .eq('status', 'completed')
         .order('match_date', { ascending: false }),
 
-      supabase.rpc('get_initial_rating_groups', {
+      isAdmin ? supabase.rpc('get_initial_rating_groups', {
         p_league_id: LEAGUE_ID
-      }),
+      }) : Promise.resolve({ data: [], error: null }),
 
       supabase
         .from('leagues')
@@ -717,7 +717,7 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
                 )}
               </section>
 
-              <section className="panel">
+              {isAdmin && <section className="panel">
                 <h3>Değerlendirme durumu</h3>
 
                 {summaries.length === 0 ? (
@@ -773,7 +773,7 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
                     </article>
                   ))
                 )}
-              </section>
+              </section>}
             </>
           )}
 
