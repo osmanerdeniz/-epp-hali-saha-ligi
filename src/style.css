@@ -1028,3 +1028,66 @@ footer {margin-top:36px;padding-block:14px;}
   .stadium-home .hero .eyebrow {font-size:10px;gap:8px;}
   .stadium-home .hero p:last-child {font-size:12px;line-height:1.25;}
 }
+
+
+/* V2.16 — shared stadium theme for the first group of content pages.
+   Keep existing layouts, controls, warning states and table semantics. */
+.shell.stadium-home.stadium-subpage {
+  isolation:isolate;
+  background:#13391e;
+}
+.shell.stadium-subpage::before {
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background-color:#13391e;
+  background-image:linear-gradient(180deg,rgba(2,21,30,.20),rgba(3,23,12,.16) 60%,rgba(3,24,12,.38)),url('/epp-stadium.webp');
+  background-size:cover,cover;background-position:center,center;background-repeat:no-repeat;
+}
+.stadium-subpage main {width:min(1180px,calc(100% - 40px));}
+.stadium-subpage .hero {padding:15px 0 14px;}
+.stadium-subpage .hero h1 {font-size:clamp(29px,3.6vw,48px);}
+.stadium-subpage main :is(.panel,.tile) {
+  background:linear-gradient(110deg,rgba(6,46,38,.79),rgba(12,48,27,.77));
+  border-color:#a1d6ac;
+  color:#fff;
+  text-shadow:0 1px 2px rgba(0,18,10,.65);
+  box-shadow:inset 0 1px 0 #dcffce24,0 4px 14px #001e1626;
+}
+.stadium-subpage main .panel .panel,
+.stadium-subpage main .panel .tile {
+  background:linear-gradient(110deg,rgba(6,46,38,.83),rgba(12,48,27,.81));
+  border-color:#83b496;
+}
+.stadium-subpage main :is(h2,h3) {color:#fff;}
+.stadium-subpage main .muted,.stadium-subpage main .tile small,.stadium-subpage main .tile span {color:#eef7e9;}
+.stadium-subpage main .tile b,.stadium-subpage main .count {color:#ffe68d;}
+.stadium-subpage main .epp-current-match {color:#c5fa9e;}
+.stadium-subpage main button:not(.danger) {
+  background:#0e3d27;border-color:#b9f5a2;color:#fff;
+  border-radius:9px;
+}
+.stadium-subpage main button.primary:not(.danger) {
+  background:linear-gradient(180deg,#438d3b,#18551d);border-color:#b8f49e;color:#fff;
+}
+.stadium-subpage main button:not(.danger):hover:not(:disabled) {background:#286a38;border-color:#d2ffb7;}
+.stadium-subpage main :is(button,input,select,textarea,a):focus-visible {outline-color:#dbffba;}
+.stadium-subpage main :is(input:not([type=checkbox]):not([type=range]),select,textarea) {
+  background-color:#092c20;color:#fff;border-color:#7ab18e;
+}
+.stadium-subpage main select option {background:#092c20;color:#fff;}
+.stadium-subpage main input[type=checkbox] {accent-color:#438d3b;}
+.stadium-subpage main .table-wrap {overflow-x:auto;}
+.stadium-subpage main .fee-account {overflow-wrap:anywhere;}
+.stadium-subpage footer {background:rgba(3,35,28,.74);}
+@media (max-width:720px), (max-width:950px) and (pointer:coarse) {
+  .shell.stadium-subpage::before {
+    background-image:linear-gradient(180deg,rgba(2,21,30,.22),rgba(3,23,12,.12) 65%,rgba(3,24,12,.25)),url('/epp-stadium.webp');
+    background-position:center,center 53%;height:100vh;height:100svh;
+  }
+  .stadium-subpage main {width:calc(100% - 20px);padding-bottom:14px;}
+  .stadium-subpage .hero {padding:10px 8px 12px;}
+  .stadium-subpage .hero h1 {font-size:clamp(27px,7vw,35px);}
+  .stadium-subpage main :is(.panel,.tile) {padding:12px;border-radius:13px;min-width:0;}
+  .stadium-subpage main .actions {flex-wrap:wrap;}
+  .stadium-subpage main .actions button {max-width:100%;white-space:normal;}
+  .stadium-subpage main :is(input:not([type=checkbox]):not([type=range]),select,textarea) {max-width:100%;font-size:16px;}
+}
