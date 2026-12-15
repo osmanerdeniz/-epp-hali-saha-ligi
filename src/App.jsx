@@ -23,12 +23,11 @@ import Ratings from './Ratings';
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.7';
+const APP_VERSION = '2.8';
 
 const sections = [
   'Ana Sayfa',
   'Oyuncu Profil Kartı',
-  'Oyuncular',
   'Sahalar',
   'Maçlar',
   'Katılım',
@@ -805,10 +804,10 @@ export default function App() {
             <button
               type="button"
               onClick={() =>
-                navigate('Oyuncular')
+                navigate('Oyuncu Profil Kartı')
               }
             >
-              Oyuncuları gör
+              Oyuncu profillerini gör
             </button>
           </article>
 
@@ -1017,9 +1016,6 @@ export default function App() {
     switch (section) {
       case 'Oyuncu Profil Kartı':
         return <PlayerProfiles {...sharedProps} />;
-
-      case 'Oyuncular':
-        return <Players {...sharedProps} />;
 
       case 'Sahalar':
         return <Venues {...sharedProps} />;
