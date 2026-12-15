@@ -36,7 +36,7 @@ const Ratings = lazy(loadRatings);
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.25';
+const APP_VERSION = '2.26';
 
 const homeIconPaths = {
   home: <><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></>,
@@ -171,16 +171,24 @@ export default function App() {
   const swipeViewport = useRef(null);
   const swipeHandlers = useRef(null);
   const swipeTimer = useRef(null);
+  const swipeFrame = useRef(null);
+  const swipeSettling = useRef(false);
   const [slide, setSlide] = useState(null);
 
   function resetSlide() {
     swipeStart.current = null;
     if (swipeTimer.current !== null) window.clearTimeout(swipeTimer.current);
     swipeTimer.current = null;
+    if (swipeFrame.current !== null) window.cancelAnimationFrame(swipeFrame.current);
+    swipeFrame.current = null;
+    swipeSettling.current = false;
     setSlide(null);
     const viewport = swipeViewport.current;
     if (viewport) {
       viewport.classList.remove('epp-is-settling');
+      viewport.style.removeProperty('--epp-slide-x');
+      viewport.style.removeProperty('--epp-slide-side');
+      viewport.style.removeProperty('--epp-preview-top');
     }
   }
 
@@ -188,8 +196,11 @@ export default function App() {
     resetSlide();
     return () => {
       if (swipeTimer.current !== null) window.clearTimeout(swipeTimer.current);
+      if (swipeFrame.current !== null) window.cancelAnimationFrame(swipeFrame.current);
+      swipeFrame.current = null;
       swipeStart.current = null;
       swipeTimer.current = null;
+      swipeSettling.current = false;
     };
   }, [section, session?.user?.id]);
 
@@ -982,50 +993,75 @@ export default function App() {
   }, [section, showManagementTab, Boolean(session)]);
 
   function startPageSwipe(event) {
-    if (swipeTimer.current !== null) return;
+    if (swipeSettling.current) return;
     swipeStart.current = null;
     if (event.touches.length !== 1 || authLoading || accountLoading ||
         managementPage || document.querySelector('dialog[open]')) return;
-    // Never preview account actions during a recovery or invitation flow.
     const params = new URLSearchParams(window.location.search);
     const hash = new URLSearchParams(window.location.hash.slice(1));
     if (params.has('invite') || params.has('reset') || hash.get('type') === 'recovery') return;
     const target = event.target;
+    // Native controls, horizontal tables and formation editing keep their own gestures.
     if (!(target instanceof Element) ||
-        target.closest('button,a,input,select,textarea,label,form,fieldset,dialog,[contenteditable],[role="slider"],.table-wrap,.rating-picker-menu,.jersey-number-grid')) return;
+        target.closest('button,a,input,select,textarea,label,dialog,[contenteditable],[role="slider"],.table-wrap,.rating-picker-menu,.jersey-number-grid,[data-formation-slot]')) return;
     for (let node = target; node && node !== event.currentTarget; node = node.parentElement) {
+      if (node.scrollWidth <= node.clientWidth + 1) continue;
       const overflow = window.getComputedStyle(node).overflowX;
-      if ((overflow === 'auto' || overflow === 'scroll') && node.scrollWidth > node.clientWidth + 1) return;
+      if (overflow === 'auto' || overflow === 'scroll') return;
     }
     const t = event.touches[0];
-    if (t.clientX < 24 || t.clientX > window.innerWidth - 24) return;
-    const width = swipeViewport.current?.clientWidth || window.innerWidth;
-    swipeStart.current = {x:t.clientX,y:t.clientY,time:Date.now(),id:t.identifier,width,
-      section, userId:session?.user?.id, direction:0, target:null, dx:0};
+    if (t.clientX < 16 || t.clientX > window.innerWidth - 16) return;
+    const viewport=swipeViewport.current;
+    const width = viewport?.clientWidth || window.innerWidth;
+    const now=performance.now();
+    swipeStart.current = {x:t.clientX,y:t.clientY,time:now,id:t.identifier,width,
+      section, userId:session?.user?.id, direction:0, target:null, dx:0,
+      lastX:t.clientX,lastTime:now,velocity:0};
+  }
+
+  function paintSwipe(start) {
+    if (swipeFrame.current !== null) return;
+    swipeFrame.current = window.requestAnimationFrame(() => {
+      swipeFrame.current = null;
+      if (swipeStart.current !== start || swipeSettling.current) return;
+      swipeViewport.current?.style.setProperty('--epp-slide-x',start.dx+'px');
+    });
   }
 
   function settlePageSwipe(commit) {
+    if (swipeSettling.current) return;
     const start = swipeStart.current;
     swipeStart.current = null;
+    if (swipeFrame.current !== null) window.cancelAnimationFrame(swipeFrame.current);
+    swipeFrame.current = null;
     const viewport = swipeViewport.current;
     if (!start?.target || !viewport) { resetSlide(); return; }
+    swipeSettling.current = true;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    viewport.classList.add('epp-is-settling');
-    // Force the current dragged position to be calculated before the snap.
-    void viewport.offsetWidth;
-    viewport.style.setProperty('--epp-slide-x', commit ? (-start.direction * start.width) + 'px' : '0px');
-    swipeTimer.current = window.setTimeout(() => {
+    const finish = () => {
       swipeTimer.current = null;
       if (commit) {
         navigate(start.target);
-        window.scrollTo({top:0,behavior:'auto'});
+        window.scrollTo({top:0,behavior:'instant'});
       } else resetSlide();
-    }, reduced ? 0 : 235);
+    };
+    if (reduced) { finish(); return; }
+    // Apply the last finger position, then animate on the following frame.
+    viewport.style.setProperty('--epp-slide-x',start.dx+'px');
+    swipeFrame.current = window.requestAnimationFrame(() => {
+      swipeFrame.current = window.requestAnimationFrame(() => {
+        swipeFrame.current = null;
+        if (!swipeSettling.current) return;
+        viewport.classList.add('epp-is-settling');
+        viewport.style.setProperty('--epp-slide-x',commit?(-start.direction*start.width)+'px':'0px');
+        swipeTimer.current = window.setTimeout(finish,195);
+      });
+    });
   }
 
   function movePageSwipe(event) {
     const start = swipeStart.current;
-    if (!start) return;
+    if (!start || swipeSettling.current) return;
     if (event.touches.length !== 1) { settlePageSwipe(false); return; }
     const t = event.touches[0];
     if (t.identifier !== start.id || start.section !== section || start.userId !== session?.user?.id) {
@@ -1033,36 +1069,51 @@ export default function App() {
     }
     const dx = t.clientX - start.x, dy = t.clientY - start.y;
     if (!start.direction) {
-      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { swipeStart.current = null; return; }
-      if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      if (Math.abs(dy) > 9 && Math.abs(dy) >= Math.abs(dx)) { swipeStart.current = null; return; }
+      if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)*1.15) return;
       const tabs = [...sections, ...(showManagementTab ? ['Yönetim Paneli'] : []), 'Giriş'];
       const index = tabs.indexOf(section);
       const direction = dx < 0 ? 1 : -1;
       const target = tabs[index + direction];
-      if (index < 0 || !target || !event.cancelable) { swipeStart.current = null; return; }
+      const viewport = swipeViewport.current;
+      if (index < 0 || !target || !viewport || !event.cancelable) { swipeStart.current = null; return; }
+      event.preventDefault();
       start.direction = direction;
       start.target = target;
-      const viewport = swipeViewport.current;
       viewport.style.setProperty('--epp-slide-side', (direction * 100) + '%');
       viewport.style.setProperty('--epp-preview-top', Math.max(0, -viewport.getBoundingClientRect().top) + 'px');
+      viewport.style.setProperty('--epp-slide-x', '0px');
       setSlide({target});
     }
     if (event.cancelable) event.preventDefault();
+    const now=performance.now(), dt=now-start.lastTime;
+    if (dt>0) {
+      const speed=(t.clientX-start.lastX)/dt;
+      start.velocity=dt>100?speed:start.velocity*.35+speed*.65;
+    }
+    start.lastX=t.clientX;start.lastTime=now;
     start.dx = start.direction > 0 ? Math.max(-start.width, Math.min(0, dx)) : Math.min(start.width, Math.max(0, dx));
-    swipeViewport.current?.style.setProperty('--epp-slide-x', start.dx + 'px');
+    paintSwipe(start);
   }
 
   function endPageSwipe(event) {
     const start = swipeStart.current;
-    if (!start?.target) { swipeStart.current = null; return; }
+    if (!start?.target || swipeSettling.current) { swipeStart.current = null; return; }
     if (event.cancelable) event.preventDefault();
-    const elapsed = Date.now() - start.time;
-    const distance = Math.abs(start.dx);
-    const commit = !event.touches.length && (distance >= start.width * .27 || (distance >= 65 && elapsed < 500));
+    const now=performance.now();
+    const touch=Array.from(event.changedTouches||[]).find(t=>t.identifier===start.id);
+    if(touch) {
+      const dx=touch.clientX-start.x;
+      start.dx=start.direction>0?Math.max(-start.width,Math.min(0,dx)):Math.min(start.width,Math.max(0,dx));
+    }
+    const distance=Math.abs(start.dx);
+    const flick=now-start.lastTime<110 && start.velocity*start.direction<-.25;
+    const commit=!event.touches.length && (distance>=Math.min(90,start.width*.21) ||
+      (distance>=36 && flick) || (distance>=48 && now-start.time<350));
     settlePageSwipe(commit);
   }
 
-  swipeHandlers.current = {start:startPageSwipe,move:movePageSwipe,end:endPageSwipe,cancel:()=>settlePageSwipe(false)};
+  swipeHandlers.current = {start:startPageSwipe,move:movePageSwipe,end:endPageSwipe,cancel:()=>{if(!swipeSettling.current)settlePageSwipe(false);}};
 
   function renderPage(target, preview) {
     const title = target === 'Giriş' && session ? 'Hesabım' :
