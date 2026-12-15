@@ -61,6 +61,7 @@ export default function WeeklyPolls({
   const [league, setLeague] = useState(null);
   const [editing, setEditing] = useState(false);
   const [adminForm, setAdminForm] = useState(null);
+  const [manualPlayer, setManualPlayer] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -188,6 +189,7 @@ export default function WeeklyPolls({
     setMessage('');
     setEditing(false);
     setAdminForm(null);
+    setManualPlayer('');
     setLoading(false);
 
     if (!supabase || !session) return;
@@ -223,6 +225,7 @@ export default function WeeklyPolls({
     setBonuses([]);
     setEditing(false);
     setAdminForm(null);
+    setManualPlayer('');
 
     if (!supabase || !session || !selectedPoll) {
       return;
@@ -325,6 +328,39 @@ export default function WeeklyPolls({
       !poll.closes_at ||
       new Date(poll.closes_at).getTime() > clock
     );
+
+  const linkedMatch = matches.find(match => match.id === poll?.match_id);
+  const matchStartsAt = linkedMatch?.match_date && linkedMatch?.start_time
+    ? Date.parse(linkedMatch.match_date + 'T' + linkedMatch.start_time.slice(0,5) + ':00+03:00')
+    : NaN;
+  const localToday = new Intl.DateTimeFormat('sv-SE',{ timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit' }).format(new Date(clock));
+  const canManageResponses = Boolean(isAdmin && poll && ['open','closed'].includes(poll.status) &&
+    new Date(poll.opens_at).getTime() <= clock && bonuses.length === 0 &&
+    (poll.match_id
+      ? linkedMatch?.status === 'planned' && Number.isFinite(matchStartsAt) && clock < matchStartsAt
+      : isOpen && Date.parse(localToday) < Date.parse(poll.week_start) + 7 * 86400000));
+  const manualPlayers = players.filter(player => player.is_active && !player.is_guest)
+    .sort((a,b) => (a.first_name + ' ' + a.last_name).localeCompare(b.first_name + ' ' + b.last_name,'tr'));
+  const manualCurrent = responses.find(item => item.player_id === manualPlayer);
+
+  async function manageResponse(playerId, response) {
+    if (!canManageResponses || !playerId || loading) return;
+    const label = response === 'remove' ? 'anket cevabı kaldırılsın mı?' : 'adına "' + responseOptions[response] + '" cevabı kaydedilsin mi?';
+    if (!window.confirm(playerName(playerId) + ' — ' + label)) return;
+    setLoading(true);
+    setMessage('');
+    try {
+      checkResult(await supabase.rpc('admin_set_weekly_poll_response', {
+        p_poll_id: poll.id, p_player_id: playerId, p_response: response
+      }));
+      await refreshDetails(poll.id);
+      setMessage(playerName(playerId) + (response === 'remove' ? ' anketten çıkarıldı.' : ' — ' + responseOptions[response] + ' cevabı kaydedildi.'));
+      setManualPlayer('');
+    } catch (error) {
+      setMessage('Yönetici işlemi başarısız: ' + error.message);
+      try { await refreshDetails(poll.id); } catch { /* keep original error */ }
+    } finally { setLoading(false); }
+  }
 
   function playerName(id) {
     const player = players.find(item => item.id === id);
@@ -489,6 +525,7 @@ export default function WeeklyPolls({
 
       setEditing(false);
       setAdminForm(null);
+    setManualPlayer('');
 
       await refresh();
       await refreshDetails(poll.id);
@@ -578,6 +615,9 @@ export default function WeeklyPolls({
             {items.map(item => (
               <li key={item.id}>
                 {playerName(item.player_id)}
+                {canManageResponses && <button type="button" className="danger" style={{marginLeft:'8px',padding:'4px 8px',fontSize:'12px'}}
+                  disabled={loading} onClick={() => manageResponse(item.player_id,'remove')}
+                  aria-label={playerName(item.player_id) + ' anket cevabını kaldır'}>Çıkar</button>}
               </li>
             ))}
           </ol>
@@ -759,6 +799,30 @@ export default function WeeklyPolls({
                 Listeyi yenile
               </button>
 
+              {isAdmin && (
+                <section className="panel">
+                  <h3>Oyuncu adına katılım bildir</h3>
+                  {canManageResponses ? <>
+                    <p className="muted">Sözlü bildirilen katılımı ekle, değiştir veya kaldır. Kontenjan sınırı geçerlidir.</p>
+                    <label>Oyuncu
+                      <select value={manualPlayer} disabled={loading} onChange={e => setManualPlayer(e.target.value)}>
+                        <option value="">Oyuncu seç</option>
+                        {manualPlayers.map(player => {
+                          const response = responses.find(item => item.player_id === player.id);
+                          return <option key={player.id} value={player.id}>{playerName(player.id)} — {responseOptions[response?.response] || 'Cevap yok'}</option>;
+                        })}
+                      </select>
+                    </label>
+                    <div className="actions">
+                      {Object.entries(responseOptions).map(([value,label]) => (
+                        <button type="button" key={value} disabled={loading || !manualPlayer || (value === 'accepted' && remaining === 0 && manualCurrent?.response !== 'accepted')}
+                          onClick={() => manageResponse(manualPlayer,value)}>{label}</button>
+                      ))}
+                      <button type="button" className="danger" disabled={loading || !manualCurrent} onClick={() => manageResponse(manualPlayer,'remove')}>Cevabı kaldır</button>
+                    </div>
+                  </> : <p className="muted">Bu anket şu anda yönetici tarafından değiştirilemez. Geçmiş, iptal edilmiş ve bonusu dağıtılmış anketler korunur.</p>}
+                </section>
+              )}
               <div className="grid">
                 {renderResponses('Geliyorum', accepted)}
                 {renderResponses('Gelemiyorum', declined)}
@@ -912,6 +976,7 @@ export default function WeeklyPolls({
                         onClick={() => {
                           setEditing(false);
                           setAdminForm(null);
+    setManualPlayer('');
                         }}
                       >
                         Vazgeç
