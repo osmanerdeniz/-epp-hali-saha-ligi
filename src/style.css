@@ -692,3 +692,11 @@ body {
 .epp-category-comparison .epp-initial-value{color:#d9e7d2;}
 .epp-category-comparison progress{width:100%;min-width:0;}
 .epp-current-match{display:block;font-weight:800;margin-bottom:4px;}
+
+/* Önerilen birincil ve ikincil mevki */
+.epp-position-block .epp-position-primary {font-size:clamp(32px,5.4vw,54px);margin:3px 0;}
+.epp-position-secondary {margin:6px 0 2px;color:#ffe294;line-height:1.05;}
+.epp-position-secondary strong {font-size:clamp(18px,3vw,25px);}
+.epp-position-secondary small {margin-top:2px;}
+.epp-position-block>small {overflow-wrap:anywhere;}
+.epp-overall-compare .epp-skill-stars {margin-top:4px;font-size:13px;}

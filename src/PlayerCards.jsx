@@ -7,6 +7,65 @@ import { skillCategories } from './skillCategories';
 const leagueId = '58864905-5ba1-4a6c-83fb-5204b7879718';
 const score = value => value == null ? '—' : (Number(value) * 10).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+
+const positions = [
+  {
+    "code": "KL",
+    "name": "Kaleci",
+    "weights": {
+      "saves": 65,
+      "positioning": 15,
+      "ball_control": 10,
+      "passing": 10
+    }
+  },
+  {
+    "code": "DF",
+    "name": "Defans",
+    "weights": {
+      "defending": 40,
+      "positioning": 20,
+      "effort": 15,
+      "teamwork": 10,
+      "stamina": 10,
+      "speed": 5
+    }
+  },
+  {
+    "code": "OS",
+    "name": "Orta saha",
+    "weights": {
+      "passing": 25,
+      "ball_control": 20,
+      "teamwork": 20,
+      "stamina": 10,
+      "positioning": 10,
+      "dribbling": 10,
+      "effort": 5
+    }
+  },
+  {
+    "code": "FV",
+    "name": "Forvet",
+    "weights": {
+      "shooting": 30,
+      "attack": 30,
+      "speed": 15,
+      "dribbling": 10,
+      "ball_control": 10,
+      "positioning": 5
+    }
+  }
+];
+
+function getPositions(scores){
+return positions.flatMap(p=>{
+const entries=Object.entries(p.weights);
+if(entries.some(([key])=>scores?.[key]==null||!Number.isFinite(Number(scores[key]))||Number(scores[key])<1||Number(scores[key])>10))return [];
+return [{code:p.code,name:p.name,fit:entries.reduce((sum,[key,weight])=>sum+Number(scores[key])*weight,0)/100}];
+}).sort((a,b)=>b.fit-a.fit).slice(0,2);
+}
+
 export default function PlayerCards({ players, jerseys, periodId, periodName, session, isAdmin }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -40,7 +99,7 @@ export default function PlayerCards({ players, jerseys, periodId, periodName, se
   const find = (rows, id) => rows.find(r => r.player_id === id);
   return <section className="panel epp-cards">
     <h3>Oyuncu Profil Kartı</h3>
-    <p className="muted">{periodName || 'Sezon seçilmedi'} · Altın yıldızlar başlangıç yetenek seviyesini gösterir. Çubuklar güncel puanı gösterir; maç katkıları sezonun planlanan maç sayısına bölünür. Başarı ödülleri henüz etkin değil.</p>
+    <p className="muted">{periodName || 'Sezon seçilmedi'} · Sol üstteki mevkiler güncel kriter puanlarından hesaplanan önerilerdir. Altın yıldızlar başlangıç yetenek seviyesini gösterir. Çubuklar güncel puanı gösterir; maç katkıları sezonun planlanan maç sayısına bölünür. Başarı ödülleri henüz etkin değil.</p>
     {!regular.length && <p>Henüz normal oyuncu kaydı bulunmuyor.</p>}
     <div className="epp-card-grid">
     {regular.map(player => {
@@ -52,16 +111,23 @@ export default function PlayerCards({ players, jerseys, periodId, periodName, se
       const current = progress?.current_scores || initial;
       const initialOverall = progress?.initial_scores?.overall ?? skill?.average_rating;
       const currentOverall = progress?.current_scores?.overall ?? initialOverall;
+      const [primary, secondary] = skill?.is_ready ? getPositions(current) : [];
       return <article className="epp-card" key={player.id}>
         <div className="epp-card-top">
-          <div className="epp-score-block"><strong className="epp-score">{skill?.is_ready ? (Number(currentOverall)*10).toLocaleString('tr-TR',{ maximumFractionDigits: 1 }) : '—'}</strong><small>Güncel yetenek</small><SkillStars group={skill?.is_ready ? skill.rating_group : null}/><b>#{jerseys.find(j => j.player_id === player.id)?.jersey_number ?? '—'}</b></div>
+          <div className="epp-score-block epp-position-block">
+            <small>Mevki</small>
+            <strong className="epp-score epp-position-primary" title={primary?.name || 'Yeterli değerlendirme yok'}>{primary?.code ?? '—'}</strong>
+            <small>{primary?.name || 'Bekleniyor'}</small>
+            {secondary && <div className="epp-position-secondary" title={secondary.name}><strong>{secondary.code}</strong><small>{secondary.name}</small></div>}
+            <b>#{jerseys.find(j => j.player_id === player.id)?.jersey_number ?? '—'}</b>
+          </div>
           <PlayerPhoto player={player} session={session} isAdmin={isAdmin}/>
           <img className="epp-emblem" src="/epp-logo.svg" alt="EPP" />
         </div>
         <h4 className="epp-name-banner">{player.first_name} {player.last_name}</h4>
         <div className="epp-overall-compare">
           <div><small>Güncel</small><b>{skill?.is_ready ? score(currentOverall) : '—'}</b></div>
-          <div><small>Başlangıç</small><b>{skill?.is_ready ? score(initialOverall) : '—'}</b></div>
+          <div><small>Başlangıç</small><b>{skill?.is_ready ? score(initialOverall) : '—'}</b><SkillStars group={skill?.is_ready ? skill.rating_group : null}/></div>
         </div>
         <div className="epp-awards epp-awards-pending" aria-label="Ödül alanı — henüz yıldız verilmedi"><span aria-hidden="true">☆</span><span aria-hidden="true">☆</span><span aria-hidden="true">☆</span><small>Yıldız ödülleri yakında</small></div>
         {!skill?.is_ready && <p className="epp-pending">{skill?.vote_count ?? 0}/{data.minimum} değerlendirme</p>}
