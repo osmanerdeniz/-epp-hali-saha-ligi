@@ -75,7 +75,8 @@ function mapLink(venue) {
 export default function Matches({
   session,
   isAdmin = false,
-  isMainAdmin = false
+  isMainAdmin = false,
+  canEditTeams = isAdmin
 }) {
   const formRef = useRef(null);
   const [matches, setMatches] = useState([]);
@@ -90,6 +91,7 @@ export default function Matches({
   const [message, setMessage] = useState('');
   const [expandedMatch, setExpandedMatch] = useState(null);
   const [matchDetails, setMatchDetails] = useState(null);
+  const [teamEditor, setTeamEditor] = useState(null);
 
   async function fetchAll() {
     const results = await Promise.all([
@@ -156,6 +158,7 @@ export default function Matches({
     setPeriods([]);
     setExpandedMatch(null);
     setMatchDetails(null);
+    setTeamEditor(null);
     setEditingMatch(null);
     setForm({ ...emptyForm });
     setRoster({});
@@ -596,6 +599,7 @@ export default function Matches({
   }
 
   async function showDetails(match) {
+    setTeamEditor(null);
     if (expandedMatch === match.id) {
       setExpandedMatch(null);
       setMatchDetails(null);
@@ -613,6 +617,107 @@ export default function Matches({
     } finally {
       setLoading(false);
     }
+  }
+
+  function memberSignature(details) {
+    return JSON.stringify(details.members.map(m => [m.player_id, m.team, m.attendance_status]).sort((a,b)=>a[0].localeCompare(b[0])));
+  }
+
+  async function fetchPollCandidates(matchId) {
+    const poll = checkResult(await supabase.from('weekly_polls')
+      .select('id,status,opens_at').eq('league_id',LEAGUE_ID).eq('match_id',matchId).maybeSingle());
+    if (!poll || !['open','closed'].includes(poll.status) || Date.parse(poll.opens_at) > Date.now())
+      throw new Error('Bu maça bağlı açılmış veya kapanmış bir katılım anketi bulunamadı.');
+    const [responses, activePlayers] = (await Promise.all([
+      supabase.from('weekly_poll_responses').select('player_id').eq('poll_id',poll.id).eq('response','accepted'),
+      supabase.from('players').select('id,first_name,last_name,is_guest').eq('league_id',LEAGUE_ID).eq('is_active',true)
+    ])).map(checkResult);
+    const ids = new Set((responses || []).map(r=>r.player_id));
+    const candidates = (activePlayers || []).filter(p=>ids.has(p.id))
+      .sort((a,b)=>(a.first_name+' '+a.last_name).localeCompare(b.first_name+' '+b.last_name,'tr'));
+    return {pollId:poll.id,candidates};
+  }
+
+  async function openTeamEditor(match) {
+    if (!canEditTeams || !session || loading || match.status !== 'planned') return;
+    setLoading(true);setMessage('');
+    try {
+      const [details,source,freshMatch] = await Promise.all([
+        fetchDetails(match.id),fetchPollCandidates(match.id),
+        supabase.from('matches').select('id,status').eq('league_id',LEAGUE_ID).eq('id',match.id).single().then(checkResult)
+      ]);
+      if (freshMatch.status !== 'planned') throw new Error('Yalnızca planlanmış maçların takımları düzenlenebilir.');
+      if (details.ratings.length || details.goals.length || details.assists.length) throw new Error('Bu maçın istatistikleri mevcut. Maç Yönetimi bölümünü kullanın.');
+      setMatchDetails(details);
+      setTeamEditor({matchId:match.id,pollId:source.pollId,candidates:source.candidates,
+        original:details.members,signature:memberSignature(details),
+        draft:Object.fromEntries(details.members.map(m=>[m.player_id,m.team]))});
+    } catch(error) {setMessage(error.message);}
+    finally {setLoading(false);}
+  }
+
+  function chooseTeam(playerId,team) {
+    if (!canEditTeams || loading || !playerId) return;
+    setTeamEditor(prev => {
+      if (!prev || !prev.candidates.some(p=>p.id===playerId)) return prev;
+      const existing=prev.original.find(m=>m.player_id===playerId);
+      if (existing && existing.attendance_status !== 'pending') return prev;
+      return {...prev,draft:{...prev.draft,[playerId]:team}};
+    });
+  }
+
+  function undoTeamChoice(playerId) {
+    setTeamEditor(prev => {
+      if (!prev || loading) return prev;
+      const draft={...prev.draft};
+      const original=prev.original.find(m=>m.player_id===playerId);
+      if (original) draft[playerId]=original.team; else delete draft[playerId];
+      return {...prev,draft};
+    });
+  }
+
+  async function savePollTeams(match) {
+    if (!canEditTeams || !session || loading || teamEditor?.matchId !== match.id || match.status!=='planned') return;
+    const draft=teamEditor;
+    const changes=Object.entries(draft.draft).filter(([id,team])=>draft.original.find(m=>m.player_id===id)?.team!==team);
+    if (!changes.length) {setTeamEditor(null);return;}
+    setLoading(true);setMessage('');
+    let saved=false;
+    try {
+      const [freshMatch,details,source]=await Promise.all([
+        supabase.from('matches').select('*').eq('league_id',LEAGUE_ID).eq('id',match.id).single().then(checkResult),
+        fetchDetails(match.id),fetchPollCandidates(match.id)
+      ]);
+      if (freshMatch.status!=='planned' || details.ratings.length || details.goals.length || details.assists.length)
+        throw new Error('Maç durumu veya istatistikleri değişti. Kadro düzenlenemedi.');
+      if (source.pollId!==draft.pollId || memberSignature(details)!==draft.signature)
+        throw new Error('Maç kadrosu veya bağlı anket değişti. Takım seçimini yeniden açın.');
+      const accepted=new Set(source.candidates.map(p=>p.id));
+      if(changes.some(([id,team])=>!accepted.has(id) || !['A','B'].includes(team)))
+        throw new Error('Seçilen oyunculardan biri artık Geliyorum listesinde değil. Anketi yeniden yükleyin.');
+      const members=new Map(details.members.map(m=>[m.player_id,{...m}]));
+      changes.forEach(([id,team])=>{
+        const old=members.get(id);
+        if(old && old.attendance_status!=='pending') throw new Error('Katılım durumu belirlenmiş oyuncunun takımı bu ekrandan değiştirilemez.');
+        members.set(id,{player_id:id,team,attendance_status:old?.attendance_status || 'pending'});
+      });
+      const payload={
+        match_date:freshMatch.match_date,start_time:freshMatch.start_time,end_time:freshMatch.end_time,
+        venue_id:freshMatch.venue_id,season_id:freshMatch.season_id,description:freshMatch.description,
+        team_a_name:freshMatch.team_a_name,team_b_name:freshMatch.team_b_name,
+        score_a:null,score_b:null,status:'planned'
+      };
+      checkResult(await supabase.rpc('save_match_atomic',{p_league_id:LEAGUE_ID,p_match_id:match.id,p_match:payload,
+        p_roster:[...members.values()].map(m=>({player_id:m.player_id,team:m.team,attendance_status:m.attendance_status,goals:0,assists:0,goal_count:0,assist_count:0}))}));
+      saved=true;
+      setTeamEditor(null);
+      setMatchDetails(await fetchDetails(match.id));
+      // Any open general editing form may now contain an old roster.
+      if(editingMatch?.id===match.id) resetForm();
+      await refresh();
+      setMessage('Takımlar başarıyla maç kadrosuna kaydedildi.');
+    } catch(error) {setMessage(saved?'Takımlar kaydedildi ancak ekran yenilenemedi: '+error.message:'Takımlar kaydedilemedi: '+error.message);}
+    finally {setLoading(false);}
   }
 
   function playerName(id) {
@@ -735,6 +840,16 @@ export default function Matches({
 
             {(match.id === currentMatch?.id || expandedMatch === match.id) && <MatchFee key={match.id} matchId={match.id} session={session} isAdmin={isAdmin}/>}
             {expandedMatch === match.id && matchDetails && (
+              <>
+              {canEditTeams && match.status === 'planned' && (
+                <div className="actions">
+                  <button type="button" className="primary" disabled={loading} onClick={()=>openTeamEditor(match)}>
+                    {teamEditor?.matchId===match.id?'Anket listesini yenile':'Anketten oyuncu seç'}
+                  </button>
+                  {teamEditor?.matchId===match.id && <button type="button" disabled={loading} onClick={()=>setTeamEditor(null)}>Vazgeç</button>}
+                </div>
+              )}
+              {teamEditor?.matchId===match.id && <p className="muted">{teamEditor.candidates.length} aktif oyuncu Geliyorum listesinde. Takımı seç; değişiklikler kaydedilene kadar taslak olarak kalır.</p>}
               <div className="grid">
                 {['A', 'B'].map(team => (
                   <section className="panel" key={team}>
@@ -744,7 +859,27 @@ export default function Matches({
                         : match.team_b_name}
                     </h3>
 
-                    {matchDetails.members
+                    {teamEditor?.matchId===match.id ? <>
+                      <p className="muted">{Object.values(teamEditor.draft).filter(t=>t===team).length} oyuncu</p>
+                      {Object.entries(teamEditor.draft).filter(([,t])=>t===team).map(([id])=>{
+                        const old=teamEditor.original.find(m=>m.player_id===id);
+                        const changed=old?.team!==team;
+                        const p=teamEditor.candidates.find(p=>p.id===id);
+                        return <div key={id} className="tile">
+                          <strong>{p?p.first_name+' '+p.last_name:playerName(id)}</strong>
+                          {!p && <p className="muted">Mevcut kadro · Anket listesinde değil</p>}
+                          {changed && <button type="button" disabled={loading} onClick={()=>undoTeamChoice(id)}>Seçimi geri al</button>}
+                        </div>;
+                      })}
+                      <label>Geliyorum listesinden oyuncu ekle
+                        <select value="" disabled={loading} onChange={e=>chooseTeam(e.target.value,team)}>
+                          <option value="">Oyuncu seç</option>
+                          {teamEditor.candidates.filter(p=>teamEditor.draft[p.id]!==team &&
+                            !teamEditor.original.some(m=>m.player_id===p.id && m.attendance_status!=='pending'))
+                            .map(p=><option key={p.id} value={p.id}>{p.first_name} {p.last_name}{teamEditor.draft[p.id]?' (diğer takımdan taşı)':''}</option>)}
+                        </select>
+                      </label>
+                    </> : matchDetails.members
                       .filter(member => member.team === team)
                       .map(member => (
                         <div key={member.player_id}>
@@ -782,6 +917,10 @@ export default function Matches({
                   </section>
                 ))}
               </div>
+              {teamEditor?.matchId===match.id && <div className="actions">
+                <button type="button" className="primary" disabled={loading || !Object.entries(teamEditor.draft).some(([id,t])=>teamEditor.original.find(m=>m.player_id===id)?.team!==t)} onClick={()=>savePollTeams(match)}>Takımları kaydet</button>
+              </div>}
+              </>
             )}
 
           </article>
