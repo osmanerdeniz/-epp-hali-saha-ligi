@@ -752,10 +752,20 @@ export default function Matches({
     timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit'
   }).format(new Date());
   const currentMatch = matches.find(match => match.status === 'planned' && match.match_date >= today);
-  const otherMatches = currentMatch ? matches.filter(match => match.id !== currentMatch.id) : matches;
+  // Number matches chronologically, independent of the display order.
+  const matchDateKey = match => (match.match_date || '') + 'T' + (match.start_time || '');
+  const matchNumbers = new Map([...matches].sort((a,b)=>matchDateKey(a).localeCompare(matchDateKey(b)) || a.id.localeCompare(b.id)).map((match,index)=>[match.id,index+1]));
+  const orderedMatches = currentMatch ? [currentMatch,...matches.filter(match=>match.id!==currentMatch.id)] : matches;
   const renderMatchCard = match => (
-          <article className="tile" key={match.id}>
-            {match.id === currentMatch?.id && <strong className="epp-current-match">Güncel maç</strong>}
+          <article className={'epp-match-list-item'+(expandedMatch===match.id?' is-expanded':'')} key={match.id}>
+            <button type="button" className="epp-match-list-row" aria-expanded={expandedMatch===match.id} disabled={loading} onClick={()=>showDetails(match)}>
+              <strong className="epp-match-list-number">{matchNumbers.get(match.id)}. Maç</strong>
+              <span className="epp-match-list-date">{match.match_date?.split('-').reverse().join('.') || '—'} <small>{match.start_time?.slice(0,5)}</small></span>
+              <span className={'epp-match-list-status status-'+match.status}>{match.id===currentMatch?.id?'Sıradaki maç':statusLabels[match.status]||match.status}</span>
+              <span className="epp-match-list-score">{match.status==='completed'&&match.score_a!=null&&match.score_b!=null?match.score_a+' : '+match.score_b:'—'}</span>
+              <span className="epp-match-list-chevron" aria-hidden="true">{expandedMatch===match.id?'▴':'▾'}</span>
+            </button>
+            {expandedMatch===match.id && <div className="epp-match-list-details">
             <h3>
               {match.venues?.name || 'Saha belirtilmedi'}
             </h3>
@@ -804,18 +814,7 @@ export default function Matches({
             {match.status === 'planned' && <MatchWeather matchDate={match.match_date} startTime={match.start_time} latitude={match.venues?.latitude} longitude={match.venues?.longitude}/>}
 
             {renderPollAction(match)}
-            <div className="actions">
-              <button
-                type="button"
-                onClick={() => showDetails(match)}
-                disabled={loading}
-              >
-                {expandedMatch === match.id
-                  ? 'Detayları kapat'
-                  : 'Maç detayları'}
-              </button>
-
-              {isAdmin && (
+            {isAdmin && <div className="actions">
                 <>
                   <button
                     type="button"
@@ -836,13 +835,10 @@ export default function Matches({
                     </button>
                   )}
                 </>
-              )}
+            </div>}
 
-
-            </div>
-
-            {(match.id === currentMatch?.id || expandedMatch === match.id) && <MatchFormation key={'formation-'+match.id} match={match} session={session} players={players} editable={isAdmin} refreshToken={formationRefresh}/>}
-            {(match.id === currentMatch?.id || expandedMatch === match.id) && <MatchFee key={match.id} matchId={match.id} session={session} isAdmin={isAdmin}/>}
+            <MatchFormation key={'formation-'+match.id} match={match} session={session} players={players} editable={isAdmin} refreshToken={formationRefresh}/>
+            <MatchFee key={match.id} matchId={match.id} session={session} isAdmin={isAdmin}/>
             {expandedMatch === match.id && matchDetails && (
               <>
               {canEditTeams && match.status === 'planned' && (
@@ -928,7 +924,7 @@ export default function Matches({
               </div>}
               </>
             )}
-
+            </div>}
           </article>
   );
 
@@ -947,11 +943,9 @@ export default function Matches({
         </div>
       )}
 
-      {currentMatch && (
-        <div className="player-list">
-          {renderMatchCard(currentMatch)}
-        </div>
-      )}
+      <div className="epp-match-list">
+        {orderedMatches.length===0?<p>{loading?'Maçlar yükleniyor…':'Henüz maç kaydı yok.'}</p>:orderedMatches.map(renderMatchCard)}
+      </div>
 
       {isAdmin && (
         <form ref={formRef} onSubmit={saveMatch}>
@@ -1259,19 +1253,7 @@ export default function Matches({
         </form>
       )}
 
-      <div className="player-list">
-        <h3>{currentMatch ? 'Diğer maçlar' : 'Maç takvimi'}</h3>
-
-        {otherMatches.length === 0 && (
-          <p>
-            {loading
-              ? 'Maçlar yükleniyor…'
-              : currentMatch ? 'Başka maç kaydı yok.' : 'Henüz maç kaydı yok.'}
-          </p>
-        )}
-
-        {otherMatches.map(renderMatchCard)}
-      </div>
+ 
     </section>
   );
 }
