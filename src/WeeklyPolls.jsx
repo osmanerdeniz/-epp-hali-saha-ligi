@@ -347,7 +347,8 @@ export default function WeeklyPolls({
   const minimumMatch = Math.min(Number(league?.minimum_match_players ?? 12), Number(poll?.player_limit ?? 16));
   const reducedApproved = poll?.status === 'closed' && poll.reduced_match_count != null && Number(poll.reduced_match_count) === accepted.length;
   const canDecideReduced = Boolean(isAdmin && league && canManageResponses && linkedMatch && remaining > 0);
-  const canExtend = Boolean(canDecideReduced && (poll.status === 'closed' || (poll.closes_at && Date.parse(poll.closes_at) < matchStartsAt)));
+  const matchPollDeadline = matchStartsAt - 3600000;
+  const canExtend = Boolean(canDecideReduced && clock < matchPollDeadline && (poll.status === 'closed' || (poll.closes_at && Date.parse(poll.closes_at) < matchPollDeadline)));
   async function confirmReducedMatch() {
     if (!canDecideReduced || accepted.length < minimumMatch || loading || !window.confirm(accepted.length + ' kişiyle maç onaylansın ve oyuncuların anket cevapları kapatılsın mı?')) return;
     setLoading(true); setMessage('');
@@ -359,12 +360,12 @@ export default function WeeklyPolls({
     finally { setLoading(false); }
   }
   async function extendPoll() {
-    if (!canExtend || loading || !window.confirm('Anket maç başlangıcına kadar yeniden açık kalsın mı? Mevcut cevaplar korunacak, alternatif maç onayı kaldırılacak.')) return;
+    if (!canExtend || loading || !window.confirm('Anket maçtan 1 saat öncesine kadar yeniden açık kalsın mı? Mevcut cevaplar korunacak, alternatif maç onayı kaldırılacak.')) return;
     setLoading(true); setMessage('');
     try {
-      checkResult(await supabase.from('weekly_polls').update({status:'open',closes_at:new Date(matchStartsAt).toISOString(),reduced_match_count:null}).eq('id',poll.id).eq('league_id',LEAGUE_ID).eq('status',poll.status).select('id').single());
+      checkResult(await supabase.from('weekly_polls').update({status:'open',closes_at:new Date(matchPollDeadline).toISOString(),reduced_match_count:null}).eq('id',poll.id).eq('league_id',LEAGUE_ID).eq('status',poll.status).select('id').single());
       await refresh(); await refreshDetails(poll.id);
-      setMessage('Anket maç başlangıcına kadar açıldı.');
+      setMessage('Anket maçtan 1 saat öncesine kadar açıldı.');
     } catch(error) { setMessage('Anket uzatılamadı: ' + error.message); }
     finally { setLoading(false); }
   }
@@ -760,6 +761,7 @@ export default function WeeklyPolls({
                   <small>
                     Açılış: {formatDate(poll.opens_at)}
                   </small>
+                  {poll.closes_at && <small style={{display:'block'}}>Kapanış: {formatDate(poll.closes_at)}</small>}
                 </article>
 
                 <article className="tile">
@@ -789,7 +791,7 @@ export default function WeeklyPolls({
                    <p className="muted">{accepted.length >= minimumMatch ? (Math.floor(accepted.length/2) + "'e " + Math.floor(accepted.length/2) + (accepted.length%2 ? ' + 1 dönüşümlü oyuncu' : '') + ' oynanabilir. Saha uygunluğunu kontrol edin.') : 'Minimum katılım henüz sağlanmadı. Oyuncu arayın, anketi uzatın veya iptal/erteleme kararı verin.'}</p>
                    <div className="actions">
                      <button type="button" className="primary" disabled={loading || accepted.length < minimumMatch || reducedApproved} onClick={confirmReducedMatch}>{accepted.length} kişiyle maçı onayla</button>
-                     <button type="button" disabled={loading || !canExtend} onClick={extendPoll}>Anketi maç saatine kadar uzat</button>
+                     <button type="button" disabled={loading || !canExtend} onClick={extendPoll}>Anketi maçtan 1 saat öncesine kadar uzat</button>
                      {onManagePlayers && <button type="button" onClick={onManagePlayers}>Misafir oyuncu kaydı</button>}
                      {onManageMatches && <button type="button" onClick={onManageMatches}>Kadro, ücret veya erteleme</button>}
                      <button type="button" className="danger" disabled={loading} onClick={() => {startEditing();setAdminForm(previous=>({...previous,status:'cancelled',cancellation_reason:'insufficient_players'}));}}>Yetersiz katılımla anketi iptal et</button>
