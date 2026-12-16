@@ -222,7 +222,12 @@ export default function App() {
         window.history.back();
       }
     };
-    const observer=new MutationObserver(syncDialog);
+    const containsDialog=node=>node.nodeType===1&&(node.matches('dialog')||Boolean(node.querySelector('dialog')));
+    const observer=new MutationObserver(records=>{
+      // Ignore unrelated live counters, lists and swipe preview DOM updates.
+      if(records.some(record=>record.type==='attributes'?record.target.matches('dialog'):
+        [...record.addedNodes,...record.removedNodes].some(containsDialog)))syncDialog();
+    });
     observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open']});
     const onPop=event=>{
       const entry=event.state?.eppPage;
@@ -297,7 +302,7 @@ export default function App() {
   useEffect(() => {
     const viewport = swipeViewport.current;
     if (!viewport) return;
-    const start = event => { swipeClickUntil.current=0; swipeHandlers.current?.start(event); };
+    const start = event => { if(!swipeSettling.current)swipeClickUntil.current=0; swipeHandlers.current?.start(event); };
     // Suppress a browser-generated tap after a recognized horizontal drag.
     const suppressSwipeClick = event => {
       if (event.detail !== 0 && performance.now() < swipeClickUntil.current &&
@@ -1174,7 +1179,7 @@ export default function App() {
         if (!swipeSettling.current) return;
         viewport.classList.add('epp-is-settling');
         viewport.style.setProperty('--epp-slide-x',commit?(-start.direction*start.width)+'px':'0px');
-        swipeTimer.current = window.setTimeout(finish,195);
+        swipeTimer.current = window.setTimeout(finish,140);
       });
     });
   }
@@ -1236,11 +1241,16 @@ export default function App() {
     settlePageSwipe(commit);
   }
 
-  swipeHandlers.current = {start:startPageSwipe,move:movePageSwipe,end:endPageSwipe,cancel:()=>{if(!swipeSettling.current)settlePageSwipe(false);}};
+  swipeHandlers.current = {start:startPageSwipe,move:movePageSwipe,end:endPageSwipe,cancel:()=>{if(!swipeSettling.current&&swipeStart.current?.target)settlePageSwipe(false);else swipeStart.current=null;}};
 
   function renderPage(target, preview) {
     const title = target === 'Giriş' && session ? 'Hesabım' :
       managementSections.find(item => item.id === target)?.title || target;
+    // Do not mount live data pages, subscriptions or profile photos during a swipe.
+    if(preview)return <div key={'swipe-preview:'+target} className="epp-page-pane is-preview epp-light-preview" aria-hidden="true" inert>
+      <section className="hero"><h1>{title}</h1></section>
+      <div className="epp-swipe-preview-lines"><span/><span/><span/></div>
+    </div>;
     return (
       <div key={`${session?.user?.id || 'guest'}:${target}`}
         className={'epp-page-pane ' + (preview ? 'is-preview' : 'is-current')}
