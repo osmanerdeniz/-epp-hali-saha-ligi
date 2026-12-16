@@ -1,6 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {supabase} from './supabase';
 import MatchPromo,{Crest} from './MatchPromo';
+import { MvpResult } from './MatchMvp';
 
 function checked(r){if(r.error)throw r.error;return r.data;}
 const matchKey=m=>m?m.match_date+'T'+(m.start_time||'00:00'):'';
@@ -46,7 +47,7 @@ function useLiveMatchData(match,session,active,resultMode,pollId){
  },[id,session?.user?.id,active,resultMode,pollId]);
  return state?.id===id?state:null;
 }
-function MatchResult({match,data,onDetails}){
+function MatchResult({match,data,session,active,onDetails,onVote}){
  const a=match.team_a_name||'A Takımı',b=match.team_b_name||'B Takımı';
  const date=match.match_date?.split('-').reverse().join('.')||'';
  function entries(team,key){
@@ -67,10 +68,11 @@ function MatchResult({match,data,onDetails}){
     <h3>{name}</h3><h4>⚽ Goller</h4>{entries(team,'goal_count').length?entries(team,'goal_count'):<small>Kayıt yok</small>}
     <h4>Asistler</h4>{entries(team,'assist_count').length?entries(team,'assist_count'):<small>Kayıt yok</small>}
    </div>)}</div>}
+  <MvpResult match={match} session={session} active={active} onVote={onVote}/>
   <div className="epp-promo-controls"><button type="button" onClick={onDetails}>Maç detayları</button></div>
  </section>;
 }
-export default function MatchDayFeature({matches,polls,session,active,onDetails}){
+export default function MatchDayFeature({matches,polls,session,active,onDetails,onVote}){
  const today=dateString(), week=weekStart(today);
  const last=[...matches].filter(m=>m.status==='completed'&&m.score_a!=null&&m.score_b!=null).sort((a,b)=>matchKey(b).localeCompare(matchKey(a)))[0];
  const next=[...matches].filter(m=>m.status==='planned'&&m.match_date>=today&&weekStart(m.match_date)===week&&(!last||matchKey(m)>matchKey(last))).sort((a,b)=>matchKey(a).localeCompare(matchKey(b)))[0];
@@ -87,7 +89,7 @@ export default function MatchDayFeature({matches,polls,session,active,onDetails}
   const signature=[...a,...b].map(m=>m.player_id+':'+m.team).sort().join('|')+JSON.stringify(roster.extra||null);
   return <MatchPromo key={next.id+':'+session.user.id+':'+signature} match={next} session={session} active={active} onDetails={onDetails}/>;
  }
- if(last)return <MatchResult key={last.id} match={last} data={result} onDetails={onDetails}/>;
+ if(last)return <MatchResult key={last.id} match={last} data={result} session={session} active={active} onDetails={onDetails} onVote={onVote}/>;
  if(next)return <section className="epp-match-promo"><div className="epp-promo-top"><span><img src="/epp-logo.svg" alt=""/> EPP MATCHDAY</span><span>YENİ MAÇ</span></div><div className="epp-result-message">Yeni maç tanıtımı, kadrolar hazır olduğunda yayımlanacak.</div></section>;
  return null;
 }
