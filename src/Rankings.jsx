@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { supabase, readViewSnapshot, writeViewSnapshot, viewSnapshotGeneration } from './supabase';
 import SkillStars from './SkillStars';
+import RankingPodium from './RankingPodium';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
@@ -31,7 +32,7 @@ function fullName(player) {
   return `${player.first_name || ''} ${player.last_name || ''}`.trim();
 }
 
-function RankingTable({ columns, rows, scoreKey }) {
+function RankingTable({ columns, rows, scoreKey, allRows = rows }) {
   if (rows.length === 0) {
     return (
       <div className="empty">
@@ -59,7 +60,7 @@ function RankingTable({ columns, rows, scoreKey }) {
         <tbody>
           {rows.map(row => {
             const rank =
-              rows.findIndex(
+              allRows.findIndex(
                 item =>
                   Number(item[scoreKey]) ===
                   Number(row[scoreKey])
@@ -547,10 +548,10 @@ export default function Rankings({ session }) {
     if (rankingType === 'goals') {
       return (
         <>
-          <h3>Gol krallığı</h3>
-
-          <RankingTable
-            rows={goalRows}
+          <RankingPodium rows={goalRows} scoreKey="goals" session={session}/>
+          {(goalRows.length===0 || goalRows.length>3) && <RankingTable
+            rows={goalRows.slice(3)}
+            allRows={goalRows}
             scoreKey="goals"
             columns={[
               {
@@ -562,7 +563,7 @@ export default function Rankings({ session }) {
                 label: 'Asist'
               }
             ]}
-          />
+          />}
         </>
       );
     }
@@ -570,10 +571,10 @@ export default function Rankings({ session }) {
     if (rankingType === 'assists') {
       return (
         <>
-          <h3>Asist krallığı</h3>
-
-          <RankingTable
-            rows={assistRows}
+          <RankingPodium rows={assistRows} scoreKey="assists" session={session}/>
+          {(assistRows.length===0 || assistRows.length>3) && <RankingTable
+            rows={assistRows.slice(3)}
+            allRows={assistRows}
             scoreKey="assists"
             columns={[
               {
@@ -585,7 +586,7 @@ export default function Rankings({ session }) {
                 label: 'Gol'
               }
             ]}
-          />
+          />}
         </>
       );
     }
