@@ -363,7 +363,7 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
     (ratings[category.key] !== '' && Number.isInteger(Number(ratings[category.key])) &&
       Number(ratings[category.key]) >= 1 && Number(ratings[category.key]) <= 10)
   );
-  const scoredCategories = categories.filter(category => ratings[category.key] !== 'skip');
+  const scoredCategories = categories.filter(category => category.key !== 'saves');
   const average = allCategoriesFilled
     ? scoredCategories.reduce((sum, category) => sum + Number(ratings[category.key]), 0) / scoredCategories.length
     : null;
@@ -373,7 +373,7 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
     (performanceRating[category.key] !== '' && Number.isInteger(Number(performanceRating[category.key])) &&
       Number(performanceRating[category.key]) >= 1 && Number(performanceRating[category.key]) <= 10)
   );
-  const performanceScored = categories.filter(category => performanceRating[category.key] !== 'skip');
+  const performanceScored = categories.filter(category => category.key !== 'saves');
   const performanceAverage = performanceFilled
     ? performanceScored.reduce((sum, category) => sum + Number(performanceRating[category.key]), 0) / performanceScored.length
     : null;
@@ -639,8 +639,8 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
                 <h3>Yetenek değerlendirmesi</h3>
 
                 <p className="muted">
-                  12 yetenek kategorisi eşit ağırlıklıdır. Her başlığa 1–10 puan ver.
-                  Kurtarış için oyuncuyu kalede görmediysen Değerlendiremiyorum seç; bu başlık ortalamaya katılmaz.
+                  Genel yetenek puanı 11 saha oyuncusu kriterinin eşit ağırlıklı ortalamasıdır. Her başlığa 1–10 puan ver.
+                  Kurtarış yalnızca kaleci gücüne etki eder, genel ortalamaya katılmaz. Oyuncuyu kalede görmediysen Değerlendiremiyorum seç.
                 </p>
 
                 {initialLocked ? (
@@ -784,7 +784,7 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
               <p className="muted">
                 Katıldığın tamamlanmış maçlardaki
                 diğer uygun oyuncuları
-                12 kriter üzerinden değerlendirebilirsin. Kurtarış için Değerlendiremiyorum seçilebilir.
+                12 kriter üzerinden değerlendirebilirsin. Performans ortalaması 11 kriterden hesaplanır; kurtarış yalnızca kaleci gücüne etki eder. Kurtarış için Değerlendiremiyorum seçilebilir.
               </p>
               {!initialLocked && <div className="notice">Maç değerlendirmesi başlangıç oylaması kapatıldıktan sonra açılır.</div>}
 
