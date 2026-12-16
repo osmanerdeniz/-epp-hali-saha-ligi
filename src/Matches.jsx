@@ -791,6 +791,7 @@ export default function Matches({
               <span className="epp-match-list-chevron" aria-hidden="true">{expandedMatch===match.id?'▴':'▾'}</span>
             </button>
             {expandedMatch===match.id && <MatchDetailDialog title={matchNumbers.get(match.id)+'. Maç · '+match.match_date?.split('-').reverse().join('.')} loading={loading} onClose={closeDetails}>
+            {message && <div className="notice" role="status">{message}</div>}
             <h3>
               {match.venues?.name || 'Saha belirtilmedi'}
             </h3>
