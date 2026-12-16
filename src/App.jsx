@@ -241,8 +241,9 @@ export default function App() {
             if(!window.history.state?.eppPage?.modal)writePageHistory(pageRef.current,false,true);
             return;
           }
-          if(entry.page!==pageRef.current)historyNavigate.current?.(entry.page);
-          if(entry.modal)writePageHistory(entry.page,true,false);
+          // Even if the browser skips a temporary entry, the first back closes only the dialog.
+          if(entry.page!==pageRef.current)writePageHistory(pageRef.current,false,false);
+          else if(entry.modal)writePageHistory(entry.page,true,false);
         });
         return;
       }
