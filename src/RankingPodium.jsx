@@ -13,7 +13,7 @@ export function Portrait({playerId,userId,name}){
    return()=>{active=false;if(url)URL.revokeObjectURL(url);};
  },[playerId,userId]);
  return <div className="epp-podium-portrait">
-   {photo?.playerId===playerId?<img src={photo.url} alt={name+' profil fotoğrafı'} onError={()=>setPhoto(null)}/>:<svg viewBox="0 0 100 100" aria-label="Temsili oyuncu silüeti" role="img"><circle cx="50" cy="35" r="21" fill="#8295aa"/><path d="M8 100v-9c0-24 18-39 42-39s42 15 42 39v9z" fill="#61778f"/></svg>}
+   {photo && playerId && photo.playerId===playerId && photo.url?<img src={photo.url} alt={name+' profil fotoğrafı'} onError={()=>setPhoto(null)}/>:<svg viewBox="0 0 100 100" aria-label="Temsili oyuncu silüeti" role="img"><circle cx="50" cy="35" r="21" fill="#8295aa"/><path d="M8 100v-9c0-24 18-39 42-39s42 15 42 39v9z" fill="#61778f"/></svg>}
  </div>;
 }
 function Crown(){return <svg className="epp-podium-crown" viewBox="0 0 40 28" aria-hidden="true"><path fill="currentColor" d="m3 5 9 7 8-10 8 10 9-7-5 18H8zM8 25h24v3H8z"/><circle cx="3" cy="4" r="3" fill="currentColor"/><circle cx="20" cy="3" r="3" fill="currentColor"/><circle cx="37" cy="4" r="3" fill="currentColor"/></svg>}
