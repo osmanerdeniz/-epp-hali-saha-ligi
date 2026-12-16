@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import SkillStars from './SkillStars';
 import { Portrait } from './RankingPodium';
+import { MvpVote } from './MatchMvp';
 import AdminRatingDetails from './AdminRatingDetails';
 import { skillCategories as categories } from './skillCategories';
 
@@ -799,14 +800,14 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
                 diğer uygun oyuncuları
                 12 kriter üzerinden değerlendirebilirsin. Performans ortalaması 11 kriterden hesaplanır; kurtarış yalnızca kaleci gücüne etki eder. Kurtarış için Değerlendiremiyorum seçilebilir.
               </p>
-              {!initialLocked && <div className="notice">Maç değerlendirmesi başlangıç oylaması kapatıldıktan sonra açılır.</div>}
+              {!initialLocked && <div className="notice">Performans puanlaması başlangıç oylaması kapatıldıktan sonra açılır. Maçın Oyuncusu seçimi bağımsızdır.</div>}
 
               <label>
                 Maç seçimi
 
                 <select
                   value={selectedMatch}
-                  disabled={loading || !initialLocked}
+                  disabled={loading}
                   onChange={e =>
                     setSelectedMatch(e.target.value)
                   }
@@ -834,6 +835,7 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
                 </select>
               </label>
 
+              {selectedMatch && <MvpVote key={selectedMatch+':'+session.user.id} match={matches.find(m=>m.id===selectedMatch)} session={session}/>}
               {matchLoading ? (
                 <p>Maç bilgileri yükleniyor…</p>
               ) : selectedMatch && (
@@ -844,6 +846,8 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
                       doğrulanmadığı için
                       değerlendirme yapamazsın.
                     </div>
+                  ) : !initialLocked ? (
+                    <p className="muted">Performans puanlaması henüz açık değil.</p>
                   ) : availableMatchPlayers.length === 0 ? (
                     <div className="empty">
                       Değerlendirebileceğin başka
