@@ -327,7 +327,7 @@ export default function LeagueSettings({
         throw new Error('Lig adı zorunludur.');
       }
 
-      if (![10, 15, 20].includes(minimumVotes)) {
+      if (![5, 7, 10, 15, 20].includes(minimumVotes)) {
         throw new Error(
           'Minimum değerlendirme sayısı geçersiz.'
         );
@@ -606,6 +606,8 @@ export default function LeagueSettings({
                       )
                     }
                   >
+                    <option value={5}>5</option>
+                    <option value={7}>7</option>
                     <option value={10}>10</option>
                     <option value={15}>15</option>
                     <option value={20}>20</option>
