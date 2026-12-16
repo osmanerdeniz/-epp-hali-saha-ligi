@@ -1589,3 +1589,7 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-match-result .epp-result-inline-message {grid-column:1/-1;grid-row:2;color:#e3e9de;margin:0;}
 .epp-match-result .epp-promo-when {margin-top:16px;}
 @media(max-width:520px){.epp-match-result .epp-result-duel{column-gap:6px;row-gap:9px;}.epp-match-result .epp-result-inline-stats{padding:0;}.epp-match-result .epp-result-stat{font-size:11px;gap:4px;}.stadium-dashboard .epp-match-result .epp-result-inline-category h4{font-size:10px;}.epp-match-result .epp-promo-duel .epp-result-score{font-size:clamp(25px,7vw,38px);}}
+
+.epp-result-stat-name{display:flex;align-items:center;gap:7px;min-width:0;overflow-wrap:anywhere;}
+.epp-result-stat-icon{flex:0 0 auto;line-height:1;font-size:1em;}
+.epp-match-result .epp-result-inline-stats{gap:2px;}
