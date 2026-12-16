@@ -807,20 +807,6 @@ export default function App() {
 
     return (
       <div className="stadium-dashboard">
-        <div className="home-compact-info" aria-label="Hesap ve sezon bilgileri">
-          <div className="home-compact-text">
-            <div className="home-compact-person">
-              {account.player && <strong>{account.player.first_name} {account.player.last_name}</strong>}
-              <span className="home-compact-role">{account.isMainAdmin ? 'Ana yönetici' : account.isAdmin ? 'Yardımcı yönetici' : 'Lig oyuncusu'}</span>
-            </div>
-            {currentPeriod ? <div className="home-compact-season">
-              <span>{currentPeriod.name.replace(/^EPP\s+Halı\s+Saha\s+Ligi\s*[-–—:]?\s*/i,'') || 'Sezon'} · {statusLabels[currentPeriod.status] || currentPeriod.status}</span>
-              <span>{formatDate(currentPeriod.start_date)} – {formatDate(currentPeriod.end_date)}</span>
-            </div> : <small>Henüz sezon oluşturulmadı.</small>}
-          </div>
-          <button type="button" className="home-compact-refresh" onClick={refreshHome} disabled={homeLoading} aria-label={homeLoading?'Yenileniyor':'Bilgileri yenile'} title="Yenile"><HomeIcon name="refresh"/></button>
-        </div>
-
         <MatchDayFeature key={session.user.id} matches={matches} polls={polls} session={session} active={section==='Ana Sayfa' && !slide} onDetails={()=>navigate('Maçlar')} onVote={()=>navigate('Değerlendirme')}/>
 
         <div className="home-match-row">
@@ -1148,11 +1134,13 @@ export default function App() {
       <div key={`${session?.user?.id || 'guest'}:${target}`}
         className={'epp-page-pane ' + (preview ? 'is-preview' : 'is-current')}
         aria-hidden={preview ? true : undefined} inert={preview ? '' : undefined}>
-        <section className="hero">
-          <p className="eyebrow">EPP • HALI SAHA LİGİ</p>
-          <h1>{title}</h1>
-          <p>Lig yönetim sistemi</p>
-        </section>
+        {target==='Ana Sayfa' ? <h1 className="epp-home-sr-title">Ana Sayfa</h1> : (
+          <section className="hero">
+            <p className="eyebrow">EPP • HALI SAHA LİGİ</p>
+            <h1>{title}</h1>
+            <p>Lig yönetim sistemi</p>
+          </section>
+        )}
         {!preview && message && <div className="notice" role="status">{message}</div>}
         <Suspense fallback={<section className="panel" role="status"><p>{title} hazırlanıyor…</p></section>}>
           {renderSection(target)}
@@ -1164,7 +1152,7 @@ export default function App() {
   return (
     <div className={isStadiumSubpage ? 'shell stadium-home stadium-subpage' : 'shell stadium-home'}>
       <div className="epp-sticky-header" ref={stickyHeaderRef}>
-      <header className="top">
+      <header className="top epp-account-header">
         <img className="brandmark" src="/epp-logo.svg" alt="EPP Halı Saha Ligi arması" />
 
         <div>
@@ -1180,19 +1168,23 @@ export default function App() {
           </small>
         </div>
 
-        <button
-          type="button"
-          className="status"
-          onClick={() =>
-            navigate(
-              account.isAdmin ? 'admin:league' : account.isMember
-                ? 'Lig ve Sezon'
-                : 'Giriş'
-            )
-          }
-        >
-          {headerStatus}
-        </button>
+        {session && account.isMember && !authLoading && !accountLoading ? (
+          <div className="home-compact-info" aria-label="Hesap ve sezon bilgileri">
+          <div className="home-compact-text">
+            <div className="home-compact-person">
+              {account.player && <strong>{account.player.first_name} {account.player.last_name}</strong>}
+              <span className="home-compact-role">{account.isMainAdmin ? 'Ana yönetici' : account.isAdmin ? 'Yardımcı yönetici' : 'Lig oyuncusu'}</span>
+            </div>
+            {currentPeriod ? <div className="home-compact-season">
+              <span>{currentPeriod.name.replace(/^EPP\s+Halı\s+Saha\s+Ligi\s*[-–—:]?\s*/i,'') || 'Sezon'} · {statusLabels[currentPeriod.status] || currentPeriod.status}</span>
+              <span>{formatDate(currentPeriod.start_date)} – {formatDate(currentPeriod.end_date)}</span>
+            </div> : <small>Henüz sezon oluşturulmadı.</small>}
+          </div>
+          <button type="button" className="home-compact-refresh" onClick={refreshHome} disabled={homeLoading} aria-label={homeLoading?'Yenileniyor':'Bilgileri yenile'} title="Yenile"><HomeIcon name="refresh"/></button>
+        </div>
+        ) : (
+          <button type="button" className="status" onClick={()=>navigate('Giriş')}>{headerStatus}</button>
+        )}
       </header>
 
       <nav
