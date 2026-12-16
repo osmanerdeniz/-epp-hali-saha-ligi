@@ -1593,3 +1593,16 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-result-stat-name{display:flex;align-items:center;gap:7px;min-width:0;overflow-wrap:anywhere;}
 .epp-result-stat-icon{flex:0 0 auto;line-height:1;font-size:1em;}
 .epp-match-result .epp-result-inline-stats{gap:2px;}
+
+
+/* Compact account/season summary, aligned to the top right of the dashboard. */
+.stadium-dashboard .home-compact-info{justify-self:end;display:flex;align-items:center;justify-content:flex-end;gap:9px;width:max-content;max-width:100%;box-sizing:border-box;padding:5px 8px 5px 11px;border:1px solid #a1d6ac66;border-radius:9px;background:rgba(6,42,30,.76);color:#f2f7ed;}
+.home-compact-text{min-width:0;text-align:right;}
+.home-compact-person{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px 7px;font-size:12px;line-height:1.25;}
+.home-compact-person strong{font-weight:800;overflow-wrap:anywhere;}
+.home-compact-role{font-size:10px;font-weight:700;color:#f3d88f;}
+.home-compact-season{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 8px;color:#d0e5d7;font-size:11px;line-height:1.25;margin-top:3px;}
+.home-compact-text>small{font-size:11px;color:#d0e5d7;}
+.stadium-dashboard button.home-compact-refresh{flex:0 0 30px;width:30px;height:30px;min-height:30px;box-sizing:border-box;padding:4px;border-radius:7px;}
+.home-compact-refresh svg{width:17px;height:17px;flex:none;}
+@media(max-width:520px){.stadium-dashboard .home-compact-info{padding:4px 6px 4px 8px;gap:6px;}.home-compact-person{font-size:11px;}.home-compact-season{font-size:10px;}.stadium-dashboard button.home-compact-refresh{width:36px;height:36px;min-height:36px;flex-basis:36px;}}
