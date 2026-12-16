@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import SkillStars from './SkillStars';
+import { Portrait } from './RankingPodium';
 import AdminRatingDetails from './AdminRatingDetails';
 import { skillCategories as categories } from './skillCategories';
 
@@ -43,6 +44,16 @@ function RatingSelect({ value, onChange, label, optional = false }) {
       </select>
     </label>
   );
+}
+
+function RatingPlayerPreview({player,session,children}) {
+  return <div className="epp-rating-selection">
+    <div className="epp-rating-selection-field">{children}</div>
+    {player && <aside className="epp-rating-player-preview" aria-label={playerName(player)}>
+      <Portrait key={player.id} playerId={player.id} userId={session?.user?.id} name={playerName(player)}/>
+      <strong>{playerName(player)}</strong>
+    </aside>}
+  </div>;
 }
 
 function InitialPlayerPicker({ players, ratedIds, selected, onSelect, disabled }) {
@@ -653,6 +664,7 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
                 ) : (
                   <form onSubmit={saveInitialRating}>
                     <fieldset disabled={loading}>
+                      <RatingPlayerPreview player={eligiblePlayers.find(player=>player.id===selectedPlayer&&!ratedInitialIds.has(player.id))} session={session}>
                       <InitialPlayerPicker players={eligiblePlayers} ratedIds={ratedInitialIds}
                         selected={selectedPlayer} disabled={loading}
                         onSelect={id => {
@@ -660,6 +672,7 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
                           setSelectedPlayer(id);
                           setRatings({ ...emptyRatings });
                         }}/>
+                      </RatingPlayerPreview>
 
                       {availablePlayers.length === 0 ? (
                         <p className="notice">Tüm uygun oyuncuları değerlendirdin.</p>
@@ -839,6 +852,7 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
                   ) : (
                     <form onSubmit={savePerformanceRating}>
                       <fieldset disabled={loading}>
+                        <RatingPlayerPreview player={availableMatchPlayers.some(member=>member.player_id===selectedMatchPlayer)?findPlayer(selectedMatchPlayer):null} session={session}>
                         <label>
                           Oyuncu seçimi
 
@@ -874,6 +888,7 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
                             )}
                           </select>
                         </label>
+                        </RatingPlayerPreview>
 
                         {categories.map(category => (
                           <RatingSelect key={category.key} label={category.label} optional={category.optional}
