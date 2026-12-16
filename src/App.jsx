@@ -30,6 +30,7 @@ const LeagueSettings = lazy(loadLeagueSettings);
 const loadWeeklyPolls = () => import('./WeeklyPolls');
 const WeeklyPolls = lazy(loadWeeklyPolls);
 import MatchFee from './MatchFee';
+const MatchFeeManagement = lazy(() => import('./MatchFeeManagement'));
 import InstallPrompt, { InstallLink } from './InstallPrompt';
 import MatchPromo from './MatchPromo';
 const loadRatings = () => import('./Ratings');
@@ -80,7 +81,8 @@ const managementSections = [
   { id: 'admin:profiles', title: 'Profil Kartı Yönetimi', description: 'Oyuncu profil fotoğrafları' },
   { id: 'admin:invites', title: 'Davet ve Üyelik', description: 'Oyuncu davetleri ve hesap eşleştirme' },
   { id: 'admin:venues', title: 'Saha Yönetimi', description: 'Saha ekleme, düzenleme ve silme' },
-  { id: 'admin:matches', title: 'Maç ve Ücret Yönetimi', description: 'Maç planlama, kadro, skor, ödeme ve anket açma' },
+  { id: 'admin:matches', title: 'Maç Yönetimi', description: 'Maç planlama, kadro, skor ve anket açma' },
+  { id: 'admin:fees', title: 'Maç Ücretlendirilmesi', description: 'Maça özel su ve kaleci ücretleri, ücret yayını ve ödeme takibi' },
   { id: 'admin:polls', title: 'Anket Yönetimi', description: 'Katılım cevapları, anket düzenleme ve iptal' },
   { id: 'admin:ratings', title: 'Puanlama Yönetimi', description: 'Değerlendirmeler ve başlangıç puanları' },
   { id: 'admin:league', title: 'Lig, Sezon ve Yetkiler', description: 'Lig kuralları, sezonlar, ücret ayarları ve yönetici yetkileri' }
@@ -892,6 +894,7 @@ export default function App() {
       case 'admin:invites': content = <AuthPanel session={session} onSignOut={signOut} onProfileChanged={refreshAccount} showAdminTools />; break;
       case 'admin:venues': content = <Venues {...managementProps} />; break;
       case 'admin:matches': content = <Matches {...managementProps} />; break;
+      case 'admin:fees': content = <MatchFeeManagement {...managementProps} />; break;
       case 'admin:polls': content = <WeeklyPolls {...managementProps} onManageMatches={() => navigate('admin:matches')} onManagePlayers={() => navigate('admin:players')} />; break;
       case 'admin:ratings': content = <Ratings {...managementProps} />; break;
       case 'admin:league': content = <LeagueSettings {...managementProps} />; break;
