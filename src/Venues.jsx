@@ -367,7 +367,7 @@ export default function Venues({ session, isAdmin = false }) {
                   <strong>Ücretlendirme</strong>
                   <div><span>Saha</span><b>{Number(venue.field_fee).toLocaleString('tr-TR')} TL</b></div>
                   <div><span>Kişi başı su</span><b>{Number(venue.water_fee).toLocaleString('tr-TR')} TL</b></div>
-                  <div><span>Kaleci ({venue.keeper_count} × {Number(venue.keeper_fee).toLocaleString('tr-TR')})</span><b>{(Number(venue.keeper_fee)*venue.keeper_count).toLocaleString('tr-TR')} TL</b></div>
+                  <div><span>Bir kiralık kaleci</span><b>{Number(venue.keeper_fee).toLocaleString('tr-TR')} TL</b></div>
                 </div>
                 {venue.id === currentVenueId && (
                   <MatchWeather matchDate={currentMatch.match_date} startTime={currentMatch.start_time} latitude={venue.latitude} longitude={venue.longitude}/>
@@ -504,9 +504,10 @@ export default function Venues({ session, isAdmin = false }) {
           </label>
 
           <h3>Ücretlendirme</h3>
-          {[[ 'field_fee','Saha ücreti (TL)' ],['water_fee','Kişi başı su (TL)'],['keeper_fee','Bir kaleci ücreti (TL)'],['keeper_count','Kaleci sayısı']].map(([key,label])=>(
+          {[[ 'field_fee','Saha ücreti (TL)' ],['water_fee','Kişi başı su (TL)'],['keeper_fee','Bir kaleci ücreti (TL)']].map(([key,label])=>(
             <label key={key}>{label}<input type="number" min="0" max={key==='keeper_count'?20:9999999999} step={key==='keeper_count'?'1':'0.01'} required value={form[key]} onChange={e=>changeField(key,e.target.value)}/></label>
           ))}
+          <p className="muted">Kaleci sayısı, ilgili maçın katılım anketinden otomatik alınır.</p>
           <p className="muted">
             Maç saatindeki hava durumu tahmini için
             enlem ve boylam bilgileri gereklidir.
