@@ -1719,5 +1719,5 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 /* Ordinary touch targets on every page permit horizontal page swipes. */
 @media(max-width:720px),(max-width:950px) and (pointer:coarse){
  .epp-page-viewport{min-height:max(0px,calc(100svh - var(--epp-sticky-header-height,120px) - 64px));}
- .epp-page-viewport :is(button,a):not([data-formation-slot]):not(.epp-formation-slot){touch-action:pan-y pinch-zoom;}
+ .epp-page-viewport :is(button,a,select):not([data-formation-slot]):not(.epp-formation-slot){touch-action:pan-y pinch-zoom;}
 }
