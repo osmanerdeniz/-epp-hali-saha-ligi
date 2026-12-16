@@ -1620,3 +1620,22 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .stadium-home:not(.stadium-subpage) main{padding-top:10px;}
 @media(max-width:720px){.stadium-home .top.epp-account-header>.home-compact-info{padding:3px 6px;gap:5px;}.stadium-home .top .home-compact-person strong{font-size:11px;}.stadium-home .top .home-compact-refresh{width:34px;height:34px;min-height:34px;}.stadium-home:not(.stadium-subpage) main{padding-top:7px;}}
 @media(max-width:520px){.stadium-home .top.epp-account-header>.home-compact-info{flex:0 0 auto;width:max-content;max-width:100%;}.stadium-home .top.epp-account-header>.brandmark+div{flex:1 1 65%;}.home-compact-season{font-size:10px;}}
+
+
+/* Compact match calendar: one summary row, details mounted only when opened. */
+.epp-match-list{display:flex;flex-direction:column;gap:5px;margin:8px 0 14px;min-width:0;}
+.epp-match-list-item{min-width:0;border:1px solid #638a6c;border-radius:9px;background:#102e22;overflow:hidden;}
+.stadium-subpage main .epp-match-list-item button.epp-match-list-row,.epp-match-list-item button.epp-match-list-row{display:grid;grid-template-columns:minmax(48px,.68fr) minmax(88px,1.3fr) minmax(76px,1.15fr) minmax(32px,.46fr) 12px;gap:clamp(4px,1.5vw,14px);align-items:center;text-align:left;width:100%;min-width:0;min-height:44px;padding:8px 10px;border:0;border-radius:0;background:#163c29;color:#f3f9ed;font-size:13px;line-height:1.2;}
+.stadium-subpage main .epp-match-list-item button.epp-match-list-row:hover:not(:disabled){background:#24563b;}
+.epp-match-list-item.is-expanded{border-color:#c1eaa2;}
+.epp-match-list-number{white-space:nowrap;font-weight:850;color:#f2f9ee;}
+.epp-match-list-date{white-space:nowrap;font-variant-numeric:tabular-nums;}
+.epp-match-list-date small{color:#c5dfd0;font-size:.88em;margin-left:5px;}
+.epp-match-list-status{min-width:0;font-size:11px;font-weight:750;color:#cde0d0;white-space:nowrap;}
+.epp-match-list-status.status-planned{color:#ffe09a;}
+.epp-match-list-status.status-completed{color:#c7f1aa;}
+.epp-match-list-status.status-cancelled{color:#f2adad;}
+.epp-match-list-score{text-align:center;font-weight:850;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.epp-match-list-chevron{text-align:right;color:#c7e8b9;}
+.epp-match-list-details{padding:12px;border-top:1px solid #638a6c;min-width:0;}
+@media(max-width:560px){.stadium-subpage main .epp-match-list-item button.epp-match-list-row,.epp-match-list-item button.epp-match-list-row{grid-template-columns:44px minmax(70px,1fr) minmax(66px,1fr) 30px 9px;gap:4px;padding:7px 5px;font-size:11px;}.epp-match-list-date small{display:none;}.epp-match-list-status{font-size:10px;}.epp-match-list-details{padding:8px;}}
