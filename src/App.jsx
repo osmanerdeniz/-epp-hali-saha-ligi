@@ -958,7 +958,7 @@ export default function App() {
         return <Venues {...sharedProps} />;
 
       case 'Maçlar':
-        return <Matches {...sharedProps} canEditTeams={Boolean(session && account.isAdmin && !accountLoading && !authLoading)} />;
+        return <Matches {...sharedProps} canEditTeams={false} />;
 
       case 'Sıralamalar':
         return <Rankings {...sharedProps} />;
