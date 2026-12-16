@@ -1102,6 +1102,21 @@ export default function Matches({
 
           <h3>Maç kadrosu</h3>
 
+          {form.status === 'completed' && Object.keys(roster).length > 0 && (
+            <div className="actions">
+              <button type="button" className="primary"
+                disabled={loading || Object.values(roster).every(item => item.attendance_status === 'attended')}
+                onClick={() => setRoster(previous => Object.fromEntries(
+                  Object.entries(previous).map(([id, item]) => [id, { ...item, attendance_status: 'attended' }])
+                ))}>
+                Tüm oyuncular katıldı
+              </button>
+              <small className="muted">
+                {Object.values(roster).filter(item => item.attendance_status === 'attended').length}/{Object.keys(roster).length} katıldı. Katılmayanları aşağıdan tek tek düzeltebilirsin.
+              </small>
+            </div>
+          )}
+
           <p>
             {form.team_a_name}: {teamACount} oyuncu
           </p>
