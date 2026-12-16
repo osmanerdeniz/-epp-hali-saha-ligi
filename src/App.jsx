@@ -1018,9 +1018,12 @@ export default function App() {
     const hash = new URLSearchParams(window.location.hash.slice(1));
     if (params.has('invite') || params.has('reset') || hash.get('type') === 'recovery') return;
     const target = event.target;
-    // Native controls, horizontal tables and formation editing keep their own gestures.
-    if (!(target instanceof Element) ||
-        target.closest('button,a,input,select,textarea,label,dialog,[contenteditable],[role="slider"],.table-wrap,.rating-picker-menu,.jersey-number-grid,[data-formation-slot]')) return;
+    // Match summary rows are tap targets, but horizontal drags on them must navigate pages.
+    // Form fields, other controls, modal dialogs and formation editing keep native gestures.
+    if (!(target instanceof Element)) return;
+    const matchRow = section === 'Maçlar' && target.closest('button.epp-match-list-row');
+    if (target.closest('a,input,select,textarea,label,dialog,[contenteditable],[role="slider"],.table-wrap,.rating-picker-menu,.jersey-number-grid,[data-formation-slot]') ||
+        (target.closest('button') && !matchRow)) return;
     for (let node = target; node && node !== event.currentTarget; node = node.parentElement) {
       if (node.scrollWidth <= node.clientWidth + 1) continue;
       const overflow = window.getComputedStyle(node).overflowX;
