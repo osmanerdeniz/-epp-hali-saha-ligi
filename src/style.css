@@ -1683,3 +1683,30 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-management-card-copy strong{font-size:clamp(14px,1.6vw,18px);}
 .stadium-subpage main .epp-management-card .epp-management-card-description{font-size:11px;line-height:1.25;}
 @media(max-width:560px){.stadium-subpage main .epp-management-grid button.epp-management-card{min-height:44px;padding:6px 8px;}}
+
+
+/* Keep profile-page controls compact so the player list starts higher. */
+.stadium-subpage main .epp-preferred-panel,.stadium-subpage main .epp-profile-season,.stadium-subpage main .epp-cards{padding:8px 10px;margin-block:6px;}
+.stadium-subpage main .epp-preferred-panel>h3,.stadium-subpage main .epp-cards>h3{font-size:15px;line-height:1.2;margin:0 0 4px;}
+.stadium-subpage main .epp-preferred-explanation,.stadium-subpage main .epp-profile-explanation{font-size:11px;line-height:1.22;margin:3px 0 6px;}
+.epp-preferred-panel form{display:flex;align-items:flex-end;gap:6px;margin:0;max-width:100%;}
+.epp-preferred-panel form label{flex:1;min-width:0;margin:0;gap:2px;font-size:11px;line-height:1.2;}
+.stadium-subpage main .epp-preferred-panel select,.stadium-subpage main .epp-profile-season select{box-sizing:border-box;min-height:36px;padding:5px 8px;margin:2px 0 0;font-size:14px;line-height:1.2;}
+.stadium-subpage main .epp-preferred-panel button{width:auto;flex:0 0 auto;min-height:36px;padding:6px 10px;margin:0;font-size:12px;line-height:1.2;}
+.stadium-subpage main .epp-profile-season label{margin:0;display:flex;align-items:center;gap:8px;font-size:12px;line-height:1.2;}
+.stadium-subpage main .epp-profile-season select{flex:1;min-width:0;}
+.epp-profile-comparison{margin:4px 0 6px;}
+.stadium-subpage main .epp-profile-comparison>button{min-height:36px;padding:6px 9px;font-size:12px;}
+.epp-profile-list{gap:2px;}
+@media(max-width:720px),(max-width:950px) and (pointer:coarse){
+ .stadium-subpage main .epp-preferred-panel,.stadium-subpage main .epp-profile-season,.stadium-subpage main .epp-cards{padding:6px 8px;margin-block:4px;}
+ .stadium-subpage main .epp-preferred-explanation,.stadium-subpage main .epp-profile-explanation{font-size:10px;line-height:1.2;margin:2px 0 4px;}
+ .stadium-subpage main .epp-preferred-panel>h3,.stadium-subpage main .epp-cards>h3{font-size:13px;margin-bottom:3px;}
+ .stadium-subpage main .epp-preferred-panel select,.stadium-subpage main .epp-profile-season select{font-size:16px;min-height:36px;}
+ .stadium-subpage main .epp-preferred-panel button{font-size:11px;padding:5px 8px;}
+ .stadium-subpage main .epp-profile-row{min-height:40px;padding:2px 4px;gap:3px;}
+ .epp-profile-name{font-size:11px;line-height:1.15;}
+ .epp-mini-card{padding:1px 3px;gap:2px;}
+ .epp-mini-score{gap:0;}
+ .epp-mini-photo{width:22px;height:26px;}
+}
