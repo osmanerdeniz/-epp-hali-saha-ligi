@@ -188,6 +188,7 @@ export default function App() {
   const swipeTimer = useRef(null);
   const swipeFrame = useRef(null);
   const swipeSettling = useRef(false);
+  const swipeClickUntil = useRef(0);
   const [slide, setSlide] = useState(null);
 
   function resetSlide() {
@@ -222,15 +223,26 @@ export default function App() {
   useEffect(() => {
     const viewport = swipeViewport.current;
     if (!viewport) return;
-    const start = event => swipeHandlers.current?.start(event);
+    const start = event => { swipeClickUntil.current=0; swipeHandlers.current?.start(event); };
+    // Suppress a browser-generated tap after a recognized horizontal drag.
+    const suppressSwipeClick = event => {
+      if (event.detail !== 0 && performance.now() < swipeClickUntil.current &&
+          event.sourceCapabilities?.firesTouchEvents !== false) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        swipeClickUntil.current=0;
+      }
+    };
     const move = event => swipeHandlers.current?.move(event);
     const end = event => swipeHandlers.current?.end(event);
     const cancel = () => swipeHandlers.current?.cancel();
+    viewport.addEventListener('click', suppressSwipeClick, true);
     viewport.addEventListener('touchstart', start, {passive:true});
     viewport.addEventListener('touchmove', move, {passive:false});
     viewport.addEventListener('touchend', end, {passive:false});
     viewport.addEventListener('touchcancel', cancel, {passive:true});
     return () => {
+      viewport.removeEventListener('click', suppressSwipeClick, true);
       viewport.removeEventListener('touchstart', start);
       viewport.removeEventListener('touchmove', move);
       viewport.removeEventListener('touchend', end);
@@ -1013,17 +1025,15 @@ export default function App() {
     if (swipeSettling.current) return;
     swipeStart.current = null;
     if (event.touches.length !== 1 || authLoading || accountLoading ||
-        managementPage || document.querySelector('dialog[open]')) return;
+        document.querySelector('dialog[open]')) return;
     const params = new URLSearchParams(window.location.search);
     const hash = new URLSearchParams(window.location.hash.slice(1));
     if (params.has('invite') || params.has('reset') || hash.get('type') === 'recovery') return;
     const target = event.target;
-    // Match summary rows are tap targets, but horizontal drags on them must navigate pages.
-    // Form fields, other controls, modal dialogs and formation editing keep native gestures.
-    if (!(target instanceof Element)) return;
-    const matchRow = section === 'Maçlar' && target.closest('button.epp-match-list-row');
-    if (target.closest('a,input,select,textarea,label,dialog,[contenteditable],[role="slider"],.table-wrap,.rating-picker-menu,.jersey-number-grid,[data-formation-slot]') ||
-        (target.closest('button') && !matchRow)) return;
+    // All ordinary tap targets support horizontal page gestures.
+    // Preserve native form controls, media, horizontal tables and formation editing.
+    if (!(target instanceof Element) ||
+        target.closest('input,select,textarea,label,dialog,video,audio,[contenteditable],[role="slider"],[role="combobox"],.table-wrap,.rating-picker-menu,.jersey-number-grid,[data-formation-slot],.fee-iban')) return;
     for (let node = target; node && node !== event.currentTarget; node = node.parentElement) {
       if (node.scrollWidth <= node.clientWidth + 1) continue;
       const overflow = window.getComputedStyle(node).overflowX;
@@ -1092,12 +1102,13 @@ export default function App() {
       if (Math.abs(dy) > 9 && Math.abs(dy) >= Math.abs(dx)) { swipeStart.current = null; return; }
       if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)*1.15) return;
       const tabs = [...sections, ...(showManagementTab ? ['Yönetim Paneli', 'admin:league'] : []), 'Giriş'];
-      const index = tabs.indexOf(section);
+      const index = tabs.indexOf(managementPage && section !== 'admin:league' ? 'Yönetim Paneli' : section);
       const direction = dx < 0 ? 1 : -1;
       const target = tabs[index + direction];
       const viewport = swipeViewport.current;
       if (index < 0 || !target || !viewport || !event.cancelable) { swipeStart.current = null; return; }
       event.preventDefault();
+      swipeClickUntil.current=performance.now()+700;
       start.direction = direction;
       start.target = target;
       viewport.style.setProperty('--epp-slide-side', (direction * 100) + '%');
@@ -1106,6 +1117,7 @@ export default function App() {
       setSlide({target});
     }
     if (event.cancelable) event.preventDefault();
+    swipeClickUntil.current=performance.now()+700;
     const now=performance.now(), dt=now-start.lastTime;
     if (dt>0) {
       const speed=(t.clientX-start.lastX)/dt;
@@ -1120,6 +1132,7 @@ export default function App() {
     const start = swipeStart.current;
     if (!start?.target || swipeSettling.current) { swipeStart.current = null; return; }
     if (event.cancelable) event.preventDefault();
+    swipeClickUntil.current=performance.now()+500;
     const now=performance.now();
     const touch=Array.from(event.changedTouches||[]).find(t=>t.identifier===start.id);
     if(touch) {
