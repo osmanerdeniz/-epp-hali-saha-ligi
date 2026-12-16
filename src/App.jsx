@@ -30,6 +30,7 @@ const LeagueSettings = lazy(loadLeagueSettings);
 const loadWeeklyPolls = () => import('./WeeklyPolls');
 const WeeklyPolls = lazy(loadWeeklyPolls);
 import MatchFee from './MatchFee';
+import InstallPrompt, { InstallLink } from './InstallPrompt';
 import MatchPromo from './MatchPromo';
 const loadRatings = () => import('./Ratings');
 const Ratings = lazy(loadRatings);
@@ -895,12 +896,15 @@ export default function App() {
   function renderSection(target = section) {
     if (target === 'Giriş') {
       return (
+        <>
         <AuthPanel
           session={session}
           onSignOut={signOut}
           onProfileChanged={refreshAccount}
           showAdminTools={false}
         />
+        <InstallLink />
+        </>
       );
     }
 
@@ -1236,6 +1240,7 @@ export default function App() {
         </div>
       </main>
 
+      <InstallPrompt />
       <footer>
         © EPP Halı Saha Ligi
         {' · '}
