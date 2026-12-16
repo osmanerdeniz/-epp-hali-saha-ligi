@@ -1482,3 +1482,19 @@ body {background:#13391e;position:relative;isolation:isolate;min-height:100vh;}
 .epp-promo-music a {color:#e5dbb3;}
 .epp-promo-audio-notice {font-size:12px;color:#f6dfa9;margin:5px 0 0;}
 .epp-match-promo audio {display:none;}
+
+
+/* Persistent header and main navigation — keep vertical page scrolling native. */
+.stadium-home .epp-sticky-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: #062c24;
+  box-shadow: 0 3px 10px #001a1040;
+}
+.stadium-home .epp-sticky-header .top,
+.stadium-home .epp-sticky-header .nav { background-color: #062c24; }
+html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); }
+@media (min-width:1051px) {
+  .stadium-home .app-admin-status { position: fixed; z-index: 101; }
+}
