@@ -1498,3 +1498,18 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 @media (min-width:1051px) {
   .stadium-home .app-admin-status { position: fixed; z-index: 101; }
 }
+
+
+/* Matchday result uses the same stadium backdrop and opening emblem. */
+.epp-match-result .epp-result-screen {aspect-ratio:auto;min-height:260px;}
+.epp-match-result .epp-result-logo {display:block;width:clamp(42px,7vw,70px);height:clamp(42px,7vw,70px);object-fit:contain;margin:0 auto 8px;}
+.epp-match-result .epp-promo-duel .epp-result-score {white-space:nowrap;font-size:clamp(32px,7vw,64px);font-variant-numeric:tabular-nums;}
+.epp-result-teams {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px;}
+.epp-result-team {background:#0d2631;border:1px solid #718e864d;border-radius:10px;padding:12px;min-width:0;}
+.stadium-dashboard .epp-result-team h3 {font-size:16px;margin:0 0 10px;color:#f2f5e8;overflow-wrap:anywhere;}
+.stadium-dashboard .epp-result-team h4 {font-size:12px;letter-spacing:.04em;text-transform:uppercase;margin:12px 0 5px;color:#d1c597;}
+.epp-result-stat {display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #ffffff1c;font-size:13px;}
+.epp-result-stat span {min-width:0;overflow-wrap:anywhere;}
+.epp-result-team small,.epp-result-message {color:#c5d5d0;}
+.epp-result-message {padding:14px;margin:0;text-align:center;}
+@media(max-width:520px){.epp-match-result .epp-result-screen{min-height:235px;}.epp-result-teams{gap:6px;padding:7px;}.epp-result-team{padding:8px;}.epp-result-stat{font-size:12px;}}
