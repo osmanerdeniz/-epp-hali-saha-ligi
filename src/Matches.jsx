@@ -114,7 +114,7 @@ export default function Matches({
 
       supabase
         .from('players')
-        .select('id, first_name, last_name, is_active, is_guest')
+        .select('id, first_name, last_name, is_active, is_guest, rented_keeper_slot')
         .eq('league_id', LEAGUE_ID)
         .order('first_name'),
 
@@ -633,7 +633,7 @@ export default function Matches({
       throw new Error('Bu maça bağlı açılmış veya kapanmış bir katılım anketi bulunamadı.');
     const [responses, activePlayers] = (await Promise.all([
       supabase.from('weekly_poll_responses').select('player_id').eq('poll_id',poll.id).eq('response','accepted'),
-      supabase.from('players').select('id,first_name,last_name,is_guest').eq('league_id',LEAGUE_ID).eq('is_active',true)
+      supabase.from('players').select('id,first_name,last_name,is_guest,rented_keeper_slot').eq('league_id',LEAGUE_ID).eq('is_active',true)
     ])).map(checkResult);
     const ids = new Set((responses || []).map(r=>r.player_id));
     const candidates = (activePlayers || []).filter(p=>ids.has(p.id))
@@ -1111,7 +1111,7 @@ export default function Matches({
           </p>
 
           {players.filter(
-            player => player.is_active || roster[player.id]
+            player => (player.is_active && player.rented_keeper_slot == null) || roster[player.id]
           ).map(player => {
             const item = roster[player.id];
 
@@ -1124,7 +1124,7 @@ export default function Matches({
                     onChange={() => togglePlayer(player.id)}
                   />
                   {player.first_name} {player.last_name}
-                  {player.is_guest ? ' (Misafir)' : ''}
+                  {player.rented_keeper_slot != null ? ' (Ücretsiz)' : player.is_guest ? ' (Misafir)' : ''}
                 </label>
 
                 {item && (
