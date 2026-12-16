@@ -202,7 +202,7 @@ export default function MatchPromo({match,session,active=true,onDetails}){
     if(active)play();
   }
   return <section className="epp-match-promo" aria-label="Gündemdeki maç tanıtımı">
-    <audio ref={audioRef} src="/epp-match-music.mp3" preload="none" muted={muted} onError={()=>{if(audioClock.current){audioClock.current=false;startRef.current=performance.now()-elapsedRef.current*1000;setAudioNotice('Müzik bağlantısı kesildi. Tanıtım sessiz devam ediyor.');}}}/>
+    <audio ref={audioRef} src="/epp-match-music%20(1).mp3" preload="none" muted={muted} onError={()=>{if(audioClock.current){audioClock.current=false;startRef.current=performance.now()-elapsedRef.current*1000;setAudioNotice('Müzik bağlantısı kesildi. Tanıtım sessiz devam ediyor.');}}}/>
     <div className="epp-promo-top"><span><img src="/epp-logo.svg" alt=""/> EPP MATCHDAY</span><span>MAÇ TANITIMI · 00:18</span></div>
     <div className={'epp-promo-screen epp-promo-smooth'+(started&&!loading?' is-ready':'')} data-promo-scene={started&&!loading?stage:-1}>
       <div className="epp-promo-lights" aria-hidden="true"/>
