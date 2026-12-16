@@ -190,6 +190,79 @@ export default function App() {
   const swipeSettling = useRef(false);
   const swipeClickUntil = useRef(0);
   const [slide, setSlide] = useState(null);
+  const pageRef=useRef(section);
+  pageRef.current=section;
+  const historyNavigate=useRef(null);
+  const dialogBackPending=useRef(false);
+  const modalHistoryClosing=useRef(false);
+  const historyEnabled=useRef(false);
+
+  // Keep browser/Android back navigation inside the app, without changing auth URLs.
+  function writePageHistory(page,replace=false,modal=false){
+    const value={...window.history.state,eppPage:{page,modal}};
+    try{
+      if(replace)window.history.replaceState(value,'');
+      else window.history.pushState(value,'');
+      historyEnabled.current=true;
+    }catch{historyEnabled.current=false;}
+  }
+
+  useEffect(()=>{
+    writePageHistory(pageRef.current,true);
+    let disposed=false,frame=0;
+    const activeDialog=()=>[...document.querySelectorAll('dialog[open]')].at(-1);
+    const syncDialog=()=>{
+      if(disposed||!historyEnabled.current||dialogBackPending.current||modalHistoryClosing.current)return;
+      const entry=window.history.state?.eppPage;
+      if(entry?.page!==pageRef.current)return;
+      const dialog=activeDialog();
+      if(dialog&&!entry.modal)writePageHistory(pageRef.current,false,true);
+      else if(!dialog&&entry.modal){
+        modalHistoryClosing.current=true;
+        window.history.back();
+      }
+    };
+    const observer=new MutationObserver(syncDialog);
+    observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open']});
+    const onPop=event=>{
+      const entry=event.state?.eppPage;
+      modalHistoryClosing.current=false;
+      if(!entry||!([...sections,'Giriş','Lig ve Sezon','Yönetim Paneli',...managementSections.map(item=>item.id)].includes(entry.page)))return;
+      const dialog=activeDialog();
+      if(dialog){
+        dialogBackPending.current=true;
+        const cancelled= !dialog.dispatchEvent(new Event('cancel',{cancelable:true}));
+        if(!cancelled&&dialog.open)dialog.close();
+        frame=window.requestAnimationFrame(()=>{
+          if(disposed)return;
+          dialogBackPending.current=false;
+          if(activeDialog()){
+            // A busy dialog or cancelled unsaved-change confirmation stays open.
+            if(!window.history.state?.eppPage?.modal)writePageHistory(pageRef.current,false,true);
+            return;
+          }
+          if(entry.page!==pageRef.current)historyNavigate.current?.(entry.page);
+          if(entry.modal)writePageHistory(entry.page,true,false);
+        });
+        return;
+      }
+      if(entry.modal)writePageHistory(entry.page,true,false);
+      if(entry.page!==pageRef.current)historyNavigate.current?.(entry.page);
+    };
+    window.addEventListener('popstate',onPop);
+    return()=>{
+      disposed=true;observer.disconnect();
+      window.removeEventListener('popstate',onPop);
+      if(frame)window.cancelAnimationFrame(frame);
+      dialogBackPending.current=false;modalHistoryClosing.current=false;
+    };
+  },[]);
+
+  // Authentication can change the visible page without a navigation button.
+  useEffect(()=>{
+    const entry=window.history.state?.eppPage;
+    if(historyEnabled.current&&entry?.page!==section)writePageHistory(section,true);
+  },[section]);
 
   function resetSlide() {
     swipeStart.current = null;
@@ -653,7 +726,12 @@ export default function App() {
     setSection('Ana Sayfa');
   }
 
-  function navigate(nextSection) {
+  function navigate(nextSection,fromHistory=false) {
+    if(nextSection!==pageRef.current&&!fromHistory){
+      // Navigation initiated from an open dialog replaces its temporary entry.
+      writePageHistory(nextSection,Boolean(window.history.state?.eppPage?.modal));
+    }
+    pageRef.current=nextSection;
     resetSlide();
     if (nextSection !== section && (section.startsWith('admin:') || section === 'Değerlendirme' || section === 'Katılım' || section === 'Giriş')) clearViewSnapshots();
     setMessage('');
@@ -663,6 +741,14 @@ export default function App() {
       window.requestAnimationFrame(()=>window.scrollTo({top:0,left:0,behavior:'instant'}));
     }
   }
+
+  historyNavigate.current=target=>{
+    const adminTarget=target==='Yönetim Paneli'||target.startsWith('admin:');
+    const allowed=!adminTarget||(session&&account.isAdmin&&!accountLoading&&!authLoading);
+    if(!allowed){writePageHistory('Ana Sayfa',true);navigate('Ana Sayfa',true);}
+    else navigate(target,true);
+    window.scrollTo({top:0,left:0,behavior:'instant'});
+  };
 
   const currentPeriod =
     periods.find(
