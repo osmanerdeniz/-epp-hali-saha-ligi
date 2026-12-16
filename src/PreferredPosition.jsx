@@ -9,7 +9,7 @@ export default function PreferredPosition({playerId,value,onSaved}){
  if(result.error)throw result.error;
  onSaved(choice);setMessage('Mevki tercihin kaydedildi.');
  }catch(error){setMessage(error.message||'Mevki kaydedilemedi.');}finally{setBusy(false);}}
- return <section className="panel"><h3>Kendi mevki tercihim</h3><p className="muted">Beyan ettiğin mevki ile yetenek puanlarından hesaplanan mevki farklı olabilir. Bu durum puanlamanı etkilemez.</p>
+ return <section className="panel epp-preferred-panel"><h3>Kendi mevki tercihim</h3><p className="muted epp-preferred-explanation">Beyan ettiğin mevki ile yetenek puanlarından hesaplanan mevki farklı olabilir. Bu durum puanlamanı etkilemez.</p>
  <form onSubmit={save}><label>Mevki seç<select value={choice} disabled={busy} onChange={e=>setChoice(e.target.value)}><option value="">Belirtilmedi</option>{Object.entries(preferredPositionLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label><button type="submit" className="primary" disabled={busy||choice===value}>Mevkimi kaydet</button></form>
  {message&&<p className="notice" role="status">{message}</p>}</section>;
 }
