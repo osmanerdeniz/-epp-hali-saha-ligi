@@ -61,7 +61,13 @@ const PromoDeck=React.memo(function PromoDeck({a,b,date,time,venue,data,error,st
 });
 export default function MatchPromo({match,session,active=true,onDetails}){
   const [playing,setPlaying]=useState(false);
-  const [musicOpen,setMusicOpen]=useState(false);
+  const [muted,setMuted]=useState(false);
+  const [audioNotice,setAudioNotice]=useState('');
+  const [audioStarting,setAudioStarting]=useState(false);
+  const audioRef=useRef(null);
+  const audioClock=useRef(false);
+  const playAttempt=useRef(0);
+  const startingRef=useRef(false);
   const [elapsed,setElapsed]=useState(0);
   const [stage,setStage]=useState(0);
   const progressRef=useRef(null);
@@ -88,19 +94,47 @@ export default function MatchPromo({match,session,active=true,onDetails}){
     setStage(previous=>previous===phase?previous:phase);
   }
   function pause(){
+    playAttempt.current++;
+    startingRef.current=false;setAudioStarting(false);
     if(prepareFrame.current!==null){window.cancelAnimationFrame(prepareFrame.current);prepareFrame.current=null;}
+    const audio=audioRef.current;
     if(playingRef.current&&startRef.current!==null){
-      paintTime((performance.now()-startRef.current)/1000);
+      paintTime(audioClock.current&&audio?audio.currentTime:(performance.now()-startRef.current)/1000);
     }
-    playingRef.current=false;startRef.current=null;setPlaying(false);
+    audio?.pause();
+    audioClock.current=false;playingRef.current=false;startRef.current=null;setPlaying(false);
   }
-  function play(){
-    if(!activeRef.current||document.hidden)return;
+  async function play(){
+    if(!activeRef.current||document.hidden||startingRef.current||playingRef.current)return;
+    const audio=audioRef.current,attempt=++playAttempt.current;
+    startingRef.current=true;setAudioStarting(true);setAudioNotice('');
+    let synced=false;
+    try{
+      if(!audio)throw new Error('Ses dosyası bulunamadı.');
+      if(Math.abs(audio.currentTime-elapsedRef.current)>.05)audio.currentTime=elapsedRef.current;
+      await audio.play();
+      synced=true;
+    }catch(e){
+      if(attempt!==playAttempt.current)return;
+      if(e?.name==='NotAllowedError'){
+        setAudioNotice('Sesli oynatmak için Devam et düğmesine dokun.');
+        startingRef.current=false;setAudioStarting(false);return;
+      }
+      audio?.pause();
+      setAudioNotice('Müzik yüklenemedi. Tanıtım sessiz oynatılıyor.');
+    }
+    if(attempt!==playAttempt.current)return;
+    startingRef.current=false;setAudioStarting(false);
+    if(!activeRef.current||document.hidden){audio?.pause();return;}
+    audioClock.current=synced;
     startRef.current=performance.now()-elapsedRef.current*1000;
     playingRef.current=true;setPlaying(true);
   }
-  useEffect(()=>()=>{generation.current++;loadingRef.current=false;playingRef.current=false;if(prepareFrame.current!==null)window.cancelAnimationFrame(prepareFrame.current);},[]);
-  useEffect(()=>{if(!active){pause();setMusicOpen(false);}},[active]);
+  useEffect(()=>{
+    const audio=audioRef.current;
+    return()=>{generation.current++;playAttempt.current++;loadingRef.current=false;startingRef.current=false;playingRef.current=false;audio?.pause();if(prepareFrame.current!==null)window.cancelAnimationFrame(prepareFrame.current);};
+  },[]);
+  useEffect(()=>{if(!active)pause();},[active]);
   useEffect(()=>{
     if(!playing)return;
     let frame=null;
@@ -109,7 +143,9 @@ export default function MatchPromo({match,session,active=true,onDetails}){
     let lastSecond=-1,lastPhase=-1;
     const tick=now=>{
       if(!playingRef.current||startRef.current===null)return;
-      const next=Math.max(0,Math.min(duration,(now-startRef.current)/1000));
+      const audio=audioRef.current;
+      const position=audioClock.current&&audio?(audio.ended?duration:audio.currentTime):(now-startRef.current)/1000;
+      const next=Math.max(0,Math.min(duration,position));
       elapsedRef.current=next;
       if(progressRef.current)progressRef.current.style.transform='scaleX('+(next/duration)+')';
       const second=Math.floor(next),phase=next>=duration?4:scenes.findIndex(s=>next<s.end);
@@ -117,7 +153,7 @@ export default function MatchPromo({match,session,active=true,onDetails}){
         lastSecond=second;setElapsed(second);
       }
       if(phase!==lastPhase){lastPhase=phase;setStage(phase);}
-      if(next>=duration){playingRef.current=false;startRef.current=null;setPlaying(false);return;}
+      if(next>=duration){audio?.pause();audioClock.current=false;playingRef.current=false;startRef.current=null;setPlaying(false);return;}
       frame=window.requestAnimationFrame(tick);
     };
     frame=window.requestAnimationFrame(tick);
@@ -127,8 +163,8 @@ export default function MatchPromo({match,session,active=true,onDetails}){
   },[playing]);
   async function begin(){
     if(!active||loadingRef.current||!session?.user?.id)return;
-    setMusicOpen(false);
     pause();setStarted(true);setError(false);paintTime(0);
+    if(audioRef.current)try{audioRef.current.currentTime=0;}catch{}
     if(!data){
       const request=++generation.current;
       loadingRef.current=true;setLoading(true);
@@ -160,12 +196,13 @@ export default function MatchPromo({match,session,active=true,onDetails}){
     }
   }
   function toggle(){
-    if(loading)return;
+    if(loading||audioStarting)return;
     if(!started||elapsed>=duration){begin();return;}
     if(playing){pause();return;}
-    if(active){setMusicOpen(false);play();}
+    if(active)play();
   }
   return <section className="epp-match-promo" aria-label="Gündemdeki maç tanıtımı">
+    <audio ref={audioRef} src="/epp-match-music.mp3" preload="none" muted={muted} onError={()=>{if(audioClock.current){audioClock.current=false;startRef.current=performance.now()-elapsedRef.current*1000;setAudioNotice('Müzik bağlantısı kesildi. Tanıtım sessiz devam ediyor.');}}}/>
     <div className="epp-promo-top"><span><img src="/epp-logo.svg" alt=""/> EPP MATCHDAY</span><span>MAÇ TANITIMI · 00:18</span></div>
     <div className={'epp-promo-screen epp-promo-smooth'+(started&&!loading?' is-ready':'')} data-promo-scene={started&&!loading?stage:-1}>
       <div className="epp-promo-lights" aria-hidden="true"/>
@@ -177,20 +214,14 @@ export default function MatchPromo({match,session,active=true,onDetails}){
       {!started&&!loading&&<button type="button" className="epp-promo-big-play" onClick={begin} disabled={!active} aria-label="Maç tanıtımını oynat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 12 7-12 7Z" fill="currentColor"/></svg></button>}
     </div>
     <div className="epp-promo-controls">
-      <button type="button" onClick={toggle} disabled={loading||!active}>{loading?'Hazırlanıyor…':playing?'Duraklat':elapsed>=duration?'Tekrar oynat':started?'Devam et':'Tanıtımı izle'}</button>
+      <button type="button" onClick={toggle} disabled={loading||audioStarting||!active}>{loading||audioStarting?'Hazırlanıyor…':playing?'Duraklat':elapsed>=duration?'Tekrar oynat':started?'Devam et':'Tanıtımı izle'}</button>
       <div className="epp-promo-progress" role="progressbar" aria-label="Tanıtım ilerlemesi" aria-valuemin={0} aria-valuemax={duration} aria-valuenow={Math.floor(elapsed)}><span ref={progressRef}/></div>
       <span className="epp-promo-clock">00:{String(elapsed).padStart(2,'0')} / 00:18</span>
+      <button type="button" aria-pressed={muted} onClick={()=>setMuted(v=>!v)}>{muted?'Sesi aç':'Sesi kapat'}</button>
       <button type="button" onClick={onDetails}>Maç detayları</button>
     </div>
-    <div className="epp-promo-music">
-      <div className="epp-promo-music-row">
-        <div><strong>♫ E-Type – Campione 2000</strong><small>Maç müziği · 01:24–01:42 · Resmî YouTube videosu</small></div>
-        <button type="button" aria-expanded={musicOpen} disabled={!active||loading} onClick={()=>{if(!musicOpen)pause();setMusicOpen(v=>!v);}}>{musicOpen?'Müzik oynatıcısını kapat':'Müziği dinle'}</button>
-      </div>
-      {musicOpen && active && <div className="epp-promo-music-video">
-        <iframe title="E-Type – Campione 2000 (01:24–01:42)" src="https://www.youtube-nocookie.com/embed/lETNZ-eIaFM?start=84&end=102&playsinline=1&rel=0" allow="encrypted-media; picture-in-picture; fullscreen" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen/>
-        <a href="https://www.youtube.com/watch?v=lETNZ-eIaFM&t=84s" target="_blank" rel="noopener noreferrer">YouTube'da 01:24'ten itibaren aç</a>
-      </div>}
+    <div className="epp-promo-music"><small>♫ MrClaps_ – Stadium · <a href="https://pixabay.com/music/rock-stadium-487147/" target="_blank" rel="noopener noreferrer">Pixabay lisansı</a></small>
+      {audioNotice&&<p role="status" className="epp-promo-audio-notice">{audioNotice}</p>}
     </div>
   </section>;
 }
