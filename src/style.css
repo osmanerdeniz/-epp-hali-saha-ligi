@@ -1729,3 +1729,24 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-swipe-preview-lines span{display:block;height:44px;border:1px solid #8dbb9444;border-radius:9px;background:rgba(15,56,38,.65);}
 .epp-page-viewport.epp-is-settling .epp-page-pane{transition:transform 125ms cubic-bezier(.2,.75,.3,1);}
 @media(prefers-reduced-motion:reduce){.epp-page-viewport.epp-is-settling .epp-page-pane{transition:none;}}
+
+
+/* Mobile brand and account summary share the same header row. */
+@media(max-width:720px),(max-width:950px) and (pointer:coarse){
+ .stadium-home .top.epp-account-header:has(>.home-compact-info){
+   display:grid;grid-template-columns:37px minmax(0,1fr) minmax(0,48%);
+   align-items:center;gap:5px;padding:5px 8px;min-height:48px;
+ }
+ .stadium-home .top.epp-account-header:has(>.home-compact-info)>.brandmark+div{min-width:0;}
+ .stadium-home .top.epp-account-header:has(>.home-compact-info)>.brandmark+div>strong{font-size:clamp(10px,2.8vw,14px);line-height:1.15;overflow-wrap:normal;}
+ .stadium-home .top.epp-account-header:has(>.home-compact-info)>.brandmark+div>small{font-size:clamp(8px,2.1vw,10px);line-height:1.15;margin-top:2px;}
+ .stadium-home .top.epp-account-header>.home-compact-info{width:100%;min-width:0;max-width:none;margin:0;gap:3px;padding:3px 4px;border-radius:6px;align-self:center;}
+ .stadium-home .top .home-compact-text{flex:1;min-width:0;}
+ .stadium-home .top .home-compact-person{display:flex;flex-direction:column;align-items:flex-end;gap:1px;line-height:1.12;}
+ .stadium-home .top .home-compact-person strong{font-size:10px;line-height:1.12;max-width:100%;overflow-wrap:anywhere;}
+ .stadium-home .top .home-compact-role{font-size:9px;line-height:1.1;}
+ .stadium-home .top .home-compact-season{display:flex;flex-direction:column;align-items:flex-end;gap:1px;font-size:9px;line-height:1.12;margin-top:2px;}
+ .stadium-home .top .home-compact-season span{max-width:100%;overflow-wrap:normal;}
+ .stadium-home .top .home-compact-refresh{flex:0 0 26px;width:26px;height:32px;min-height:32px;padding:2px;border-radius:5px;}
+ .stadium-home .top .home-compact-refresh svg{width:15px;height:15px;}
+}
