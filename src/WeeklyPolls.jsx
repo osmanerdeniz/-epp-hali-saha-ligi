@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { supabase } from './supabase';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
@@ -38,6 +39,23 @@ function formatDate(value) {
   });
 }
 
+function PollArchiveDialog({title,loading,onClose,children}) {
+  const ref=useRef(null);
+  useEffect(()=>{
+    const dialog=ref.current;
+    if(dialog&&!dialog.open)dialog.showModal();
+    return()=>{if(dialog?.open)dialog.close();};
+  },[]);
+  return createPortal(<dialog ref={ref} className="epp-match-detail-dialog epp-poll-archive-dialog" aria-label={title}
+    onCancel={e=>{e.preventDefault();if(!loading)onClose();}}>
+    <header className="epp-match-dialog-header"><strong>{title}</strong><button type="button" className="epp-match-dialog-close" disabled={loading} aria-label="Anketi kapat" onClick={onClose}>×</button></header>
+    <div className="epp-match-list-details">{children}</div>
+  </dialog>,document.body);
+}
+
+const pollIsActive=(p,now)=>p.status==='open'&&Date.parse(p.opens_at)<=now&&(!p.closes_at||Date.parse(p.closes_at)>now);
+const pollDate=p=>p.week_start?.split('-').reverse().join('.')||'—';
+
 export default function WeeklyPolls({
   session,
   isAdmin = false,
@@ -58,6 +76,8 @@ export default function WeeklyPolls({
 
   const [bonuses, setBonuses] = useState([]);
   const [selectedPoll, setSelectedPoll] = useState('');
+  const [archivePoll, setArchivePoll] = useState('');
+  const [detailsPollId,setDetailsPollId]=useState('');
   selectedRef.current = selectedPoll;
   userRef.current = session?.user?.id;
   const [league, setLeague] = useState(null);
@@ -134,7 +154,7 @@ export default function WeeklyPolls({
     setSelectedPoll(previous =>
       data.polls.some(poll => poll.id === previous)
         ? previous
-        : active[0]?.id || data.polls[0]?.id || ''
+        : active[0]?.id || (isAdmin ? '' : data.polls[0]?.id || '')
     );
   }
 
@@ -175,6 +195,7 @@ export default function WeeklyPolls({
     if (request === detailRequest.current && selectedRef.current === pollId && userRef.current === userId) {
       setResponses(data.responses);
       setBonuses(data.bonuses);
+      setDetailsPollId(pollId);
     }
   }
 
@@ -190,6 +211,8 @@ export default function WeeklyPolls({
     setResponses([]);
     setBonuses([]);
     setSelectedPoll('');
+    setArchivePoll('');
+    setDetailsPollId('');
     setLeague(null);
     setMessage('');
     setEditing(false);
@@ -294,9 +317,35 @@ export default function WeeklyPolls({
     };
   }, [session?.user?.id]);
 
-  const poll = polls.find(
-    item => item.id === selectedPoll
-  );
+  const activeAdminPoll=isAdmin?polls.filter(p=>pollIsActive(p,clock)).sort((a,b)=>a.week_start.localeCompare(b.week_start))[0]:null;
+  const activeAdminPollId=activeAdminPoll?.id||'';
+  useEffect(()=>{
+    if(!isAdmin||loading)return;
+    if(archivePoll&&polls.some(p=>p.id===archivePoll)){
+      if(selectedPoll!==archivePoll)setSelectedPoll(archivePoll);
+      return;
+    }
+    if(archivePoll)setArchivePoll('');
+    if(selectedPoll!==activeAdminPollId)setSelectedPoll(activeAdminPollId);
+  },[isAdmin,loading,archivePoll,activeAdminPollId,selectedPoll,polls]);
+
+  function openArchive(p){
+    if(loading)return;
+    setDetailsPollId('');
+    setEditing(false);setAdminForm(null);setManualPlayer('');
+    setMessage('');
+    setArchivePoll(p.id);
+    setSelectedPoll(p.id);
+  }
+  function closeArchive(){
+    if(loading)return;
+    if(editing&&!window.confirm('Kaydedilmemiş anket düzenlemeleri kapatılsın mı?'))return;
+    setArchivePoll('');
+    setEditing(false);setAdminForm(null);setManualPlayer('');
+    setMessage('');
+    if(selectedPoll!==activeAdminPollId){setDetailsPollId('');setSelectedPoll(activeAdminPollId);}
+  }
+  const poll = polls.find(item=>item.id===selectedPoll);
 
   const myPlayer = players.find(
     player =>
@@ -672,75 +721,7 @@ export default function WeeklyPolls({
     );
   }
 
-  if (!session) {
-    return (
-      <section className="panel">
-        <h2>Haftalık katılım</h2>
-        <p>Anketlere katılmak için giriş yapmalısın.</p>
-      </section>
-    );
-  }
-
-  return (
-    <section className="panel">
-      <div className="panelhead">
-        <h2>Haftalık katılım anketi</h2>
-      </div>
-
-      {league && (
-        <p className="muted">
-          Haftalık anketler Türkiye saatiyle,
-          lig ayarlarında belirlenen gün ve saatte
-          otomatik oluşturulur.
-          Varsayılan kontenjan:
-          {' '}{league.weekly_player_limit} oyuncu.
-        </p>
-      )}
-
-      <p className="muted" role="status">
-        {liveStatus === 'live' ? 'Anlık güncelleme bağlantısı açık.' : 'Anlık bağlantı hazır değil; liste düzenli olarak yenilenir.'}
-      </p>
-
-      {message && (
-        <div className="notice" role="status">
-          {message}
-        </div>
-      )}
-
-      {polls.length === 0 ? (
-        <div className="empty">
-          {loading
-            ? 'Anketler yükleniyor…'
-            : 'Henüz haftalık katılım anketi oluşturulmadı.'}
-          <button type="button" disabled={loading} onClick={async () => {
-            try { await refresh(); } catch (error) { setMessage(error.message); }
-          }}>Listeyi yenile</button>
-        </div>
-      ) : (
-        <>
-          <label>
-            Anket haftası
-
-            <select
-              value={selectedPoll}
-              disabled={loading}
-              onChange={e => {
-                setSelectedPoll(e.target.value);
-                setMessage('');
-              }}
-            >
-              {polls.map(item => (
-                <option key={item.id} value={item.id}>
-                  {item.week_start}
-                  {' — '}
-                  {statusLabels[item.status]}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          {poll && (
-            <>
+  const pollContent=poll&&(detailsPollId!==poll.id?<div role="status"><p>Anket bilgileri yükleniyor…</p><button type="button" onClick={reloadPoll} disabled={loading}>Listeyi yenile</button></div>:<>
               <p>Sezon: {periods.find(period => period.id === poll.season_id)?.name || 'Sezon belirlenmedi'}</p>
               <div className="grid">
                 <article className="tile">
@@ -1120,8 +1101,96 @@ export default function WeeklyPolls({
                   ))}
                 </section>
               )}
-            </>
-          )}
+            </>);
+
+  if (!session) {
+    return (
+      <section className="panel">
+        <h2>Haftalık katılım</h2>
+        <p>Anketlere katılmak için giriş yapmalısın.</p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="panel">
+      <div className="panelhead">
+        <h2>Haftalık katılım anketi</h2>
+      </div>
+
+      {league && (
+        <p className="muted">
+          Haftalık anketler Türkiye saatiyle,
+          lig ayarlarında belirlenen gün ve saatte
+          otomatik oluşturulur.
+          Varsayılan kontenjan:
+          {' '}{league.weekly_player_limit} oyuncu.
+        </p>
+      )}
+
+      <p className="muted" role="status">
+        {liveStatus === 'live' ? 'Anlık güncelleme bağlantısı açık.' : 'Anlık bağlantı hazır değil; liste düzenli olarak yenilenir.'}
+      </p>
+
+      {message && (
+        <div className="notice" role="status">
+          {message}
+        </div>
+      )}
+
+      {polls.length === 0 ? (
+        <div className="empty">
+          {loading
+            ? 'Anketler yükleniyor…'
+            : 'Henüz haftalık katılım anketi oluşturulmadı.'}
+          <button type="button" disabled={loading} onClick={async () => {
+            try { await refresh(); } catch (error) { setMessage(error.message); }
+          }}>Listeyi yenile</button>
+        </div>
+      ) : (
+        <>
+          {!isAdmin&&<label>
+            Anket haftası
+
+            <select
+              value={selectedPoll}
+              disabled={loading}
+              onChange={e => {
+                setSelectedPoll(e.target.value);
+                setMessage('');
+              }}
+            >
+              {polls.map(item => (
+                <option key={item.id} value={item.id}>
+                  {item.week_start}
+                  {' — '}
+                  {statusLabels[item.status]}
+                </option>
+              ))}
+            </select>
+          </label>}
+
+          {isAdmin ? <>
+            {!archivePoll&&activeAdminPollId&&selectedPoll===activeAdminPollId&&pollContent}
+            {!archivePoll&&!activeAdminPollId&&<p className="muted">Şu anda açık katılım anketi yok.</p>}
+            {archivePoll&&poll?.id===archivePoll&&<PollArchiveDialog title={'Haftalık anket · '+pollDate(poll)} loading={loading} onClose={closeArchive}>
+              {message&&<div className="notice" role="status">{message}</div>}
+              {pollContent}
+            </PollArchiveDialog>}
+          </> : pollContent}
+          {isAdmin&&polls.some(p=>p.id!==activeAdminPollId)&&<section className="epp-poll-history">
+            <h3>Diğer haftalık anketler</h3>
+            <div className="epp-match-list">
+              {polls.filter(p=>p.id!==activeAdminPollId).map(p=><article key={p.id} className="epp-match-list-item">
+                <button type="button" className="epp-match-list-row epp-poll-history-row" aria-haspopup="dialog" disabled={loading} onClick={()=>openArchive(p)}>
+                  <strong className="epp-match-list-number">Haftalık anket</strong>
+                  <span className="epp-match-list-date">{pollDate(p)}</span>
+                  <span className={'epp-match-list-status status-'+p.status}>{p.status==='open'&&!pollIsActive(p,clock)?(Date.parse(p.opens_at)>clock?'Planlandı':'Kapandı'):statusLabels[p.status]||p.status}</span>
+                  <span className="epp-match-list-chevron" aria-hidden="true">›</span>
+                </button>
+              </article>)}
+            </div>
+          </section>}
         </>
       )}
     </section>
