@@ -382,7 +382,7 @@ export default function Rankings({ session }) {
           <h3>Yetenek sıralaması</h3>
 
           <p className="muted">
-            12 yetenek kategorisinin eşit ağırlıklı ortalaması. Kurtarış değerlendirilemediyse ortalamaya katılmaz.
+            11 yetenek kategorisinin eşit ağırlıklı ortalaması. Kurtarış yalnızca kaleci gücünde kullanılır.
           </p>
 
           <p>
