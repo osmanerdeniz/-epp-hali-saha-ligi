@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { supabase, readViewSnapshot, writeViewSnapshot, viewSnapshotGeneration } from './supabase';
 import MatchWeather from './MatchWeather';
 import MatchFee from './MatchFee';
@@ -71,6 +72,21 @@ function mapLink(venue) {
     // Geçersiz bağlantı gösterilmez.
   }
   return null;
+}
+
+function MatchDetailDialog({title,onClose,loading,children}) {
+  const ref=useRef(null);
+  useEffect(()=>{
+    const dialog=ref.current;
+    if(dialog&&!dialog.open)dialog.showModal();
+    return()=>{if(dialog?.open)dialog.close();};
+  },[]);
+  return createPortal(
+    <dialog ref={ref} className="epp-match-detail-dialog" aria-label={title} onCancel={e=>{e.preventDefault();if(!loading)onClose();}}>
+      <header className="epp-match-dialog-header"><strong>{title}</strong><button type="button" className="epp-match-dialog-close" aria-label="Maç detaylarını kapat" disabled={loading} onClick={onClose}>×</button></header>
+      <div className="epp-match-list-details">{children}</div>
+    </dialog>,document.body
+  );
 }
 
 export default function Matches({
@@ -351,6 +367,9 @@ export default function Matches({
 
       setRoster(nextRoster);
       setEditingMatch(match);
+      setExpandedMatch(null);
+      setMatchDetails(null);
+      setTeamEditor(null);
 
       requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     } catch (error) {
@@ -601,6 +620,12 @@ export default function Matches({
     return <button type="button" className="primary" disabled={loading} onClick={()=>openMatchPoll(match)}>Katılım anketi aç</button>;
   }
 
+  function closeDetails(){
+    setExpandedMatch(null);
+    setMatchDetails(null);
+    setTeamEditor(null);
+  }
+
   async function showDetails(match) {
     setTeamEditor(null);
     if (expandedMatch === match.id) {
@@ -758,14 +783,14 @@ export default function Matches({
   const orderedMatches = currentMatch ? [currentMatch,...matches.filter(match=>match.id!==currentMatch.id)] : matches;
   const renderMatchCard = match => (
           <article className={'epp-match-list-item'+(expandedMatch===match.id?' is-expanded':'')} key={match.id}>
-            <button type="button" className="epp-match-list-row" aria-expanded={expandedMatch===match.id} disabled={loading} onClick={()=>showDetails(match)}>
+            <button type="button" className="epp-match-list-row" aria-haspopup="dialog" aria-expanded={expandedMatch===match.id} disabled={loading} onClick={()=>showDetails(match)}>
               <strong className="epp-match-list-number">{matchNumbers.get(match.id)}. Maç</strong>
               <span className="epp-match-list-date">{match.match_date?.split('-').reverse().join('.') || '—'} <small>{match.start_time?.slice(0,5)}</small></span>
               <span className={'epp-match-list-status status-'+match.status}>{match.id===currentMatch?.id?'Sıradaki maç':statusLabels[match.status]||match.status}</span>
               <span className="epp-match-list-score">{match.status==='completed'&&match.score_a!=null&&match.score_b!=null?match.score_a+' : '+match.score_b:'—'}</span>
               <span className="epp-match-list-chevron" aria-hidden="true">{expandedMatch===match.id?'▴':'▾'}</span>
             </button>
-            {expandedMatch===match.id && <div className="epp-match-list-details">
+            {expandedMatch===match.id && <MatchDetailDialog title={matchNumbers.get(match.id)+'. Maç · '+match.match_date?.split('-').reverse().join('.')} loading={loading} onClose={closeDetails}>
             <h3>
               {match.venues?.name || 'Saha belirtilmedi'}
             </h3>
@@ -924,7 +949,7 @@ export default function Matches({
               </div>}
               </>
             )}
-            </div>}
+            </MatchDetailDialog>}
           </article>
   );
 
