@@ -45,7 +45,7 @@ export default function PlayerProfiles({ session, isAdmin = false }) {
     };
     if (cached) apply(cached);
     Promise.all([
-      supabase.from('players').select('id,first_name,last_name,is_active,is_guest,auth_user_id').eq('league_id', LEAGUE_ID).order('first_name').order('last_name'),
+      supabase.from('players').select('id,first_name,last_name,is_active,is_guest,auth_user_id').is('rented_keeper_slot',null).eq('league_id', LEAGUE_ID).order('first_name').order('last_name'),
       supabase.from('league_periods').select('id,name,status').eq('league_id', LEAGUE_ID).order('created_at'),
       supabase.from('player_preferred_positions').select('player_id,position')
     ]).then(results => {
