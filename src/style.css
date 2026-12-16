@@ -1710,3 +1710,7 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
  .epp-mini-score{gap:0;}
  .epp-mini-photo{width:22px;height:26px;}
 }
+
+
+/* A match row supports both a normal tap and horizontal page swiping. */
+.epp-page-viewport .epp-match-list-row{touch-action:pan-y pinch-zoom;-webkit-user-select:none;user-select:none;}
