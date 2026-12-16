@@ -1653,3 +1653,14 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-match-detail-dialog .muted{color:#c0d6c7;}
 .epp-match-detail-dialog a{color:#c8f3b5;}
 @media(max-width:560px){.epp-match-detail-dialog{width:calc(100% - 12px);max-width:calc(100% - 12px);max-height:92dvh;}.epp-match-detail-dialog .epp-match-list-details{padding:9px;}}
+
+
+/* Weekly poll archive follows the compact match calendar. */
+.epp-poll-history{margin-top:14px;min-width:0;}
+.epp-poll-history>h3{margin:0 0 6px;}
+.stadium-subpage main .epp-match-list-item button.epp-poll-history-row,.epp-match-list-item button.epp-poll-history-row{grid-template-columns:minmax(92px,1.2fr) minmax(78px,1fr) minmax(72px,1fr) 12px;}
+.epp-poll-history-row .epp-match-list-number{font-size:12px;}
+.epp-poll-history-row .status-open{color:#c7f1aa;}
+.epp-poll-history-row .status-closed{color:#cde0d0;}
+.epp-poll-archive-dialog .grid{min-width:0;}
+@media(max-width:560px){.stadium-subpage main .epp-match-list-item button.epp-poll-history-row,.epp-match-list-item button.epp-poll-history-row{grid-template-columns:minmax(84px,1.1fr) minmax(63px,.9fr) minmax(64px,1fr) 9px;}.epp-poll-history-row .epp-match-list-number{font-size:11px;}}
