@@ -1,7 +1,7 @@
 {
   "id": "/",
   "name": "EPP Halı Saha Ligi",
-  "short_name": "EPP",
+  "short_name": "EPP Lig",
   "lang": "tr",
   "start_url": "/",
   "scope": "/",
@@ -9,6 +9,18 @@
   "background_color": "#071b12",
   "theme_color": "#10291f",
   "icons": [
+    {
+      "src": "/epp-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/epp-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
     {
       "src": "/epp-logo.svg",
       "sizes": "any",
