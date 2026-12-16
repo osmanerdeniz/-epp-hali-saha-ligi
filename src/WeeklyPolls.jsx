@@ -78,7 +78,7 @@ export default function WeeklyPolls({
       supabase
         .from('players')
         .select(
-          'id, first_name, last_name, auth_user_id, is_active, is_guest'
+          'id, first_name, last_name, auth_user_id, is_active, is_guest, rented_keeper_slot'
         )
         .eq('league_id', LEAGUE_ID),
 
@@ -368,9 +368,24 @@ export default function WeeklyPolls({
     } catch(error) { setMessage('Anket uzatılamadı: ' + error.message); }
     finally { setLoading(false); }
   }
-  const manualPlayers = players.filter(player => player.is_active && !player.is_guest)
+  const rentedCount = accepted.filter(r => players.some(p => p.id === r.player_id && p.rented_keeper_slot != null)).length;
+  const canManageKeepers = Boolean(canManageResponses && linkedMatch);
+  const manualPlayers = players.filter(player => player.is_active && player.rented_keeper_slot == null)
     .sort((a,b) => (a.first_name + ' ' + a.last_name).localeCompare(b.first_name + ' ' + b.last_name,'tr'));
   const manualCurrent = responses.find(item => item.player_id === manualPlayer);
+  const manualIsGuest = Boolean(players.find(p=>p.id===manualPlayer)?.is_guest);
+
+  async function setRentedKeepers(count) {
+    if (!canManageKeepers || loading || count < 0 || count > 2 || count > rentedCount + remaining) return;
+    if (!window.confirm(count + ' kiralık kaleci kaydedilsin mi? Kadro ve ücret hesabı güncellenecek.')) return;
+    setLoading(true); setMessage('');
+    try {
+      checkResult(await supabase.rpc('admin_set_rented_keepers', {p_poll_id:poll.id,p_count:count}));
+      await refresh(); await refreshDetails(poll.id);
+      setMessage('Kiralık kaleci sayısı güncellendi: ' + count + '. Ücret yayımlandıysa güncel tutarı kontrol edin.');
+    } catch(error) {setMessage('Kaleci işlemi başarısız: ' + error.message);}
+    finally {setLoading(false);}
+  }
 
   async function manageResponse(playerId, response) {
     if (!canManageResponses || !playerId || loading) return;
@@ -783,6 +798,21 @@ export default function WeeklyPolls({
                  </section>
                )}
 
+               {canManageKeepers && (
+                 <section className="panel">
+                   <h3>Kiralık kaleci</h3>
+                   <p>{accepted.length - rentedCount} oyuncu + {rentedCount} kiralık kaleci = {accepted.length}/{poll.player_limit} katılımcı</p>
+                   <p className="muted">Kiralık kaleciler maç kadrosuna eklenir; ücret ödemez, istikrar ve yetenek değerlendirmesine dahil edilmez. Misafir oyuncular ücret öder.</p>
+                   <div className="actions">
+                     {[0,1,2].map(count=><button type="button" key={count}
+                       className={poll.rented_keepers_configured && rentedCount===count?'primary':''}
+                       disabled={loading || count>rentedCount+remaining || (poll.rented_keepers_configured && count===rentedCount)}
+                       onClick={()=>setRentedKeepers(count)}>{count===0?'Kaleci yok':count+' kiralık kaleci'}</button>)}
+                   </div>
+                   {!poll.rented_keepers_configured && <small>Seçim yapılıncaya kadar mevcut saha kaleci ücreti ayarı geçerlidir.</small>}
+                 </section>
+               )}
+
                {poll.status === 'cancelled' && (
                 <div className="notice warning">
                   İptal nedeni:
@@ -858,13 +888,13 @@ export default function WeeklyPolls({
                         <option value="">Oyuncu seç</option>
                         {manualPlayers.map(player => {
                           const response = responses.find(item => item.player_id === player.id);
-                          return <option key={player.id} value={player.id}>{playerName(player.id)} — {responseOptions[response?.response] || 'Cevap yok'}</option>;
+                          return <option key={player.id} value={player.id}>{playerName(player.id)}{player.is_guest ? ' (Misafir · ücretli)' : ''} — {responseOptions[response?.response] || 'Cevap yok'}</option>;
                         })}
                       </select>
                     </label>
                     <div className="actions">
                       {Object.entries(responseOptions).map(([value,label]) => (
-                        <button type="button" key={value} disabled={loading || !manualPlayer || (value === 'accepted' && remaining === 0 && manualCurrent?.response !== 'accepted')}
+                        <button type="button" key={value} disabled={loading || !manualPlayer || (manualIsGuest && value !== 'accepted') || (value === 'accepted' && remaining === 0 && manualCurrent?.response !== 'accepted')}
                           onClick={() => manageResponse(manualPlayer,value)}>{label}</button>
                       ))}
                       <button type="button" className="danger" disabled={loading || !manualCurrent} onClick={() => manageResponse(manualPlayer,'remove')}>Cevabı kaldır</button>
