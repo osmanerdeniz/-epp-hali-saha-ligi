@@ -1664,3 +1664,14 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-poll-history-row .status-closed{color:#cde0d0;}
 .epp-poll-archive-dialog .grid{min-width:0;}
 @media(max-width:560px){.stadium-subpage main .epp-match-list-item button.epp-poll-history-row,.epp-match-list-item button.epp-poll-history-row{grid-template-columns:minmax(84px,1.1fr) minmax(63px,.9fr) minmax(64px,1fr) 9px;}.epp-poll-history-row .epp-match-list-number{font-size:11px;}}
+
+
+/* Entire administration card is a single accessible button. */
+.epp-management-grid{align-items:stretch;}
+.stadium-subpage main .epp-management-grid button.epp-management-card{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-width:0;min-height:78px;padding:14px 16px;text-align:left;white-space:normal;border:1px solid #8dbb94;border-radius:12px;background:linear-gradient(115deg,#143f2c,#0e3025);color:#fff;cursor:pointer;}
+.epp-management-card-copy{display:flex;flex-direction:column;gap:5px;min-width:0;}
+.epp-management-card-copy strong{font-size:clamp(14px,1.5vw,18px);font-weight:800;line-height:1.25;overflow-wrap:anywhere;}
+.stadium-subpage main .epp-management-card .epp-management-card-description{font-size:12px;font-weight:400;line-height:1.35;color:#c9dfd0;}
+.epp-management-chevron{width:20px;height:20px;flex-shrink:0;color:#b8e7a5;}
+.stadium-subpage main .epp-management-grid button.epp-management-card:hover:not(:disabled){background:#245b3b;border-color:#d2ffb7;}
+@media(max-width:560px){.stadium-subpage main .epp-management-grid button.epp-management-card{min-height:66px;padding:10px 12px;gap:8px;}.epp-management-chevron{width:17px;height:17px;}}
