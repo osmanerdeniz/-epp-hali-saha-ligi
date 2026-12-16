@@ -53,7 +53,7 @@ function MatchResult({match,data,session,active,onDetails,onVote}){
  function entries(team,key){
   const ids=new Set((data?.members||[]).filter(m=>m.team===team).map(m=>m.player_id));
   const rows=key==='goal_count'?data?.extra:data?.third;
-  return (rows||[]).filter(r=>ids.has(r.player_id)&&Number(r[key])>0).sort((a,b)=>Number(b[key])-Number(a[key])||(data.names[a.player_id]||'').localeCompare(data.names[b.player_id]||'','tr')).map(r=><div className="epp-result-stat" key={r.player_id}><span>{data.names[r.player_id]||'Oyuncu'}</span><strong>{r[key]}</strong></div>);
+  return (rows||[]).filter(r=>ids.has(r.player_id)&&Number(r[key])>0).sort((a,b)=>Number(b[key])-Number(a[key])||(data.names[a.player_id]||'').localeCompare(data.names[b.player_id]||'','tr')).map(r=><div className="epp-result-stat" key={r.player_id}><span className="epp-result-stat-name"><span className="epp-result-stat-icon" role="img" aria-label={key==='goal_count'?'Gol':'Asist'} title={key==='goal_count'?'Gol':'Asist'}>{key==='goal_count'?'⚽':'👟'}</span>{data.names[r.player_id]||'Oyuncu'}</span><strong>{r[key]}</strong></div>);
  }
  return <section className="epp-match-promo epp-match-result" aria-label="Son maç sonucu">
   <div className="epp-promo-top"><span><img src="/epp-logo.svg" alt=""/> EPP MATCHDAY</span><span>MAÇ SONUCU</span></div>
@@ -68,8 +68,8 @@ function MatchResult({match,data,session,active,onDetails,onVote}){
      ['A','B'].map(team=>{
       const goals=entries(team,'goal_count'),assists=entries(team,'assist_count');
       return <div className={'epp-result-inline-stats epp-result-side-'+team.toLowerCase()} key={team}>
-       <div className="epp-result-inline-category"><h4>⚽ Goller</h4>{goals.length?goals:<small>—</small>}</div>
-       <div className="epp-result-inline-category"><h4>Asistler</h4>{assists.length?assists:<small>—</small>}</div>
+       {goals.length>0&&<div className="epp-result-inline-category">{goals}</div>}
+       {assists.length>0&&<div className="epp-result-inline-category">{assists}</div>}
       </div>;
      })}
    </div>
