@@ -60,14 +60,21 @@ function MatchResult({match,data,session,active,onDetails,onVote}){
   <div className="epp-promo-screen epp-result-screen"><div className="epp-promo-lights" aria-hidden="true"/><div className="epp-promo-scene">
    <img className="epp-result-logo" src="/epp-logo.svg" alt="EPP Halı Saha Ligi"/>
    <div className="epp-promo-kicker">MAÇ TAMAMLANDI</div>
-   <div className="epp-promo-duel"><div><Crest team="A" name={a}/><h3>{a}</h3></div><strong className="epp-result-score">{match.score_a} : {match.score_b}</strong><div><Crest team="B" name={b}/><h3>{b}</h3></div></div>
+   <div className="epp-promo-duel epp-result-duel">
+    <div className="epp-result-team-heading epp-result-side-a"><Crest team="A" name={a}/><h3>{a}</h3></div>
+    <strong className="epp-result-score">{match.score_a} : {match.score_b}</strong>
+    <div className="epp-result-team-heading epp-result-side-b"><Crest team="B" name={b}/><h3>{b}</h3></div>
+    {data?.error?<p className="epp-result-inline-message" role="status">Gol ve asist bilgileri alınamadı.</p>:!data?<p className="epp-result-inline-message">Gol ve asist bilgileri yükleniyor…</p>:
+     ['A','B'].map(team=>{
+      const goals=entries(team,'goal_count'),assists=entries(team,'assist_count');
+      return <div className={'epp-result-inline-stats epp-result-side-'+team.toLowerCase()} key={team}>
+       <div className="epp-result-inline-category"><h4>⚽ Goller</h4>{goals.length?goals:<small>—</small>}</div>
+       <div className="epp-result-inline-category"><h4>Asistler</h4>{assists.length?assists:<small>—</small>}</div>
+      </div>;
+     })}
+   </div>
    <div className="epp-promo-when">{date} · {match.venues?.name||'Saha'}</div>
   </div></div>
-  {data?.error?<p className="epp-result-message" role="status">Gol ve asist bilgileri alınamadı.</p>:!data?<p className="epp-result-message">Gol ve asist bilgileri yükleniyor…</p>:
-   <div className="epp-result-teams">{[['A',a],['B',b]].map(([team,name])=><div className="epp-result-team" key={team}>
-    <h3>{name}</h3><h4>⚽ Goller</h4>{entries(team,'goal_count').length?entries(team,'goal_count'):<small>Kayıt yok</small>}
-    <h4>Asistler</h4>{entries(team,'assist_count').length?entries(team,'assist_count'):<small>Kayıt yok</small>}
-   </div>)}</div>}
   <MvpResult match={match} session={session} active={active} onVote={onVote}/>
   <div className="epp-promo-controls"><button type="button" onClick={onDetails}>Maç detayları</button></div>
  </section>;
