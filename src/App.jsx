@@ -866,13 +866,15 @@ export default function App() {
       return <section className="panel">
         <div className="panelhead"><h2>Yönetim işlemleri</h2></div>
         <p className="muted">{account.isMainAdmin ? 'Ana yönetici' : 'Yardımcı yönetici'} · Çevrimiçi: {onlineCount ?? '—'} · V{APP_VERSION}</p>
-        <div className="grid">
+        <div className="grid epp-management-grid">
           {managementSections.map(item => (
-            <article className="tile" key={item.id}>
-              <h3>{item.title}</h3>
-              <p className="muted">{item.description}</p>
-              <button type="button" onClick={() => navigate(item.id)}>Aç</button>
-            </article>
+            <button type="button" className="tile epp-management-card" key={item.id} onClick={() => navigate(item.id)}>
+              <span className="epp-management-card-copy">
+                <strong>{item.title}</strong>
+                <span className="epp-management-card-description">{item.description}</span>
+              </span>
+              <svg className="epp-management-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
           ))}
         </div>
       </section>;
