@@ -1551,3 +1551,24 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-rating-player-preview .epp-podium-portrait{width:100%;height:auto;aspect-ratio:1;max-width:112px;}
 .epp-rating-player-preview strong{font-size:clamp(11px,2.2vw,14px);line-height:1.3;overflow-wrap:anywhere;}
 @media(max-width:400px){.epp-rating-selection{gap:8px;}.epp-rating-player-preview{flex-basis:68px;}.epp-rating-player-preview .epp-podium-portrait{border-width:2px;}}
+
+
+/* Match MVP: award panel and one-vote ballot. */
+.epp-mvp-card{min-width:0;box-sizing:border-box;margin:12px 0;padding:clamp(12px,2.5vw,20px);border:1px solid #b18b49;border-radius:14px;background:radial-gradient(ellipse at 85% 0,#b785252c,transparent 55%),linear-gradient(140deg,#182c42,#0a1827);color:#eef4fb;--medal:#dfad47;--medal-soft:#dfad4740;}
+.stadium-subpage main .epp-mvp-card h3,.stadium-dashboard .epp-mvp-card h3,.epp-mvp-card h3{display:flex;align-items:center;gap:9px;color:#f0ca74;font-size:clamp(17px,3vw,23px);font-weight:850;margin:0 0 12px;}
+.epp-mvp-card h3 svg{width:25px;height:25px;flex:none;color:#edba50;}
+.epp-mvp-card p{margin:8px 0;color:#e4edf8;}
+.epp-mvp-card small{display:block;color:#bfcede;line-height:1.5;}
+.epp-mvp-card progress{width:100%;height:8px;accent-color:#e5b449;margin:4px 0 7px;}
+.epp-mvp-progress strong{color:#f1cc78;}
+.epp-mvp-choice{display:flex;align-items:center;gap:12px;margin:10px 0;}
+.epp-mvp-choice label{flex:1;min-width:0;}
+.epp-mvp-choice select{width:100%;max-width:100%;}
+.epp-mvp-photo{flex:0 0 clamp(68px,16vw,104px);width:clamp(68px,16vw,104px);aspect-ratio:1;}
+.epp-mvp-winners{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;}
+.epp-mvp-winner{display:flex;align-items:center;gap:13px;min-width:0;padding:10px;background:#d3a54810;border:1px solid #d7ae5d40;border-radius:12px;}
+.epp-mvp-winner>div:last-child{min-width:0;overflow-wrap:anywhere;}
+.epp-mvp-winner strong{display:block;color:#fff;font-size:clamp(16px,3vw,22px);}
+.epp-mvp-winner b{display:block;color:#f0ca74;font-size:18px;margin-top:5px;}
+.epp-match-result .epp-mvp-result{margin:0 12px 12px;}
+@media(max-width:420px){.epp-match-result .epp-mvp-result{margin:0 7px 7px;}.epp-mvp-card{padding:11px;}}
