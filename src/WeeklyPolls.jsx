@@ -811,7 +811,7 @@ export default function WeeklyPolls({
                        disabled={loading || count>rentedCount+remaining || (poll.rented_keepers_configured && count===rentedCount)}
                        onClick={()=>setRentedKeepers(count)}>{count===0?'Kaleci yok':count+' kiralık kaleci'}</button>)}
                    </div>
-                   {!poll.rented_keepers_configured && <small>Seçim yapılıncaya kadar mevcut saha kaleci ücreti ayarı geçerlidir.</small>}
+                   {!poll.rented_keepers_configured && <small>Kaleci seçilmediyse gider hesabında kaleci sayısı 0 kabul edilir.</small>}
                  </section>
                )}
 
