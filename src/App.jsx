@@ -826,7 +826,7 @@ export default function App() {
           </div>
         </section>
 
-        <MatchDayFeature key={session.user.id} matches={matches} polls={polls} session={session} active={section==='Ana Sayfa' && !slide} onDetails={()=>navigate('Maçlar')}/>
+        <MatchDayFeature key={session.user.id} matches={matches} polls={polls} session={session} active={section==='Ana Sayfa' && !slide} onDetails={()=>navigate('Maçlar')} onVote={()=>navigate('Değerlendirme')}/>
 
         <div className="home-match-row">
           <section className="panel home-next-match">
