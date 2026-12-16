@@ -32,7 +32,7 @@ const WeeklyPolls = lazy(loadWeeklyPolls);
 import MatchFee from './MatchFee';
 const MatchFeeManagement = lazy(() => import('./MatchFeeManagement'));
 import InstallPrompt, { InstallLink } from './InstallPrompt';
-import MatchPromo from './MatchPromo';
+import MatchDayFeature from './MatchDayFeature';
 const loadRatings = () => import('./Ratings');
 const Ratings = lazy(loadRatings);
 
@@ -545,9 +545,18 @@ export default function App() {
     }
 
     initializeHome();
-
+    let refreshing=false;
+    async function refreshQuietly(){
+      if(cancelled||refreshing||document.hidden)return;
+      refreshing=true;
+      try {const data=await fetchHomeData();if(!cancelled)applyHomeData(data);}catch{}finally{refreshing=false;}
+    }
+    const timer=setInterval(refreshQuietly,20000);
+    document.addEventListener('visibilitychange',refreshQuietly);
     return () => {
       cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange',refreshQuietly);
     };
   }, [
     session?.user?.id,
@@ -817,7 +826,7 @@ export default function App() {
           </div>
         </section>
 
-        {nextMatch && <MatchPromo key={nextMatch.id+':'+session.user.id} match={nextMatch} session={session} active={section==='Ana Sayfa' && !slide} onDetails={()=>navigate('Maçlar')}/>}
+        <MatchDayFeature key={session.user.id} matches={matches} polls={polls} session={session} active={section==='Ana Sayfa' && !slide} onDetails={()=>navigate('Maçlar')}/>
 
         <div className="home-match-row">
           <section className="panel home-next-match">
