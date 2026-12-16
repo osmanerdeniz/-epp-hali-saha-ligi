@@ -14,7 +14,7 @@ function sizes(n,style){
   const attack=Math.max(1,Math.floor((n-1)/4)),defense=Math.ceil((n-1-attack)/2);
   return [1,defense,n-1-defense-attack,attack].filter(Boolean);
 }
-function Crest({team,name}){
+export function Crest({team,name}){
   const initial=(name||team).trim().split(/\s+/).map(s=>s[0]).slice(0,4).join('');
   return <svg viewBox="0 0 110 132" className={'epp-promo-crest team-'+team.toLowerCase()} aria-hidden="true">
     <path d="M55 3 105 23 97 78Q89 111 55 128 21 111 13 78L5 23Z" fill="var(--promo-team)" stroke="#eae8d5" strokeWidth="3"/>
