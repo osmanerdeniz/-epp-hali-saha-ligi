@@ -81,7 +81,7 @@ export default function PlayerProfiles({ session, isAdmin = false }) {
   const ownPlayer = players.find(player=>player.auth_user_id===session?.user?.id && player.is_active && !player.is_guest);
   return <>
     {ownPlayer && fresh && <PreferredPosition key={ownPlayer.id} playerId={ownPlayer.id} value={preferences.find(p=>p.player_id===ownPlayer.id)?.position || ''} onSaved={position=>{clearViewSnapshots();setPreferences(previous=>[...previous.filter(p=>p.player_id!==ownPlayer.id),...(position?[{player_id:ownPlayer.id,position}]:[])]);}}/>}
-    <section className="panel">
+    <section className="panel epp-profile-season">
       <label>Sezon
         <select value={periodId} onChange={e => { setJerseyReady(false); setPeriodId(e.target.value); }}>
           {!periods.length && <option value="">Sezon bulunamadı</option>}
