@@ -1513,3 +1513,31 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-result-team small,.epp-result-message {color:#c5d5d0;}
 .epp-result-message {padding:14px;margin:0;text-align:center;}
 @media(max-width:520px){.epp-match-result .epp-result-screen{min-height:235px;}.epp-result-teams{gap:6px;padding:7px;}.epp-result-team{padding:8px;}.epp-result-stat{font-size:12px;}}
+
+
+/* Goal and assist rankings: responsive photo podium, separate from the regular table. */
+.stadium-subpage main .epp-ranking-podium{margin:12px 0 16px;}
+.epp-ranking-podium{position:relative;isolation:isolate;overflow:hidden;min-width:0;border:1px solid #567694;border-radius:18px;padding:clamp(10px,2.6vw,25px) clamp(8px,2vw,22px) 12px;background:radial-gradient(ellipse at 50% 4%,#174270 0%,transparent 60%),linear-gradient(148deg,#111f38,#071321 65%,#10233c);color:#edf4ff;box-shadow:inset 0 1px 1px #ffffff25,0 5px 16px #0003;}
+.epp-ranking-podium::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(130deg,#fbc04d16,transparent 30%,transparent 72%,#3a94ed1c);}
+.stadium-subpage main .epp-ranking-podium .epp-podium-title,.epp-ranking-podium .epp-podium-title{display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;color:#e4ecf8;font-size:clamp(12px,2.8vw,20px);letter-spacing:.06em;font-weight:850;margin:0 0 14px;line-height:1.3;}
+.epp-podium-title svg{width:22px;height:22px;color:#efb441;flex:none;}
+.epp-podium-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.16fr) minmax(0,1fr);align-items:end;gap:clamp(5px,2vw,16px);max-width:640px;margin:0 auto;}
+.epp-podium-place{--medal:#e3b044;--medal-soft:#e3b04435;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0;gap:10px;text-align:center;color:#edf4ff;}
+.epp-podium-medal-2{--medal:#bfcedf;--medal-soft:#bfcedf26;}
+.epp-podium-medal-3{--medal:#ce8847;--medal-soft:#ce88472e;}
+.epp-podium-slot-1{gap:11px;}
+.epp-podium-crown{width:clamp(22px,5vw,38px);height:auto;color:#ffc449;margin-bottom:-5px;filter:drop-shadow(0 2px 8px #e6a93f50);}
+.epp-podium-photo-wrap{position:relative;width:min(100%,104px);aspect-ratio:1;margin-bottom:5px;}
+.epp-podium-slot-1 .epp-podium-photo-wrap{width:min(100%,132px);}
+.epp-podium-portrait{width:100%;height:100%;aspect-ratio:1;border:3px solid var(--medal);border-radius:50%;overflow:hidden;box-sizing:border-box;background:radial-gradient(ellipse at 50% 25%,#314760,#0c1829);box-shadow:0 0 0 2px #070d19,0 0 14px var(--medal-soft);}
+.epp-podium-slot-1 .epp-podium-portrait{border-width:4px;}
+.epp-podium-portrait img,.epp-podium-portrait svg{display:block;width:100%;height:100%;object-fit:cover;object-position:center 35%;}
+.epp-podium-rank{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);min-width:25px;height:25px;padding:0 4px;display:grid;place-items:center;border-radius:999px;background:var(--medal);color:#101a27;font-size:14px;font-weight:900;border:2px solid #0c1827;box-shadow:0 2px 6px #0004;}
+.epp-podium-name{display:flex;align-items:center;justify-content:center;color:#edf4ff;font-size:clamp(11px,2.35vw,16px);font-weight:800;line-height:1.25;min-height:2.5em;overflow-wrap:anywhere;text-align:center;}
+.epp-podium-stat{box-sizing:border-box;width:100%;padding:12px 4px 10px;border:1px solid var(--medal);border-radius:14px 14px 7px 7px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80px;background:linear-gradient(180deg,var(--medal-soft),#091425);box-shadow:inset 0 1px 1px #ffffff10;}
+.epp-podium-slot-1 .epp-podium-stat{min-height:102px;background:linear-gradient(180deg,#b27c263b,#091425);}
+.epp-podium-stat b{font-size:clamp(23px,5vw,40px);color:var(--medal);font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums;}
+.epp-podium-stat small{color:#cad7e6;letter-spacing:.09em;font-size:10px;font-weight:700;margin-top:4px;}
+.epp-podium-empty{opacity:.48;}
+.epp-podium-ties{color:#b8c9db!important;text-align:center;font-size:11px;margin:10px 0 0;}
+@media(max-width:420px){.epp-podium-grid{gap:5px;}.epp-podium-place{gap:8px;}.epp-podium-rank{height:22px;min-width:22px;font-size:12px;}.epp-podium-stat{min-height:65px;padding:8px 3px;}.epp-podium-slot-1 .epp-podium-stat{min-height:84px;}.epp-podium-title svg{width:18px;height:18px;}}
