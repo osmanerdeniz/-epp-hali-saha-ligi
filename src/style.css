@@ -1714,3 +1714,10 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 
 /* A match row supports both a normal tap and horizontal page swiping. */
 .epp-page-viewport .epp-match-list-row{touch-action:pan-y pinch-zoom;-webkit-user-select:none;user-select:none;}
+
+
+/* Ordinary touch targets on every page permit horizontal page swipes. */
+@media(max-width:720px),(max-width:950px) and (pointer:coarse){
+ .epp-page-viewport{min-height:max(0px,calc(100svh - var(--epp-sticky-header-height,120px) - 64px));}
+ .epp-page-viewport :is(button,a):not([data-formation-slot]):not(.epp-formation-slot){touch-action:pan-y pinch-zoom;}
+}
