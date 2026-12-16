@@ -1030,10 +1030,13 @@ export default function App() {
     const hash = new URLSearchParams(window.location.hash.slice(1));
     if (params.has('invite') || params.has('reset') || hash.get('type') === 'recovery') return;
     const target = event.target;
-    // All ordinary tap targets support horizontal page gestures.
-    // Preserve native form controls, media, horizontal tables and formation editing.
+    // Ordinary tap targets and native dropdowns support horizontal page gestures.
+    // Keep editable inputs, media, horizontal tables and formation editing native.
     if (!(target instanceof Element) ||
-        target.closest('input,select,textarea,label,dialog,video,audio,[contenteditable],[role="slider"],[role="combobox"],.table-wrap,.rating-picker-menu,.jersey-number-grid,[data-formation-slot],.fee-iban')) return;
+        target.closest('input,textarea,dialog,video,audio,[contenteditable],[role="slider"],[role="combobox"],.table-wrap,.rating-picker-menu,.jersey-number-grid,[data-formation-slot],.fee-iban')) return;
+    const fieldLabel=target.closest('label');
+    if(fieldLabel && !target.closest('select') && !fieldLabel.querySelector('select') &&
+        (fieldLabel.control || fieldLabel.querySelector('input,textarea,[contenteditable]'))) return;
     for (let node = target; node && node !== event.currentTarget; node = node.parentElement) {
       if (node.scrollWidth <= node.clientWidth + 1) continue;
       const overflow = window.getComputedStyle(node).overflowX;
