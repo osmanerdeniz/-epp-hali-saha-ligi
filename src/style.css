@@ -1572,3 +1572,20 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-mvp-winner b{display:block;color:#f0ca74;font-size:18px;margin-top:5px;}
 .epp-match-result .epp-mvp-result{margin:0 12px 12px;}
 @media(max-width:420px){.epp-match-result .epp-mvp-result{margin:0 7px 7px;}.epp-mvp-card{padding:11px;}}
+
+
+/* Unified stadium scoreboard: stats directly below each team's name. */
+.epp-match-result .epp-result-screen {aspect-ratio:auto;min-height:260px;background:linear-gradient(180deg,#031125a6,#021b228c 42%,#031c0bcb),url('/epp-stadium.webp') center 48%/cover no-repeat;}
+.epp-match-result .epp-result-duel {grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start;column-gap:clamp(8px,2vw,24px);row-gap:12px;max-width:960px;}
+.epp-match-result .epp-result-team-heading {align-self:center;grid-row:1;}
+.epp-match-result .epp-result-side-a {grid-column:1;}
+.epp-match-result .epp-result-side-b {grid-column:3;}
+.epp-match-result .epp-result-score {grid-row:1;grid-column:2;align-self:center;}
+.epp-match-result .epp-result-inline-stats {grid-row:2;align-items:stretch;gap:9px;text-align:left;min-width:0;padding:0 clamp(2px,1vw,12px);color:#fff;text-shadow:0 1px 4px #000c;}
+.epp-match-result .epp-result-inline-category {width:100%;min-width:0;}
+.stadium-dashboard .epp-match-result .epp-result-inline-category h4 {font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#f0d994;margin:0 0 4px;}
+.epp-match-result .epp-result-stat {font-size:clamp(12px,1.6vw,15px);border-bottom:1px solid #ffffff24;padding:4px 0;}
+.epp-match-result .epp-result-inline-category small {color:#e3e9de;}
+.epp-match-result .epp-result-inline-message {grid-column:1/-1;grid-row:2;color:#e3e9de;margin:0;}
+.epp-match-result .epp-promo-when {margin-top:16px;}
+@media(max-width:520px){.epp-match-result .epp-result-duel{column-gap:6px;row-gap:9px;}.epp-match-result .epp-result-inline-stats{padding:0;}.epp-match-result .epp-result-stat{font-size:11px;gap:4px;}.stadium-dashboard .epp-match-result .epp-result-inline-category h4{font-size:10px;}.epp-match-result .epp-promo-duel .epp-result-score{font-size:clamp(25px,7vw,38px);}}
