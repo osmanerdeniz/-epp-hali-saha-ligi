@@ -72,8 +72,7 @@ const sections = [
   'Maçlar',
   'Katılım',
   'Değerlendirme',
-  'Sıralamalar',
-  'Lig ve Sezon'
+  'Sıralamalar'
 ];
 
 const managementSections = [
@@ -808,23 +807,19 @@ export default function App() {
 
     return (
       <div className="stadium-dashboard">
-        <section className="panel home-season">
-          <HomeIcon name="trophy" className="home-card-icon"/>
-          <div className="home-card-content">
-            <div className="panelhead">
-              <h2>{league?.name || 'EPP Halı Saha Ligi'}</h2>
-              <button type="button" onClick={refreshHome} disabled={homeLoading}><HomeIcon name="refresh"/>{homeLoading ? 'Yenileniyor…' : 'Yenile'}</button>
+        <div className="home-compact-info" aria-label="Hesap ve sezon bilgileri">
+          <div className="home-compact-text">
+            <div className="home-compact-person">
+              {account.player && <strong>{account.player.first_name} {account.player.last_name}</strong>}
+              <span className="home-compact-role">{account.isMainAdmin ? 'Ana yönetici' : account.isAdmin ? 'Yardımcı yönetici' : 'Lig oyuncusu'}</span>
             </div>
-            <p className="home-welcome">{account.player && <>Hoş geldin, <strong>{account.player.first_name} {account.player.last_name}</strong></>} <span className="home-role">{account.isMainAdmin ? 'Ana yönetici' : account.isAdmin ? 'Yardımcı yönetici' : 'Lig oyuncusu'}</span></p>
-            {currentPeriod ? <>
-              <h3><HomeIcon name="calendar"/>{currentPeriod.name}</h3>
-              <div className="home-season-bottom">
-                <div className="home-inline-details"><span>Sezon durumu: {statusLabels[currentPeriod.status] || currentPeriod.status}</span><span>Başlangıç: {formatDate(currentPeriod.start_date)}</span><span>Bitiş: {formatDate(currentPeriod.end_date)}</span></div>
-                <button className="primary" type="button" onClick={()=>navigate(account.isAdmin ? 'admin:league' : 'Lig ve Sezon')}><HomeIcon name="settings"/>{account.isAdmin ? 'Lig ve sezon ayarları' : 'Sezon bilgileri'}</button>
-              </div>
-            </> : <><p>Henüz sezon oluşturulmadı.</p><button type="button" onClick={()=>navigate(account.isAdmin ? 'admin:league' : 'Lig ve Sezon')}>{account.isAdmin ? 'Lig ve sezon ayarları' : 'Sezon bilgileri'}</button></>}
+            {currentPeriod ? <div className="home-compact-season">
+              <span>{currentPeriod.name.replace(/^EPP\s+Halı\s+Saha\s+Ligi\s*[-–—:]?\s*/i,'') || 'Sezon'} · {statusLabels[currentPeriod.status] || currentPeriod.status}</span>
+              <span>{formatDate(currentPeriod.start_date)} – {formatDate(currentPeriod.end_date)}</span>
+            </div> : <small>Henüz sezon oluşturulmadı.</small>}
           </div>
-        </section>
+          <button type="button" className="home-compact-refresh" onClick={refreshHome} disabled={homeLoading} aria-label={homeLoading?'Yenileniyor':'Bilgileri yenile'} title="Yenile"><HomeIcon name="refresh"/></button>
+        </div>
 
         <MatchDayFeature key={session.user.id} matches={matches} polls={polls} session={session} active={section==='Ana Sayfa' && !slide} onDetails={()=>navigate('Maçlar')} onVote={()=>navigate('Değerlendirme')}/>
 
@@ -1002,7 +997,7 @@ export default function App() {
 
   const isStadiumSubpage = section !== 'Ana Sayfa';
   const hasStadiumTheme = true;
-  const showManagementTab = Boolean(session && account.isAdmin && !accountLoading);
+  const showManagementTab = Boolean(session && account.isAdmin && !accountLoading && !authLoading);
 
   // Keep the selected top-level tab visible without moving the vertical page.
   useEffect(() => {
@@ -1102,7 +1097,7 @@ export default function App() {
     if (!start.direction) {
       if (Math.abs(dy) > 9 && Math.abs(dy) >= Math.abs(dx)) { swipeStart.current = null; return; }
       if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)*1.15) return;
-      const tabs = [...sections, ...(showManagementTab ? ['Yönetim Paneli'] : []), 'Giriş'];
+      const tabs = [...sections, ...(showManagementTab ? ['Yönetim Paneli', 'admin:league'] : []), 'Giriş'];
       const index = tabs.indexOf(section);
       const direction = dx < 0 ? 1 : -1;
       const target = tabs[index + direction];
@@ -1225,9 +1220,15 @@ export default function App() {
           </button>
         ))}
 
-        {session && account.isAdmin && !accountLoading && (
-          <button type="button" className={inManagement ? 'active' : ''} aria-current={inManagement ? 'page' : undefined} onClick={() => navigate('Yönetim Paneli')}>
+        {session && account.isAdmin && !accountLoading && !authLoading && (
+          <button type="button" className={inManagement && section !== 'admin:league' ? 'active' : ''} aria-current={inManagement && section !== 'admin:league' ? 'page' : undefined} onClick={() => navigate('Yönetim Paneli')}>
             {hasStadiumTheme && <HomeIcon name="settings"/>}Yönetim Paneli
+          </button>
+        )}
+
+        {session && account.isAdmin && !accountLoading && !authLoading && (
+          <button type="button" className={section === 'admin:league' ? 'active' : ''} aria-current={section === 'admin:league' ? 'page' : undefined} onClick={() => navigate('admin:league')}>
+            {hasStadiumTheme && <HomeIcon name="settings"/>}Lig ve Sezon Ayarları
           </button>
         )}
 
