@@ -646,6 +646,10 @@ export default function App() {
     if (nextSection !== section && (section.startsWith('admin:') || section === 'Değerlendirme' || section === 'Katılım' || section === 'Giriş')) clearViewSnapshots();
     setMessage('');
     setSection(nextSection);
+    if(nextSection!==section && (nextSection.startsWith('admin:') || nextSection==='Yönetim Paneli' || section.startsWith('admin:') || section==='Yönetim Paneli')){
+      window.scrollTo({top:0,left:0,behavior:'instant'});
+      window.requestAnimationFrame(()=>window.scrollTo({top:0,left:0,behavior:'instant'}));
+    }
   }
 
   const currentPeriod =
@@ -868,12 +872,11 @@ export default function App() {
         <p className="muted">{account.isMainAdmin ? 'Ana yönetici' : 'Yardımcı yönetici'} · Çevrimiçi: {onlineCount ?? '—'} · V{APP_VERSION}</p>
         <div className="grid epp-management-grid">
           {managementSections.map(item => (
-            <button type="button" className="tile epp-management-card" key={item.id} onClick={() => navigate(item.id)}>
+            <button type="button" className="tile epp-management-card" key={item.id} onClick={event => {event.preventDefault();navigate(item.id);}}>
               <span className="epp-management-card-copy">
                 <strong>{item.title}</strong>
                 <span className="epp-management-card-description">{item.description}</span>
               </span>
-              <svg className="epp-management-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
             </button>
           ))}
         </div>
