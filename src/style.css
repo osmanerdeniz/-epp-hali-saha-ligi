@@ -1675,3 +1675,11 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-management-chevron{width:20px;height:20px;flex-shrink:0;color:#b8e7a5;}
 .stadium-subpage main .epp-management-grid button.epp-management-card:hover:not(:disabled){background:#245b3b;border-color:#d2ffb7;}
 @media(max-width:560px){.stadium-subpage main .epp-management-grid button.epp-management-card{min-height:66px;padding:10px 12px;gap:8px;}.epp-management-chevron{width:17px;height:17px;}}
+
+
+/* Text-only administration cards, with the entire surface as the hit target. */
+.stadium-subpage main .epp-management-grid button.epp-management-card{justify-content:center;min-height:48px;padding:8px 10px;gap:0;text-align:center;touch-action:manipulation;}
+.epp-management-card-copy{width:100%;align-items:center;gap:3px;pointer-events:none;}
+.epp-management-card-copy strong{font-size:clamp(14px,1.6vw,18px);}
+.stadium-subpage main .epp-management-card .epp-management-card-description{font-size:11px;line-height:1.25;}
+@media(max-width:560px){.stadium-subpage main .epp-management-grid button.epp-management-card{min-height:44px;padding:6px 8px;}}
