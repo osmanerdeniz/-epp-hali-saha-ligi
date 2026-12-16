@@ -1,7 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {supabase} from './supabase';
 
-function Portrait({playerId,userId,name}){
+export function Portrait({playerId,userId,name}){
  const [photo,setPhoto]=useState(null);
  useEffect(()=>{
    let active=true,url;
