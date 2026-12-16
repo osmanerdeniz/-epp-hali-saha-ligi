@@ -190,9 +190,9 @@ export default function PlayerCards({ players, preferences = [], jerseys, period
   ];
   return <section className="panel epp-cards">
     <h3>Oyuncu Profil Kartı</h3>
-    <p className="muted">{periodName || 'Sezon seçilmedi'} · Küçük kart genel yetenek puanını ve dört mevki puanını gösterir. Dört mevki puanı güncel kriterler ve beyan edilen mevki katsayılarıyla hesaplanır (en fazla 100); en yüksek puan önerilen mevkiyi belirler. Beyan ile öneri farklı olabilir. Beyan tercihi, 12 ham kriteri ve genel yetenek puanını değiştirmez. Altın yıldızlar başlangıç yetenek seviyesini gösterir. Çubuklar güncel puanı gösterir; maç katkıları sezonun planlanan maç sayısına bölünür. Başarı ödülleri henüz etkin değil. Ayrıntılı kartı açmak için oyuncunun satırına dokun.</p>
+    <p className="muted epp-profile-explanation">{periodName || 'Sezon seçilmedi'} · Küçük kart genel yetenek puanını ve dört mevki puanını gösterir. Dört mevki puanı güncel kriterler ve beyan edilen mevki katsayılarıyla hesaplanır (en fazla 100); en yüksek puan önerilen mevkiyi belirler. Beyan ile öneri farklı olabilir. Beyan tercihi, 12 ham kriteri ve genel yetenek puanını değiştirmez. Altın yıldızlar başlangıç yetenek seviyesini gösterir. Çubuklar güncel puanı gösterir; maç katkıları sezonun planlanan maç sayısına bölünür. Başarı ödülleri henüz etkin değil. Ayrıntılı kartı açmak için oyuncunun satırına dokun.</p>
     {!regular.length && <p>Henüz normal oyuncu kaydı bulunmuyor.</p>}
-    {regular.length >= 2 && <div style={{ margin: '8px 0 12px' }}>
+    {regular.length >= 2 && <div className="epp-profile-comparison">
       <button type="button" className="primary" aria-expanded={comparisonOpen} onClick={() => setComparisonOpen(v => !v)}>
         {comparisonOpen ? 'Karşılaştırmayı kapat' : 'İki oyuncuyu karşılaştır'}
       </button>
