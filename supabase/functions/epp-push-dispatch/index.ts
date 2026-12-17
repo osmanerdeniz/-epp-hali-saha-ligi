@@ -39,6 +39,12 @@ Deno.serve(async (req)=>{
     }
     webpush.setVapidDetails("https://epp-hali-saha-ligi.vercel.app",cfg.public_key,cfg.private_key);
     const jobs:Job[]=[...(await rpc("epp_push_worker_claim")||[]),...(await rpc("epp_push_worker_claim_notifications")||[])];
+    let brandTitle="EPP",brandIcon="/epp-icon-192.png";
+    if(jobs.length){
+      const {data:brand}=await db.from("epp_brand_settings").select("notification_title,logo_version").eq("league_id","58864905-5ba1-4a6c-83fb-5204b7879718").maybeSingle();
+      if(brand?.notification_title)brandTitle=brand.notification_title;
+      if(brand?.logo_version)brandIcon=db.storage.from("epp-brand-assets").getPublicUrl("58864905-5ba1-4a6c-83fb-5204b7879718/"+brand.logo_version+"/icon-192.png").data.publicUrl;
+    }
     let sent=0,failed=0;
     async function deliver(j:Job) {
       let result="failed";
@@ -47,7 +53,8 @@ Deno.serve(async (req)=>{
         const modern=j.kind==="notification";
         const route=modern&&["matches","ratings","notifications","participation"].includes(j.route||"")?j.route:"participation";
         const payload={
-          title:modern?j.title:test?"EPP bildirim testi":"⚽ Haftalık katılım anketi açıldı!",
+          title:modern?(brandTitle+" · "+j.title):test?(brandTitle+" bildirim testi"):(brandTitle+" · ⚽ Haftalık katılım anketi açıldı!"),
+          icon:brandIcon,
           body:modern?j.body:test?"Telefon bildirimlerin çalışıyor.":"Bu haftaki maç için katılım durumunu bildir. Kontenjan "+(j.player_limit??16)+" kişi.",
           url:"/?section="+route,
           tag:modern?"epp-notification-"+j.notification_id:test?"epp-test-"+j.job_id:"epp-poll-"+j.poll_id,

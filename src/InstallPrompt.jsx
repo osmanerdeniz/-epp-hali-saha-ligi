@@ -1,3 +1,4 @@
+import {useBrand} from './Brand';
 import React,{useEffect,useRef,useState} from 'react';
 
 const SNOOZE='epp-install-reminder-v1', INSTALLED='epp-installed-v1';
@@ -24,6 +25,7 @@ export function InstallLink(){
 }
 
 export default function InstallPrompt(){
+  const {brand}=useBrand();
  const [open,setOpen]=useState(false),[guide,setGuide]=useState(false),[busy,setBusy]=useState(false),[ready,setReady]=useState(Boolean(installEvent)),[notice,setNotice]=useState('');
  const dialog=useRef(null);
  const dismiss=()=>{write(SNOOZE,String(Date.now()+WEEK));setOpen(false)};
@@ -65,9 +67,9 @@ export default function InstallPrompt(){
    .epp-install-dialog small{display:block;color:#c3d8cd;margin-top:12px}
    .epp-install-dialog .epp-install-note{font-size:.9rem;background:#244538;padding:10px;border-radius:10px}
   `}</style>
-  <img src="/epp-logo.svg" alt="EPP Halı Saha Ligi arması"/>
+  <img src={brand.logoUrl} alt={brand.app_name+" arması"}/>
   <h2 id="epp-install-title">{guide?'Ana ekrana ekleme':'Ligin her an yanında!'}</h2>
-  {!guide?<><p>EPP Halı Saha Ligi'ni telefonunun ana ekranına ekle.</p><ul><li>Haftalık maçlar ve katılım anketleri</li><li>Oyuncu puanları ve sıralamalar</li><li>Tek dokunuşla tam ekran erişim</li></ul>
+  {!guide?<><p>{brand.app_name} uygulamasını telefonunun ana ekranına ekle.</p><ul><li>Haftalık maçlar ve katılım anketleri</li><li>Oyuncu puanları ve sıralamalar</li><li>Tek dokunuşla tam ekran erişim</li></ul>
    {invite()&&<p className="epp-install-note">Davet bağlantısındaki kayıt işlemini bu tarayıcıda tamamla. Sonra uygulamayı ana ekrandan açabilirsin.</p>}
    <button type="button" className="epp-install-primary" disabled={busy} onClick={install}>{busy?'Yükleme onayı bekleniyor…':'Uygulamayı telefonuma yükle'}</button>
    <small>Ücretsiz · Uygulama mağazası gerekmez</small></>:<>

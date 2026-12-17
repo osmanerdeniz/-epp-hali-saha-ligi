@@ -1,3 +1,4 @@
+import {useBrand} from './Brand';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from './supabase';
@@ -108,6 +109,7 @@ function TeamBoard({team,match,data,goals,assists}) {
   </section>;
 }
 export default function MatchPerformanceBoard({match,session,matchStats,onClose}) {
+  const {brand}=useBrand();
   const goals=matchEventCounts(matchStats?.extra,'goal_count');
   const assists=matchEventCounts(matchStats?.third,'assist_count');
   const dialog=useRef(null);
@@ -144,7 +146,7 @@ export default function MatchPerformanceBoard({match,session,matchStats,onClose}
       {data&&<><p className="epp-performance-mobile-hint">İki takımı yan yana incelemek için yatay kaydır.</p><div className="epp-performance-scroll">
         <div className="epp-formation-poster epp-formation-pro epp-performance-poster">
           <div className="epp-pro-masthead">
-            <div className="epp-pro-brand"><img src="/epp-logo.svg" alt="" width="36" height="36"/><span>EPP<span className="epp-pro-brand-secondary">HALI SAHA LİGİ</span></span></div>
+            <div className="epp-pro-brand"><img src={brand.logoUrl} alt="" width="36" height="36"/><span>{brand.mark}<span className="epp-pro-brand-secondary">{(brand.league_name.startsWith(brand.mark+" ")?brand.league_name.slice(brand.mark.length+1):brand.league_name).toLocaleUpperCase("tr-TR")}</span></span></div>
             <div className="epp-pro-match-meta"><span>{match.match_date?.split('-').reverse().join('.')}</span>{match.venues?.name&&<span>{match.venues.name}</span>}</div>
           </div>
           <div className="epp-formation-poster-title"><h4>MAÇ PERFORMANSI</h4><div className="epp-performance-result-score">{match.score_a} : {match.score_b}</div><p>Oyuncu ortalamaları / 100</p></div>

@@ -1,3 +1,4 @@
+import {useBrand} from './Brand';
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 
@@ -114,6 +115,7 @@ export function PitchLines() {
   </svg>;
 }
 export default function MatchFormation({match,session,players=[],editable=false,refreshToken=0}) {
+  const {brand}=useBrand();
   const [roster,setRoster]=useState(emptyLineup);
   const [saved,setSaved]=useState(null);
   const [draft,setDraft]=useState(null);
@@ -274,7 +276,7 @@ export default function MatchFormation({match,session,players=[],editable=false,
     {draft && <p className="muted">İsmi aynı takımda başka bir mevkiye sürükle ve bırak. İstersen iki oyuncuya sırayla dokunarak yerlerini değiştir.</p>}
     {lineup && <div className="epp-formation-poster epp-formation-pro">
       <div className="epp-pro-masthead">
-        <div className="epp-pro-brand"><img src="/epp-logo.svg" alt="" width="36" height="36"/><span>EPP<span className="epp-pro-brand-secondary">HALI SAHA LİGİ</span></span></div>
+        <div className="epp-pro-brand"><img src={brand.logoUrl} alt="" width="36" height="36"/><span>{brand.mark}<span className="epp-pro-brand-secondary">{(brand.league_name.startsWith(brand.mark+" ")?brand.league_name.slice(brand.mark.length+1):brand.league_name).toLocaleUpperCase("tr-TR")}</span></span></div>
         <div className="epp-pro-match-meta">
           <span>{match.match_date?.split('-').reverse().join('.')}</span>
           {match.start_time && <span>{match.start_time.slice(0,5)}</span>}
@@ -286,7 +288,7 @@ export default function MatchFormation({match,session,players=[],editable=false,
         <p>{roster.A.length===roster.B.length?roster.A.length+"'e "+roster.B.length:roster.A.length+" - "+roster.B.length} · {draft?'Diziliş düzenleme':match.status==='completed'?'Maç dizilişi':'Planlanan diziliş'}</p>
       </div>
       <div className="epp-formation-grid">{teamKeys.map(renderTeam)}</div>
-      <div className="epp-pro-footer"><span>EPP HALI SAHA LİGİ</span><span>TAKTİK TAHTASI</span></div>
+      <div className="epp-pro-footer"><span>{brand.league_name.toLocaleUpperCase("tr-TR")}</span><span>TAKTİK TAHTASI</span></div>
     </div>}
     {draft && <div className="actions"><button type="button" className="primary" disabled={saving} onClick={save}>Dizilişi kaydet</button>
       <button type="button" disabled={saving} onClick={()=>{setDraft(null);setSelected(null);setNotice('');}}>Vazgeç</button>

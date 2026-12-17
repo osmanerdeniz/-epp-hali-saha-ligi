@@ -1,3 +1,4 @@
+import {useBrand} from './Brand';
 import React,{useEffect,useState} from 'react';
 import {supabase} from './supabase';
 import MatchPromo,{Crest} from './MatchPromo';
@@ -49,6 +50,7 @@ function useLiveMatchData(match,session,active,resultMode,pollId){
  return state?.id===id?state:null;
 }
 function MatchResult({match,data,session,active,onDetails,onVote}){
+  const {brand}=useBrand();
  const [showRatings,setShowRatings]=useState(false);
  const a=match.team_a_name||'A Takımı',b=match.team_b_name||'B Takımı';
  const date=match.match_date?.split('-').reverse().join('.')||'';
@@ -58,9 +60,9 @@ function MatchResult({match,data,session,active,onDetails,onVote}){
   return (rows||[]).filter(r=>ids.has(r.player_id)&&Number(r[key])>0).sort((a,b)=>Number(b[key])-Number(a[key])||(data.names[a.player_id]||'').localeCompare(data.names[b.player_id]||'','tr')).map(r=><div className="epp-result-stat" key={r.player_id}><span className="epp-result-stat-name"><span className="epp-result-stat-icon" role="img" aria-label={key==='goal_count'?'Gol':'Asist'} title={key==='goal_count'?'Gol':'Asist'}>{key==='goal_count'?'⚽':'👟'}</span>{data.names[r.player_id]||'Oyuncu'}</span><strong>{r[key]}</strong></div>);
  }
  return <section className="epp-match-promo epp-match-result" aria-label="Son maç sonucu">
-  <div className="epp-promo-top"><span><img src="/epp-logo.svg" alt=""/> EPP MATCHDAY</span><button type="button" className="epp-performance-trigger" aria-haspopup="dialog" onClick={()=>setShowRatings(true)}>Oyuncu puanlarını göster</button></div>
+  <div className="epp-promo-top"><span><img src={brand.logoUrl} alt=""/> {brand.mark} MATCHDAY</span><button type="button" className="epp-performance-trigger" aria-haspopup="dialog" onClick={()=>setShowRatings(true)}>Oyuncu puanlarını göster</button></div>
   <div className="epp-promo-screen epp-result-screen"><div className="epp-promo-lights" aria-hidden="true"/><div className="epp-promo-scene">
-   <img className="epp-result-logo" src="/epp-logo.svg" alt="EPP Halı Saha Ligi"/>
+   <img className="epp-result-logo" src={brand.logoUrl} alt={brand.app_name}/>
    <div className="epp-promo-kicker">MAÇ TAMAMLANDI</div>
    <div className="epp-promo-duel epp-result-duel">
     <div className="epp-result-team-heading epp-result-side-a"><Crest team="A" name={a}/><h3>{a}</h3></div>
@@ -83,6 +85,7 @@ function MatchResult({match,data,session,active,onDetails,onVote}){
  </section>;
 }
 export default function MatchDayFeature({matches,polls,session,active,onDetails,onVote}){
+  const {brand}=useBrand();
  const today=dateString(), week=weekStart(today);
  const last=[...matches].filter(m=>m.status==='completed'&&m.score_a!=null&&m.score_b!=null).sort((a,b)=>matchKey(b).localeCompare(matchKey(a)))[0];
  const next=[...matches].filter(m=>m.status==='planned'&&m.match_date>=today&&weekStart(m.match_date)===week&&(!last||matchKey(m)>matchKey(last))).sort((a,b)=>matchKey(a).localeCompare(matchKey(b)))[0];
@@ -100,6 +103,6 @@ export default function MatchDayFeature({matches,polls,session,active,onDetails,
   return <><MatchPromo key={next.id+':'+session.user.id+':'+signature} match={next} session={session} active={active} onDetails={onDetails}/>{last&&<MatchResult key={last.id} match={last} data={result} session={session} active={active} onDetails={onDetails} onVote={onVote}/>}</>;
  }
  if(last)return <MatchResult key={last.id} match={last} data={result} session={session} active={active} onDetails={onDetails} onVote={onVote}/>;
- if(next)return <section className="epp-match-promo"><div className="epp-promo-top"><span><img src="/epp-logo.svg" alt=""/> EPP MATCHDAY</span><span>YENİ MAÇ</span></div><div className="epp-result-message">Yeni maç tanıtımı, kadrolar hazır olduğunda yayımlanacak.</div></section>;
+ if(next)return <section className="epp-match-promo"><div className="epp-promo-top"><span><img src={brand.logoUrl} alt=""/> {brand.mark} MATCHDAY</span><span>YENİ MAÇ</span></div><div className="epp-result-message">Yeni maç tanıtımı, kadrolar hazır olduğunda yayımlanacak.</div></section>;
  return null;
 }

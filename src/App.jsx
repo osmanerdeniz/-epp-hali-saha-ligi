@@ -34,6 +34,8 @@ const loadMatchFeeManagement = () => import('./MatchFeeManagement');
 const MatchFeeManagement = lazy(loadMatchFeeManagement);
 import InstallPrompt, { InstallLink } from './InstallPrompt';
 import MatchDayFeature from './MatchDayFeature';
+import { useBrand } from './Brand';
+import BrandSettings from './BrandSettings';
 import PushSettings, { disableDevicePush, unsubscribeLocalPush } from './PushSettings';
 import { NotificationBell, NotificationCenter, NotificationPreferences, NotificationAdmin, notificationRoutes } from './Notifications';
 const loadRatings = () => import('./Ratings');
@@ -42,7 +44,7 @@ const Ratings = lazy(loadRatings);
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.37';
+const APP_VERSION = '2.38';
 
 // Warm code only, never mount hidden pages or start their data subscriptions.
 const pageLoaders = {
@@ -155,11 +157,13 @@ function formatDate(value) {
 const emptyAccount = {
   isAdmin: false,
   isMainAdmin: false,
+  isBrandOwner: false,
   isMember: false,
   player: null
 };
 
 export default function App() {
+  const {brand}=useBrand();
   const [section, setSection] =
     useState(initialSection);
   useEffect(()=>{
@@ -256,7 +260,7 @@ export default function App() {
     const onPop=event=>{
       const entry=event.state?.eppPage;
       modalHistoryClosing.current=false;
-      if(!entry||!([...sections,'Giriş','Bildirimler','Lig ve Sezon','Yönetim Paneli',...managementSections.map(item=>item.id)].includes(entry.page)))return;
+      if(!entry||!([...sections,'Giriş','Bildirimler','Marka Ayarları','Lig ve Sezon','Yönetim Paneli',...managementSections.map(item=>item.id)].includes(entry.page)))return;
       const dialog=activeDialog();
       if(dialog){
         dialogBackPending.current=true;
@@ -434,7 +438,8 @@ export default function App() {
           )
           .eq('league_id', LEAGUE_ID)
           .eq('auth_user_id', userId)
-          .maybeSingle()
+          .maybeSingle(),
+        supabase.rpc('epp_is_brand_owner',{p_league:LEAGUE_ID})
       ]);
 
       const [
@@ -442,9 +447,10 @@ export default function App() {
         mainAdmin,
         member,
         player
-      ] = results.map(checkResult);
+      ] = results.slice(0,4).map(checkResult);
 
       return {
+        isBrandOwner: results[4]?.data===true&&!results[4]?.error,
         isAdmin: admin === true,
         isMainAdmin: mainAdmin === true,
         isMember: member === true,
@@ -789,7 +795,7 @@ export default function App() {
 
   historyNavigate.current=target=>{
     const adminTarget=target==='Yönetim Paneli'||target.startsWith('admin:');
-    const allowed=!adminTarget||(session&&account.isAdmin&&!accountLoading&&!authLoading);
+    const allowed=target==='Marka Ayarları'?Boolean(session&&account.isBrandOwner&&!accountLoading&&!authLoading):!adminTarget||(session&&account.isAdmin&&!accountLoading&&!authLoading);
     if(!allowed){writePageHistory('Ana Sayfa',true);navigate('Ana Sayfa',true);}
     else navigate(target,true);
     window.scrollTo({top:0,left:0,behavior:'instant'});
@@ -898,11 +904,10 @@ export default function App() {
     if (!session) {
       return (
         <section className="panel">
-          <h2>EPP Halı Saha Ligi</h2>
+          <h2>{brand.app_name}</h2>
 
           <p>
-            Birlikte mücadele,
-            birlikte rekabet!
+            {brand.slogan}
           </p>
 
           <p className="muted">
@@ -950,7 +955,7 @@ export default function App() {
       );
     }
 
-    if (!league) return <section className="panel" role="status"><h2>EPP Halı Saha Ligi</h2><p>{message && !homeLoading ? 'Lig bilgileri henüz alınamadı.' : 'Lig bilgileri yükleniyor…'}</p>{message && !homeLoading && <button type="button" onClick={refreshHome}>Tekrar dene</button>}</section>;
+    if (!league) return <section className="panel" role="status"><h2>{brand.app_name}</h2><p>{message && !homeLoading ? 'Lig bilgileri henüz alınamadı.' : 'Lig bilgileri yükleniyor…'}</p>{message && !homeLoading && <button type="button" onClick={refreshHome}>Tekrar dene</button>}</section>;
 
     return (
       <div className="stadium-dashboard">
@@ -1014,6 +1019,7 @@ export default function App() {
         <div className="panelhead"><h2>Yönetim işlemleri</h2></div>
         <p className="muted">{account.isMainAdmin ? 'Ana yönetici' : 'Yardımcı yönetici'} · Çevrimiçi: {onlineCount ?? '—'} · V{APP_VERSION}</p>
         <div className="grid epp-management-grid">
+          {account.isBrandOwner&&<button type="button" className="tile epp-management-card" onClick={()=>navigate('Marka Ayarları')}><span className="epp-management-card-copy"><strong>Marka Ayarları</strong><span className="epp-management-card-description">Yalnızca kurucuya özel</span></span></button>}
           {managementSections.map(item => (
             <button type="button" className="tile epp-management-card" key={item.id} onClick={event => {event.preventDefault();navigate(item.id);}}>
               <span className="epp-management-card-copy">
@@ -1058,6 +1064,7 @@ export default function App() {
           showAdminTools={false}
         />
         {session && account.isMember && !accountLoading && <><PushSettings key={session.user.id} session={session} leagueId={LEAGUE_ID}/><NotificationPreferences key={'pref-'+session.user.id} session={session} leagueId={LEAGUE_ID}/></>}
+        {session && account.isBrandOwner && !accountLoading && <section className="panel"><h3>Kurucu ayarları</h3><button type="button" className="primary" onClick={()=>navigate('Marka Ayarları')}>Marka Ayarları</button></section>}
         <InstallLink />
         </>
       );
@@ -1075,6 +1082,7 @@ export default function App() {
       );
     }
 
+    if(target==='Marka Ayarları')return session&&account.isBrandOwner?<BrandSettings key={session.user.id} leagueId={LEAGUE_ID} onBack={()=>navigate('Giriş')}/>:<section className="panel"><p>Bu alan yalnızca kurucu hesabına açıktır.</p></section>;
     if (!session || !account.isMember) {
       return (
         <section className="panel">
@@ -1300,7 +1308,7 @@ export default function App() {
         aria-hidden={preview ? true : undefined} inert={preview ? '' : undefined}>
         {target==='Ana Sayfa' ? <h1 className="epp-home-sr-title">Ana Sayfa</h1> : (
           <section className="hero">
-            <p className="eyebrow">EPP • HALI SAHA LİGİ</p>
+            <p className="eyebrow">{brand.league_name.toLocaleUpperCase('tr-TR')}</p>
             <h1>{title}</h1>
             <p>Lig yönetim sistemi</p>
           </section>
@@ -1317,18 +1325,15 @@ export default function App() {
     <div className={isStadiumSubpage ? 'shell stadium-home stadium-subpage' : 'shell stadium-home'}>
       <div className="epp-sticky-header" ref={stickyHeaderRef}>
       <header className="top epp-account-header">
-        <img className="brandmark" src="/epp-logo.svg" alt="EPP Halı Saha Ligi arması" />
+        <img className="brandmark" src={brand.logoUrl} alt={brand.app_name+" arması"} />
 
         <div>
           <strong>
-            {league?.name?.toLocaleUpperCase(
-              'tr-TR'
-            ) || 'EPP HALI SAHA LİGİ'}
+            {brand.app_name.toLocaleUpperCase('tr-TR')}
           </strong>
 
           <small>
-            Birlikte mücadele,
-            birlikte rekabet!
+            {brand.slogan}
           </small>
         </div>
 
@@ -1340,7 +1345,7 @@ export default function App() {
               <span className="home-compact-role">{account.isMainAdmin ? 'Ana yönetici' : account.isAdmin ? 'Yardımcı yönetici' : 'Lig oyuncusu'}</span>
             </div>
             {currentPeriod ? <div className="home-compact-season">
-              <span>{currentPeriod.name.replace(/^EPP\s+Halı\s+Saha\s+Ligi\s*[-–—:]?\s*/i,'') || 'Sezon'} · {statusLabels[currentPeriod.status] || currentPeriod.status}</span>
+              <span>{(currentPeriod.name.startsWith(brand.league_name)?currentPeriod.name.slice(brand.league_name.length).replace(/^\s*[-–—:]?\s*/,''):currentPeriod.name.replace(/^EPP\s+Halı\s+Saha\s+Ligi\s*[-–—:]?\s*/i,'')) || 'Sezon'} · {statusLabels[currentPeriod.status] || currentPeriod.status}</span>
               <span>{formatDate(currentPeriod.start_date)} – {formatDate(currentPeriod.end_date)}</span>
             </div> : <small>Henüz sezon oluşturulmadı.</small>}
           </div>
@@ -1427,7 +1432,7 @@ export default function App() {
 
       <InstallPrompt />
       <footer>
-        © EPP Halı Saha Ligi
+        © {brand.app_name}
         {' · '}
         Modüler yönetim sistemi
       </footer>

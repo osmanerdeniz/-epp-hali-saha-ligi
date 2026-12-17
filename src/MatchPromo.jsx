@@ -1,3 +1,4 @@
+import {useBrand} from './Brand';
 import React,{useEffect,useRef,useState} from 'react';
 import {supabase} from './supabase';
 const duration=18;
@@ -46,9 +47,10 @@ function TeamRoster({team,name,roster,formation,unavailable}){
   </div>;
 }
 const PromoDeck=React.memo(function PromoDeck({a,b,date,time,venue,data,error,stage}){
+  const {brand}=useBrand();
   const attrs=i=>({className:'epp-promo-frame'+(stage===i?' is-visible':''), 'aria-hidden':stage!==i});
   return <div className="epp-promo-deck">
-    <div {...attrs(0)}><div className="epp-promo-opening epp-promo-scene"><img src="/epp-logo.svg" alt="EPP Halı Saha Ligi"/><div className="epp-promo-kicker">EPP HALI SAHA LİGİ</div><h3>SAHNE SENİN</h3><p>Birlikte mücadele, birlikte rekabet!</p></div></div>
+    <div {...attrs(0)}><div className="epp-promo-opening epp-promo-scene"><img src={brand.logoUrl} alt={brand.app_name}/><div className="epp-promo-kicker">{brand.league_name.toLocaleUpperCase("tr-TR")}</div><h3>SAHNE SENİN</h3><p>{brand.slogan}</p></div></div>
     <div {...attrs(1)}><div className="epp-promo-versus epp-promo-scene">
       <div className="epp-promo-kicker">SIRADAKİ MAÇ</div>
       <div className="epp-promo-duel"><div><Crest team="A" name={a}/><h3>{a}</h3></div><strong>VS</strong><div><Crest team="B" name={b}/><h3>{b}</h3></div></div>
@@ -56,10 +58,11 @@ const PromoDeck=React.memo(function PromoDeck({a,b,date,time,venue,data,error,st
     </div></div>
     <div {...attrs(2)}><div className="epp-promo-scene epp-promo-roster-scene"><TeamRoster team="A" name={a} roster={data?.roster.A} formation={data?.formations.A} unavailable={error}/></div></div>
     <div {...attrs(3)}><div className="epp-promo-scene epp-promo-roster-scene"><TeamRoster team="B" name={b} roster={data?.roster.B} formation={data?.formations.B} unavailable={error}/></div></div>
-    <div {...attrs(4)}><div className="epp-promo-final epp-promo-scene"><div className="epp-promo-kicker">EPP HALI SAHA LİGİ</div><h3>MAÇ GÜNÜ</h3><div className="epp-promo-final-duel"><Crest team="A" name={a}/><span>{a} <b>VS</b> {b}</span><Crest team="B" name={b}/></div><strong>{date}{time?' · '+time:''}</strong><p>{venue}</p></div></div>
+    <div {...attrs(4)}><div className="epp-promo-final epp-promo-scene"><div className="epp-promo-kicker">{brand.league_name.toLocaleUpperCase("tr-TR")}</div><h3>MAÇ GÜNÜ</h3><div className="epp-promo-final-duel"><Crest team="A" name={a}/><span>{a} <b>VS</b> {b}</span><Crest team="B" name={b}/></div><strong>{date}{time?' · '+time:''}</strong><p>{venue}</p></div></div>
   </div>;
 });
 export default function MatchPromo({match,session,active=true,onDetails}){
+  const {brand}=useBrand();
   const [playing,setPlaying]=useState(false);
   const [muted,setMuted]=useState(false);
   const [audioNotice,setAudioNotice]=useState('');
@@ -203,7 +206,7 @@ export default function MatchPromo({match,session,active=true,onDetails}){
   }
   return <section className="epp-match-promo" aria-label="Gündemdeki maç tanıtımı">
     <audio ref={audioRef} src="/epp-match-music%20(1).mp3" preload="none" muted={muted} onError={()=>{if(audioClock.current){audioClock.current=false;startRef.current=performance.now()-elapsedRef.current*1000;setAudioNotice('Müzik bağlantısı kesildi. Tanıtım sessiz devam ediyor.');}}}/>
-    <div className="epp-promo-top"><span><img src="/epp-logo.svg" alt=""/> EPP MATCHDAY</span><span>MAÇ TANITIMI · 00:18</span></div>
+    <div className="epp-promo-top"><span><img src={brand.logoUrl} alt=""/> {brand.mark} MATCHDAY</span><span>MAÇ TANITIMI · 00:18</span></div>
     <div className={'epp-promo-screen epp-promo-smooth'+(started&&!loading?' is-ready':'')} data-promo-scene={started&&!loading?stage:-1}>
       <div className="epp-promo-lights" aria-hidden="true"/>
       {started&&!loading?<PromoDeck a={a} b={b} date={date} time={time} venue={venue} data={data} error={error} stage={stage}/>:<div className="epp-promo-versus epp-promo-scene">

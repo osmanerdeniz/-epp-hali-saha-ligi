@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/manifest.webmanifest",
+      "destination": "/api/manifest"
+    }
+  ]
+}

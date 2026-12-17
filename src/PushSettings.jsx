@@ -1,3 +1,4 @@
+import {useBrand} from './Brand';
 import React,{useEffect,useRef,useState} from 'react';
 import { supabase } from './supabase';
 import { notificationKinds } from './Notifications';
@@ -50,6 +51,7 @@ export async function disableDevicePush(userId,leagueId) {
   }
 }
 export default function PushSettings({session,leagueId,prompt=false,onOpenSettings}) {
+  const {brand}=useBrand();
   const userId=session?.user?.id;
   const [ready,setReady]=useState(false);
   const [busy,setBusy]=useState(false);
@@ -206,7 +208,7 @@ export default function PushSettings({session,leagueId,prompt=false,onOpenSettin
   return <section className="panel epp-push-settings" aria-label="Telefon bildirimleri">
     <h3>Telefon bildirimleri</h3>
     {permission==='unsupported'?
-      <p>{ios()?'Bildirim almak için EPP’yi Safari’den Ana Ekrana Ekle, ardından ana ekrandan aç. iOS 16.4 veya üzeri gerekir.':'Bu tarayıcı telefon bildirimlerini desteklemiyor.'}</p>:
+      <p>{ios()?'Bildirim almak için '+brand.short_name+' uygulamasını Safari’den Ana Ekrana Ekle, ardından ana ekrandan aç. iOS 16.4 veya üzeri gerekir.':'Bu tarayıcı telefon bildirimlerini desteklemiyor.'}</p>:
       <>
         {active?<div className="epp-push-state"><span aria-hidden="true">🔔</span> Telefon bildirimleri açık</div>:
           <p>Lig gelişmeleri için telefon bildirimlerini aç. Türleri Hesabım bölümünden seçebilirsin.</p>}

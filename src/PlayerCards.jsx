@@ -1,3 +1,4 @@
+import {useBrand} from './Brand';
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase, readViewSnapshot, writeViewSnapshot, viewSnapshotGeneration } from './supabase';
 import SkillStars from './SkillStars';
@@ -108,6 +109,7 @@ function MiniPhoto({ playerId, userId, revision }) {
 }
 
 export default function PlayerCards({ players, preferences = [], jerseys, periodId, periodName, session, isAdmin }) {
+  const {brand}=useBrand();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [selectedPlayer, setSelectedPlayer] = useState(null);
@@ -275,7 +277,7 @@ export default function PlayerCards({ players, preferences = [], jerseys, period
             <b>#{jerseys.find(j => j.player_id === player.id)?.jersey_number ?? '—'}</b>
           </div>
           <PlayerPhoto player={player} session={session} isAdmin={isAdmin}/>
-          <img className="epp-emblem" src="/epp-logo.svg" alt="EPP" />
+          <img className="epp-emblem" src={brand.logoUrl} alt={brand.mark} />
         </div>
         <h4 className="epp-name-banner">{player.first_name} {player.last_name}</h4>
         <small className="epp-preferred-position">Beyan edilen mevki: <strong>{preferred || "Belirtilmedi"}</strong></small>
@@ -296,7 +298,7 @@ export default function PlayerCards({ players, preferences = [], jerseys, period
         <div className="epp-stat-grid">
           {[[stats?.matches_played,'Maç'],[stats?.goals,'Gol'],[stats?.assists,'Asist']].map(([value,label]) => <div key={label}><b>{value ?? (periodId ? 0 : '—')}</b><small>{label}</small></div>)}
         </div>
-        <small className="epp-card-season">{periodName || 'EPP HALI SAHA LİGİ'}</small>
+        <small className="epp-card-season">{periodName || brand.league_name.toLocaleUpperCase('tr-TR')}</small>
       </article>
         </dialog>}
       </div>;

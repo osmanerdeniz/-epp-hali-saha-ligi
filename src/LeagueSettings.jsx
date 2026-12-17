@@ -381,7 +381,6 @@ export default function LeagueSettings({
         await supabase
           .from('leagues')
           .update({
-            name: league.name.trim(),
             minimum_rating_votes: minimumVotes,
             weekly_player_limit: playerLimit,
             minimum_match_players: minimumMatchPlayers,
@@ -581,16 +580,11 @@ export default function LeagueSettings({
             <form onSubmit={saveLeagueSettings}>
               <fieldset disabled={!isMainAdmin || loading || adminLoading}>
                 <label>
-                  Lig adı
+                  Lig adı (kurucuya özel)
                   <input
                     value={league.name || ''}
-                    onChange={e =>
-                      changeLeagueField(
-                        'name',
-                        e.target.value
-                      )
-                    }
-                    required
+                    readOnly
+                    title="Lig adını yalnızca kurucu Marka Ayarları bölümünden değiştirebilir."
                   />
                 </label>
 
@@ -775,7 +769,7 @@ export default function LeagueSettings({
                     e.target.value
                   )
                 }
-                placeholder="EPP Halı Saha Ligi - 2. Sezon"
+                placeholder="Lig adı - 2. Sezon"
                 required
               />
             </label>
