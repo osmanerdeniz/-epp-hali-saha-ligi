@@ -99,7 +99,7 @@ export default function PushSettings({session,leagueId,compact=false}) {
       const row=checked(await supabase.from('epp_push_subscriptions').upsert({
         user_id:userId,league_id:leagueId,endpoint:sub.endpoint,p256dh,auth_key:authKey,enabled:true
       },{onConflict:'endpoint'}).select('id,enabled').single());
-      if(mounted.current){prepared.current.own=row;setActive(row.id);setMessage('Bu cihazda anket bildirimleri açık.');}
+      if(mounted.current){prepared.current.own=row;setActive(row.id);setMessage('Bu cihazda telefon bildirimleri açık.');}
     }catch(e){
       if(created)await created.unsubscribe().catch(()=>{});
       if(mounted.current)setMessage('Bildirimler açılamadı. '+(e?.message||'Tekrar dene.'));
@@ -125,13 +125,13 @@ export default function PushSettings({session,leagueId,compact=false}) {
     finally{if(mounted.current)setBusy(false);}
   }
   if(!userId)return null;
-  return <section className={compact?'epp-push-settings epp-push-compact':'panel epp-push-settings'} aria-label="Anket bildirimleri">
-    {!compact&&<h3>Anket bildirimleri</h3>}
+  return <section className={compact?'epp-push-settings epp-push-compact':'panel epp-push-settings'} aria-label="Telefon bildirimleri">
+    {!compact&&<h3>Telefon bildirimleri</h3>}
     {permission==='unsupported'?
       <p>{ios()?'Bildirim almak için EPP’yi Safari’den Ana Ekrana Ekle, ardından ana ekrandan aç. iOS 16.4 veya üzeri gerekir.':'Bu tarayıcı telefon bildirimlerini desteklemiyor.'}</p>:
       <>
-        {active?<div className="epp-push-state"><span aria-hidden="true">🔔</span> Anket bildirimleri açık</div>:
-          <p>Anket açıldığında telefonuna bildirim gelsin.</p>}
+        {active?<div className="epp-push-state"><span aria-hidden="true">🔔</span> Telefon bildirimleri açık</div>:
+          <p>Lig gelişmeleri için telefon bildirimlerini aç. Türleri Hesabım bölümünden seçebilirsin.</p>}
         {permission==='denied'&&!active?<p>Bildirim izni kapalı. Cihazın veya tarayıcının site ayarlarından açabilirsin.</p>:null}
         <div className="epp-push-actions">
           {active?<><button type="button" disabled={busy} onClick={test}>Test bildirimi gönder</button><button type="button" disabled={busy} onClick={disable}>Bildirimleri kapat</button></>:

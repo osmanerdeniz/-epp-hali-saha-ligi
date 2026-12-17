@@ -35,13 +35,14 @@ const MatchFeeManagement = lazy(loadMatchFeeManagement);
 import InstallPrompt, { InstallLink } from './InstallPrompt';
 import MatchDayFeature from './MatchDayFeature';
 import PushSettings, { disableDevicePush, unsubscribeLocalPush } from './PushSettings';
+import { NotificationBell, NotificationCenter, NotificationPreferences, NotificationAdmin, notificationRoutes } from './Notifications';
 const loadRatings = () => import('./Ratings');
 const Ratings = lazy(loadRatings);
 
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.35';
+const APP_VERSION = '2.36';
 
 // Warm code only, never mount hidden pages or start their data subscriptions.
 const pageLoaders = {
@@ -98,6 +99,7 @@ const managementSections = [
   { id: 'admin:fees', title: 'Maç Ücretlendirilmesi', description: 'Maça özel su ve kaleci ücretleri, ücret yayını ve ödeme takibi' },
   { id: 'admin:polls', title: 'Anket Yönetimi', description: 'Katılım cevapları, anket düzenleme ve iptal' },
   { id: 'admin:ratings', title: 'Puanlama Yönetimi', description: 'Değerlendirmeler ve başlangıç puanları' },
+  { id: 'admin:notifications', title: 'Bildirim Yönetimi', description: 'Duyuru gönderme ve gönderim durumları' },
   { id: 'admin:league', title: 'Lig, Sezon ve Yetkiler', description: 'Lig kuralları, sezonlar, ücret ayarları ve yönetici yetkileri' }
 ];
 
@@ -132,7 +134,7 @@ function initialSection() {
     return 'Giriş';
   }
 
-  if (params.get('section') === 'participation') return 'Katılım';
+  if (notificationRoutes[params.get('section')]) return notificationRoutes[params.get('section')];
   return 'Ana Sayfa';
 }
 
@@ -162,7 +164,7 @@ export default function App() {
     useState(initialSection);
   useEffect(()=>{
     const url=new URL(window.location.href);
-    if(url.searchParams.get('section')==='participation'){
+    if(notificationRoutes[url.searchParams.get('section')]){
       url.searchParams.delete('section');
       window.history.replaceState(window.history.state,'',url);
     }
@@ -254,7 +256,7 @@ export default function App() {
     const onPop=event=>{
       const entry=event.state?.eppPage;
       modalHistoryClosing.current=false;
-      if(!entry||!([...sections,'Giriş','Lig ve Sezon','Yönetim Paneli',...managementSections.map(item=>item.id)].includes(entry.page)))return;
+      if(!entry||!([...sections,'Giriş','Bildirimler','Lig ve Sezon','Yönetim Paneli',...managementSections.map(item=>item.id)].includes(entry.page)))return;
       const dialog=activeDialog();
       if(dialog){
         dialogBackPending.current=true;
@@ -1034,6 +1036,7 @@ export default function App() {
       case 'admin:fees': content = <MatchFeeManagement {...managementProps} />; break;
       case 'admin:polls': content = <WeeklyPolls {...managementProps} onManageMatches={() => navigate('admin:matches')} onManagePlayers={() => navigate('admin:players')} />; break;
       case 'admin:ratings': content = <Ratings {...managementProps} />; break;
+      case 'admin:notifications': content = <NotificationAdmin key={session.user.id} session={session} leagueId={LEAGUE_ID} />; break;
       case 'admin:league': content = <LeagueSettings {...managementProps} />; break;
       default: content = null;
     }
@@ -1055,7 +1058,7 @@ export default function App() {
           onProfileChanged={refreshAccount}
           showAdminTools={false}
         />
-        {session && account.isMember && !accountLoading && <PushSettings key={session.user.id} session={session} leagueId={LEAGUE_ID}/>}
+        {session && account.isMember && !accountLoading && <><PushSettings key={session.user.id} session={session} leagueId={LEAGUE_ID}/><NotificationPreferences key={'pref-'+session.user.id} session={session} leagueId={LEAGUE_ID}/></>}
         <InstallLink />
         </>
       );
@@ -1099,6 +1102,7 @@ export default function App() {
     if (target === 'Yönetim Paneli' || managementSections.some(item => item.id === target)) return renderManagement(target);
 
     switch (target) {
+      case 'Bildirimler': return <NotificationCenter key={session.user.id} session={session} leagueId={LEAGUE_ID} onNavigate={navigate}/>;
       case 'Oyuncu Profil Kartı':
         return <PlayerProfiles {...sharedProps} />;
 
@@ -1341,6 +1345,7 @@ export default function App() {
               <span>{formatDate(currentPeriod.start_date)} – {formatDate(currentPeriod.end_date)}</span>
             </div> : <small>Henüz sezon oluşturulmadı.</small>}
           </div>
+          <NotificationBell key={session.user.id} session={session} leagueId={LEAGUE_ID} onOpen={()=>navigate('Bildirimler')}/>
           <button type="button" className="home-compact-refresh" onClick={refreshHome} disabled={homeLoading} aria-label={homeLoading?'Yenileniyor':'Bilgileri yenile'} title="Yenile"><HomeIcon name="refresh"/></button>
         </div>
         ) : (

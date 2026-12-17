@@ -1829,3 +1829,32 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-push-actions {display:flex;align-items:center;flex-wrap:wrap;gap:6px;}
 .stadium-dashboard .epp-push-actions button,.epp-push-actions button {margin:0;max-width:100%;white-space:normal;font-size:12px;}
 .epp-push-message {overflow-wrap:anywhere;}
+
+/* V2.36 league notification center */
+.epp-notification-bell {position:relative;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:36px;height:36px;padding:5px!important;border-radius:11px;color:inherit;line-height:1}
+.epp-bell-count {position:absolute;right:-5px;top:-5px;min-width:17px;height:17px;padding:0 3px;border-radius:12px;background:#d94444;color:white;font-size:10px;font-weight:800;line-height:17px;text-align:center}
+.epp-notification-panel{display:grid;gap:12px}
+.epp-notification-panel h2{margin:0}
+.epp-notification-actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.epp-notification-actions button{font-size:.88rem}
+.epp-notification-list,.epp-notification-preferences,.epp-notification-report{display:grid;gap:8px}
+.epp-notification-row{display:flex!important;gap:11px;text-align:left;align-items:flex-start;padding:12px!important;width:100%;border-radius:12px}
+.epp-notification-row.unread{border-color:#71bd8e!important;background:rgba(57,151,95,.16)!important}
+.epp-notification-icon{display:grid;place-items:center;flex:0 0 32px;font-size:1.22rem}
+.epp-notification-copy{display:grid;gap:4px;min-width:0;flex:1;overflow-wrap:anywhere;white-space:normal}
+.epp-notification-copy small,.epp-notification-pref small,.epp-notification-report small{display:block;font-size:.78rem;opacity:.8}
+.epp-notification-dot{width:9px;height:9px;flex:0 0 9px;border-radius:50%;background:#75cf90;margin-top:7px}
+.epp-notification-pref{display:grid!important;grid-template-columns:25px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid rgba(180,200,190,.2)}
+.epp-notification-pref input,.epp-notification-target input{appearance:auto!important;width:19px!important;height:19px!important;min-width:19px!important;accent-color:#258c57}
+.epp-notification-form{display:grid;gap:12px}
+.epp-notification-form label{display:grid;gap:5px}
+.epp-notification-form textarea{width:100%;resize:vertical}
+.epp-notification-targets{max-height:280px;overflow:auto;padding:8px;border:1px solid rgba(180,200,190,.3);border-radius:9px;display:grid;gap:6px}
+.epp-notification-form .epp-notification-target{display:flex;align-items:center;gap:8px;padding:3px}
+.epp-notification-report article{display:grid;gap:5px;padding:10px;border:1px solid rgba(180,200,190,.24);border-radius:9px}
+.epp-notification-report article>div{display:flex;flex-wrap:wrap;gap:8px;font-size:.78rem}
+.epp-report-success{color:#6bd097;font-weight:600}
+@media(max-width:600px){.epp-notification-bell{width:30px;height:31px;min-width:30px}.epp-notification-bell svg{width:20px;height:20px}.epp-notification-actions{gap:5px}.epp-notification-row{padding:9px!important}}
+
+.stadium-home .top .epp-notification-bell{border:1px solid #a1d6ac;border-radius:7px;color:#fff;background:#133e29;min-height:34px;width:34px;height:34px;flex-basis:34px}
+@media(max-width:720px),(max-width:950px) and (pointer:coarse){.stadium-home .top .epp-notification-bell{width:26px;height:32px;min-width:26px;min-height:32px;flex-basis:26px;padding:2px!important;border-radius:5px}.stadium-home .top .epp-notification-bell svg{width:17px;height:17px}.epp-bell-count{right:-4px;top:-4px}}
