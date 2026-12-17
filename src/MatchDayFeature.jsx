@@ -77,7 +77,7 @@ function MatchResult({match,data,session,active,onDetails,onVote}){
    </div>
    <div className="epp-promo-when">{date} · {match.venues?.name||'Saha'}</div>
   </div></div>
-  {showRatings&&<MatchPerformanceBoard match={match} session={session} onClose={()=>setShowRatings(false)}/>}
+  {showRatings&&<MatchPerformanceBoard match={match} session={session} matchStats={data} onClose={()=>setShowRatings(false)}/>}
   <MvpResult match={match} session={session} active={active} onVote={onVote}/>
   <div className="epp-promo-controls"><button type="button" onClick={onDetails}>Maç detayları</button></div>
  </section>;

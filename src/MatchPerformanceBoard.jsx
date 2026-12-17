@@ -50,11 +50,29 @@ async function loadBoard(matchId) {
   }
   return {members:members||[],formation,people,scores:summarizeMatchVotes(votes,members||[],people)};
 }
-function PlayerSlot({id,team,people,scores}) {
+export function matchEventCounts(rows,key) {
+  const counts=new Map();
+  for(const row of rows||[]){
+    const count=Number(row[key]);
+    if(row.player_id&&Number.isInteger(count)&&count>0)counts.set(row.player_id,(counts.get(row.player_id)||0)+count);
+  }
+  return counts;
+}
+function EventBadge({icon,count,label}) {
+  if(!count)return null;
+  return <div className="epp-performance-event" role="img" aria-label={count+' '+label} title={count+' '+label}>
+    {icon}{count>1&&<b>{count}</b>}
+  </div>;
+}
+function PlayerSlot({id,team,people,scores,goals,assists}) {
   const player=people.get(id);
   const rating=scores.get(id);
   const display=formatScore(rating?.score);
   return <div className="epp-formation-slot">
+    <div className="epp-performance-events">
+      <EventBadge icon="⚽" count={goals.get(id)} label="gol"/>
+      <EventBadge icon="👟" count={assists.get(id)} label="asist"/>
+    </div>
     <div className="epp-performance-shirt-wrap">
       <Shirt team={team}/>
       <strong className="epp-performance-score" aria-label={rating ? display+' / 100' : 'Henüz puan yok'} title={rating ? rating.count+' değerlendirme' : 'Henüz puan yok'}>{display}</strong>
@@ -62,7 +80,7 @@ function PlayerSlot({id,team,people,scores}) {
     <span className="epp-formation-name">{player?<>{player.first_name}<b>{player.last_name}</b></>:'Oyuncu'}</span>
   </div>;
 }
-function TeamBoard({team,match,data}) {
+function TeamBoard({team,match,data,goals,assists}) {
   const suffix=team.toLowerCase();
   const name=match['team_'+suffix+'_name']||team+' Takımı';
   const ids=data.members.filter(m=>m.team===team&&m.attendance_status==='attended').map(m=>m.player_id);
@@ -76,7 +94,7 @@ function TeamBoard({team,match,data}) {
     return {row,label:index===0?'Kaleci':index===sizes.length-1?'Forvet':index===1?'Savunma':'Orta saha'};
   }).reverse();
   const people=new Map(data.people.map(p=>[p.id,p]));
-  const slot=id=><PlayerSlot key={id} id={id} team={team} people={people} scores={data.scores}/>;
+  const slot=id=><PlayerSlot key={id} id={id} team={team} people={people} scores={data.scores} goals={goals} assists={assists}/>;
   return <section className={'epp-formation-team team-'+suffix} aria-label={name}>
     <div className="epp-formation-banner"><TeamCrest team={team} name={name}/><h4>{name}</h4></div>
     <div className="epp-pro-team-meta"><span>{ids.length} oyuncu</span><span>{valid?sizes.join(' - '):'Kadro'}</span></div>
@@ -89,7 +107,9 @@ function TeamBoard({team,match,data}) {
     {!valid&&ids.length>0&&<p className="epp-performance-note">Geçerli saha dizilişi kayıtlı değil.</p>}
   </section>;
 }
-export default function MatchPerformanceBoard({match,session,onClose}) {
+export default function MatchPerformanceBoard({match,session,matchStats,onClose}) {
+  const goals=matchEventCounts(matchStats?.extra,'goal_count');
+  const assists=matchEventCounts(matchStats?.third,'assist_count');
   const dialog=useRef(null);
   const [data,setData]=useState(null);
   const [error,setError]=useState(false);
@@ -128,7 +148,8 @@ export default function MatchPerformanceBoard({match,session,onClose}) {
             <div className="epp-pro-match-meta"><span>{match.match_date?.split('-').reverse().join('.')}</span>{match.venues?.name&&<span>{match.venues.name}</span>}</div>
           </div>
           <div className="epp-formation-poster-title"><h4>MAÇ PERFORMANSI</h4><div className="epp-performance-result-score">{match.score_a} : {match.score_b}</div><p>Oyuncu ortalamaları / 100</p></div>
-          <div className="epp-formation-grid">{['A','B'].map(team=><TeamBoard key={team} team={team} match={match} data={data}/>)}</div>
+          <div className="epp-formation-grid">{['A','B'].map(team=><TeamBoard key={team} team={team} match={match} data={data} goals={goals} assists={assists}/>)}</div>
+          {(!matchStats||matchStats.error)&&<p className="epp-performance-note" role="status">{matchStats?.error?'Gol ve asist bilgileri alınamadı.':'Gol ve asist bilgileri yükleniyor…'}</p>}
           <p className="epp-performance-note">{data.scores.size?'Puanlar mevcut maç değerlendirmelerinin ortalamasıdır. — : henüz puan yok.':'Henüz bu maç için performans puanı verilmedi.'}</p>
         </div>
       </div></>}
