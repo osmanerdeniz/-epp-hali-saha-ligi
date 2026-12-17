@@ -34,13 +34,14 @@ const loadMatchFeeManagement = () => import('./MatchFeeManagement');
 const MatchFeeManagement = lazy(loadMatchFeeManagement);
 import InstallPrompt, { InstallLink } from './InstallPrompt';
 import MatchDayFeature from './MatchDayFeature';
+import PushSettings, { disableDevicePush, unsubscribeLocalPush } from './PushSettings';
 const loadRatings = () => import('./Ratings');
 const Ratings = lazy(loadRatings);
 
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.34';
+const APP_VERSION = '2.35';
 
 // Warm code only, never mount hidden pages or start their data subscriptions.
 const pageLoaders = {
@@ -131,6 +132,7 @@ function initialSection() {
     return 'Giriş';
   }
 
+  if (params.get('section') === 'participation') return 'Katılım';
   return 'Ana Sayfa';
 }
 
@@ -158,6 +160,13 @@ const emptyAccount = {
 export default function App() {
   const [section, setSection] =
     useState(initialSection);
+  useEffect(()=>{
+    const url=new URL(window.location.href);
+    if(url.searchParams.get('section')==='participation'){
+      url.searchParams.delete('section');
+      window.history.replaceState(window.history.state,'',url);
+    }
+  },[]);
 
   const [session, setSession] = useState(null);
 
@@ -363,6 +372,7 @@ export default function App() {
           }
 
           if (event === 'SIGNED_OUT') {
+            void unsubscribeLocalPush().catch(()=>{});
             clearViewSnapshots();
             setSection('Ana Sayfa');
           }
@@ -726,6 +736,8 @@ export default function App() {
 
   async function signOut() {
     if (!supabase) return;
+    // Notifications are bound to the signed-in account on this device.
+    await disableDevicePush(session?.user?.id,LEAGUE_ID).catch(()=>{});
 
     const { error } =
       await supabase.auth.signOut();
@@ -978,6 +990,7 @@ export default function App() {
                 <div className="home-inline-details"><span>Hafta: {formatDate(latestPoll.week_start)}</span><span>Anket durumu: {statusLabels[latestPoll.status] || latestPoll.status}</span><span>Oyuncu kontenjanı: <strong>{latestPoll.player_limit}</strong></span></div>
                 <button type="button" className={currentPollOpen ? 'primary' : ''} onClick={()=>navigate('Katılım')}><HomeIcon name="check"/>{currentPollOpen ? 'Katılım cevabını bildir' : 'Katılım anketlerini gör'}</button>
               </> : <><p className="muted">Henüz haftalık katılım anketi oluşturulmadı.</p><button type="button" onClick={()=>navigate('Katılım')}>Katılım ekranı</button></>}
+              <PushSettings key={session.user.id} session={session} leagueId={LEAGUE_ID} compact/>
             </div>
           </section>
           <section className="panel home-rankings">
@@ -1042,6 +1055,7 @@ export default function App() {
           onProfileChanged={refreshAccount}
           showAdminTools={false}
         />
+        {session && account.isMember && !accountLoading && <PushSettings key={session.user.id} session={session} leagueId={LEAGUE_ID}/>}
         <InstallLink />
         </>
       );

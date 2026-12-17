@@ -1819,3 +1819,13 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 }
 .epp-performance-event b {color:#fff5bf;font-size:11px;font-weight:900;line-height:1;}
 .epp-performance-poster.epp-formation-pro .epp-formation-line {min-height:116px;}
+
+
+/* V2.35 — explicit per-device permission for match poll notifications. */
+.epp-push-settings {min-width:0;}
+.epp-push-compact {border-top:1px solid #a2c6ab44;margin-top:10px;padding-top:9px;}
+.epp-push-settings p {font-size:12px;line-height:1.4;margin:4px 0 7px;}
+.epp-push-state {display:flex;align-items:center;gap:5px;color:#d8f0d7;font-size:12px;font-weight:750;margin:4px 0;}
+.epp-push-actions {display:flex;align-items:center;flex-wrap:wrap;gap:6px;}
+.stadium-dashboard .epp-push-actions button,.epp-push-actions button {margin:0;max-width:100%;white-space:normal;font-size:12px;}
+.epp-push-message {overflow-wrap:anywhere;}
