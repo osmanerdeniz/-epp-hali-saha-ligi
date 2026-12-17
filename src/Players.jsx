@@ -26,7 +26,7 @@ export default function Players({ session, isAdmin = false }) {
   async function loadPlayers() {
     const { data, error } = await supabase
       .from('players')
-      .select('id, first_name, last_name, is_active, is_guest, auth_user_id').is('rented_keeper_slot',null)
+      .select('id, first_name, last_name, is_active, is_guest, auth_user_id, account_deleted_at').is('rented_keeper_slot',null)
       .eq('league_id', LEAGUE_ID)
       .order('first_name');
 
@@ -49,7 +49,7 @@ export default function Players({ session, isAdmin = false }) {
       try {
         const { data, error } = await supabase
           .from('players')
-          .select('id, first_name, last_name, is_active, is_guest, auth_user_id').is('rented_keeper_slot',null)
+          .select('id, first_name, last_name, is_active, is_guest, auth_user_id, account_deleted_at').is('rented_keeper_slot',null)
           .eq('league_id', LEAGUE_ID)
           .order('first_name');
 
@@ -497,12 +497,12 @@ export default function Players({ session, isAdmin = false }) {
               </p>
 
               <p>
-                {player.is_active ? 'Aktif' : 'Pasif'}
+                {player.account_deleted_at ? 'Hesap silindi · Geçmiş kayıt' : player.is_active ? 'Aktif' : 'Pasif'}
               </p>
               {periodId && <p>Forma: {jerseys.find(j => j.player_id === player.id)?.jersey_number ?? 'Atanmadı'}</p>}
-              {isAdmin && !player.is_guest && <p>{player.auth_user_id ? 'Hesap eşleştirildi' : 'Hesap eşleştirilmedi'}</p>}
+              {isAdmin && !player.is_guest && !player.account_deleted_at && <p>{player.auth_user_id ? 'Hesap eşleştirildi' : 'Hesap eşleştirilmedi'}</p>}
 
-              {isAdmin && (
+              {isAdmin && !player.account_deleted_at && (
                 <div className="actions">
                   <button
                     type="button"

@@ -36,6 +36,7 @@ import InstallPrompt, { InstallLink } from './InstallPrompt';
 import MatchDayFeature from './MatchDayFeature';
 import { useBrand } from './Brand';
 import BrandSettings from './BrandSettings';
+import AccountActions from './AccountActions';
 import PushSettings, { disableDevicePush, unsubscribeLocalPush } from './PushSettings';
 import { NotificationBell, NotificationCenter, NotificationPreferences, NotificationAdmin, notificationRoutes } from './Notifications';
 const loadRatings = () => import('./Ratings');
@@ -44,7 +45,7 @@ const Ratings = lazy(loadRatings);
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.38';
+const APP_VERSION = '2.39';
 
 // Warm code only, never mount hidden pages or start their data subscriptions.
 const pageLoaders = {
@@ -765,6 +766,17 @@ export default function App() {
     setSection('Ana Sayfa');
   }
 
+  async function finishAccountAction(action){
+    // Server already completed the authorized operation; only local session cleanup remains.
+    await unsubscribeLocalPush().catch(()=>{});
+    try{await supabase.auth.signOut({scope:action==='delete'?'local':'global'});}catch{}
+    clearViewSnapshots();
+    setSession(null);setAccountUserId(null);setAccount({...emptyAccount});
+    setLeague(null);setPeriods([]);setPlayers([]);setMatches([]);setPolls([]);
+    setMessage(action==='delete'?'Hesabın silindi.':'Lig üyeliğin pasife alındı.');
+    setSection('Ana Sayfa');
+  }
+
   useEffect(() => {
     const index = sections.indexOf(section);
     if (index < 0) return;
@@ -1065,6 +1077,7 @@ export default function App() {
         />
         {session && account.isMember && !accountLoading && <><PushSettings key={session.user.id} session={session} leagueId={LEAGUE_ID}/><NotificationPreferences key={'pref-'+session.user.id} session={session} leagueId={LEAGUE_ID}/></>}
         {session && account.isBrandOwner && !accountLoading && <section className="panel"><h3>Kurucu ayarları</h3><button type="button" className="primary" onClick={()=>navigate('Marka Ayarları')}>Marka Ayarları</button></section>}
+        {session && !authLoading && !accountLoading && <AccountActions key={'account-actions-'+session.user.id} session={session} account={account} onComplete={finishAccountAction}/>}
         <InstallLink />
         </>
       );
