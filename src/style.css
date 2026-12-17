@@ -1858,3 +1858,13 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 
 .stadium-home .top .epp-notification-bell{border:1px solid #a1d6ac;border-radius:7px;color:#fff;background:#133e29;min-height:34px;width:34px;height:34px;flex-basis:34px}
 @media(max-width:720px),(max-width:950px) and (pointer:coarse){.stadium-home .top .epp-notification-bell{width:26px;height:32px;min-width:26px;min-height:32px;flex-basis:26px;padding:2px!important;border-radius:5px}.stadium-home .top .epp-notification-bell svg{width:17px;height:17px}.epp-bell-count{right:-4px;top:-4px}}
+
+/* V2.37 - one-time, non-blocking device notification consent */
+.epp-push-onboarding{display:flex;align-items:center;gap:12px;padding:12px 14px;margin:0 0 12px;border:1px solid #71b88f;border-radius:12px;background:#153b2c;color:#eff8ef;box-shadow:0 4px 16px #001e1550}
+.epp-push-onboarding-icon{width:37px;height:37px;flex:0 0 37px;display:grid;place-items:center;border-radius:10px;background:#22563b;font-size:20px}
+.epp-push-onboarding-copy{flex:1;min-width:0}
+.epp-push-onboarding-copy strong{display:block;font-size:1rem;line-height:1.25}
+.epp-push-onboarding-copy p{margin:4px 0 0;line-height:1.4;font-size:.88rem;color:#d4e8db}
+.epp-push-onboarding-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.epp-push-onboarding-actions button{min-height:37px;white-space:normal}
+@media(max-width:720px){.epp-push-onboarding{display:grid;grid-template-columns:31px minmax(0,1fr);gap:8px;padding:10px}.epp-push-onboarding-icon{width:31px;height:31px;font-size:17px}.epp-push-onboarding-actions{grid-column:1/-1;justify-content:flex-end}.epp-push-onboarding-copy p{font-size:.82rem}}

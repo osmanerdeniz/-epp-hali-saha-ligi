@@ -42,7 +42,7 @@ const Ratings = lazy(loadRatings);
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.36';
+const APP_VERSION = '2.37';
 
 // Warm code only, never mount hidden pages or start their data subscriptions.
 const pageLoaders = {
@@ -992,7 +992,6 @@ export default function App() {
                 <div className="home-inline-details"><span>Hafta: {formatDate(latestPoll.week_start)}</span><span>Anket durumu: {statusLabels[latestPoll.status] || latestPoll.status}</span><span>Oyuncu kontenjanı: <strong>{latestPoll.player_limit}</strong></span></div>
                 <button type="button" className={currentPollOpen ? 'primary' : ''} onClick={()=>navigate('Katılım')}><HomeIcon name="check"/>{currentPollOpen ? 'Katılım cevabını bildir' : 'Katılım anketlerini gör'}</button>
               </> : <><p className="muted">Henüz haftalık katılım anketi oluşturulmadı.</p><button type="button" onClick={()=>navigate('Katılım')}>Katılım ekranı</button></>}
-              <PushSettings key={session.user.id} session={session} leagueId={LEAGUE_ID} compact/>
             </div>
           </section>
           <section className="panel home-rankings">
@@ -1419,6 +1418,7 @@ export default function App() {
       )}
 
       <main>
+        {session && account.isMember && !authLoading && !accountLoading && <PushSettings key={'prompt-'+session.user.id} session={session} leagueId={LEAGUE_ID} prompt onOpenSettings={()=>navigate('Giriş')}/>}
         {!isSupabaseConfigured && <div className="notice warning">Supabase bağlantısı yapılandırılmadı.</div>}
         <div ref={swipeViewport} className={'epp-page-viewport' + (slide ? ' epp-is-sliding' : '')}>
           {[renderPage(section, false), slide && slide.target !== section ? renderPage(slide.target, true) : null]}

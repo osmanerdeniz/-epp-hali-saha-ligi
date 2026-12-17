@@ -1,5 +1,11 @@
 import React,{useEffect,useRef,useState} from 'react';
 import { supabase } from './supabase';
+import { notificationKinds } from './Notifications';
+
+const promptKey=(userId,leagueId)=>'epp-push-prompt-v1:'+leagueId+':'+userId;
+function readDismissed(userId,leagueId){try{return localStorage.getItem(promptKey(userId,leagueId))==='1';}catch{return false;}}
+function setDismissed(userId,leagueId,value){try{if(value)localStorage.setItem(promptKey(userId,leagueId),'1');else localStorage.removeItem(promptKey(userId,leagueId));}catch{}}
+const changed=(userId,leagueId,source,dismiss)=>window.dispatchEvent(new CustomEvent('epp-device-push-changed',{detail:{userId,leagueId,source,dismiss}}));
 
 function supported() {
   return typeof window!=='undefined'&&window.isSecureContext&&'Notification' in window&&
@@ -43,7 +49,7 @@ export async function disableDevicePush(userId,leagueId) {
     if(!removed&&!result)throw new Error('Cihaz bildirimi kapatılamadı.');
   }
 }
-export default function PushSettings({session,leagueId,compact=false}) {
+export default function PushSettings({session,leagueId,prompt=false,onOpenSettings}) {
   const userId=session?.user?.id;
   const [ready,setReady]=useState(false);
   const [busy,setBusy]=useState(false);
@@ -51,6 +57,20 @@ export default function PushSettings({session,leagueId,compact=false}) {
   const [permission,setPermission]=useState(supported()?Notification.permission:'unsupported');
   const [message,setMessage]=useState('');
   const [reload,setReload]=useState(0);
+  const [dismissed,setPromptDismissed]=useState(()=>readDismissed(userId,leagueId));
+  const [initialPrefs,setInitialPrefs]=useState(false);
+  const [promptResult,setPromptResult]=useState('');
+  const source=useRef({});
+  useEffect(()=>{
+    const refresh=e=>{
+      const detail=e.detail;
+      if(detail?.userId!==userId||detail?.leagueId!==leagueId||detail.source===source.current)return;
+      if(detail.dismiss!==undefined)setPromptDismissed(detail.dismiss);
+      setReload(v=>v+1);
+    };
+    window.addEventListener('epp-device-push-changed',refresh);
+    return()=>window.removeEventListener('epp-device-push-changed',refresh);
+  },[userId,leagueId]);
   const prepared=useRef(null);
   const mounted=useRef(false);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
@@ -64,7 +84,13 @@ export default function PushSettings({session,leagueId,compact=false}) {
         if(!keyRow?.public_key)throw new Error('Bildirim servisi henüz hazır değil.');
         const sub=await reg.pushManager.getSubscription();
         const own=sub?checked(await supabase.from('epp_push_subscriptions').select('id,enabled').eq('endpoint',sub.endpoint).eq('league_id',leagueId).eq('user_id',userId).maybeSingle()):null;
+        let firstPrefs=false;
+        if(prompt&&!own?.enabled){
+          const pref=await supabase.from('epp_notification_preferences').select('kind').eq('league_id',leagueId).eq('user_id',userId).limit(1);
+          firstPrefs=!pref.error&&(pref.data||[]).length===0;
+        }
         if(alive){
+          setInitialPrefs(firstPrefs);
           prepared.current={reg,key:keyBytes(keyRow.public_key),own};
           setActive(own?.enabled&&Notification.permission==='granted'?own.id:null);
           setPermission(Notification.permission);
@@ -74,7 +100,7 @@ export default function PushSettings({session,leagueId,compact=false}) {
     }
     void prepare();
     return()=>{alive=false;};
-  },[userId,leagueId,reload]);
+  },[userId,leagueId,reload,prompt]);
 
   async function enable(){
     if(busy||!ready||!prepared.current)return;
@@ -84,7 +110,11 @@ export default function PushSettings({session,leagueId,compact=false}) {
     try{
       const p=Notification.permission==='default'?await Notification.requestPermission():Notification.permission;
       setPermission(p);
-      if(p!=='granted'){setMessage('Bildirim izni verilmedi.');return;}
+      if(p!=='granted'){
+        setMessage('Bildirim izni verilmedi.');
+        if(prompt)setPromptResult(p==='denied'?'Bildirim izni kapalı. Dilersen cihaz ayarlarından izin verip Hesabım bölümünden yeniden açabilirsin.':'Bildirim izni verilmedi. Hesabım bölümünden daha sonra tekrar deneyebilirsin.');
+        return;
+      }
       const {reg,key,own}=prepared.current;
       let sub=await reg.pushManager.getSubscription();
       if(sub&&!own){
@@ -99,7 +129,24 @@ export default function PushSettings({session,leagueId,compact=false}) {
       const row=checked(await supabase.from('epp_push_subscriptions').upsert({
         user_id:userId,league_id:leagueId,endpoint:sub.endpoint,p256dh,auth_key:authKey,enabled:true
       },{onConflict:'endpoint'}).select('id,enabled').single());
-      if(mounted.current){prepared.current.own=row;setActive(row.id);setMessage('Bu cihazda telefon bildirimleri açık.');}
+      // The device is registered. First-time full-category consent is explicit in the prompt.
+      // Never overwrite an account's existing choices.
+      let preferenceWarning='';
+      if(prompt&&initialPrefs){
+        try{
+          const existing=checked(await supabase.from('epp_notification_preferences').select('kind').eq('user_id',userId).eq('league_id',leagueId).limit(1));
+          if(!existing?.length)checked(await supabase.from('epp_notification_preferences').upsert(notificationKinds.map(kind=>({user_id:userId,league_id:leagueId,kind,enabled:true})),{onConflict:'user_id,league_id,kind',ignoreDuplicates:true}));
+          window.dispatchEvent(new CustomEvent('epp-notification-prefs-changed',{detail:{userId,leagueId}}));
+        }catch{preferenceWarning=' Bildirim türlerini Hesabım bölümünden kontrol et.';}
+      }
+      setDismissed(userId,leagueId,false);
+      changed(userId,leagueId,source.current,false);
+      if(mounted.current){
+        if(prepared.current)prepared.current.own=row;
+        setActive(row.id);setPromptDismissed(false);
+        setMessage('Bu cihazda telefon bildirimleri açık.'+preferenceWarning);
+        if(prompt)setPromptResult('Bu cihazda telefon bildirimleri açıldı.'+preferenceWarning);
+      }
     }catch(e){
       if(created)await created.unsubscribe().catch(()=>{});
       if(mounted.current)setMessage('Bildirimler açılamadı. '+(e?.message||'Tekrar dene.'));
@@ -110,6 +157,9 @@ export default function PushSettings({session,leagueId,compact=false}) {
     setBusy(true);setMessage('');
     try{
       await disableDevicePush(userId,leagueId);
+      setDismissed(userId,leagueId,true);
+      changed(userId,leagueId,source.current,true);
+      setPromptDismissed(true);
       if(mounted.current){setActive(null);if(prepared.current)prepared.current.own=null;setMessage('Bu cihazda bildirimler kapatıldı.');}
     }catch(e){
       if(mounted.current)setMessage('Bildirim durumu güncellenemedi. Tekrar dene.');
@@ -125,8 +175,36 @@ export default function PushSettings({session,leagueId,compact=false}) {
     finally{if(mounted.current)setBusy(false);}
   }
   if(!userId)return null;
-  return <section className={compact?'epp-push-settings epp-push-compact':'panel epp-push-settings'} aria-label="Telefon bildirimleri">
-    {!compact&&<h3>Telefon bildirimleri</h3>}
+  if(prompt){
+    const later=()=>{
+      setDismissed(userId,leagueId,true);
+      setPromptDismissed(true);
+      setPromptResult('');
+    };
+    const finish=()=>setPromptResult('');
+    if(promptResult)return <aside className="epp-push-onboarding" aria-label="Bildirim durumu" role="status">
+      <div className="epp-push-onboarding-copy"><strong>🔔 Telefon bildirimleri</strong><p>{promptResult}</p></div>
+      <div className="epp-push-onboarding-actions">
+        <button type="button" onClick={()=>{finish();onOpenSettings?.();}}>Bildirim tercihleri</button>
+        <button type="button" onClick={active?finish:later}>Tamam</button>
+      </div>
+    </aside>;
+    if(dismissed||active||permission==='unsupported'||permission==='denied'||!ready)return null;
+    return <aside className="epp-push-onboarding" aria-labelledby="epp-push-onboarding-title">
+      <span className="epp-push-onboarding-icon" aria-hidden="true">🔔</span>
+      <div className="epp-push-onboarding-copy">
+        <strong id="epp-push-onboarding-title">Lig bildirimlerini etkinleştirmek ister misin?</strong>
+        <p>{initialPrefs?'Anket, maç, değerlendirme ve yönetici duyurularından haberdar ol. Onaylarsan tüm bildirim türleri hesabında açılır; Hesabım’dan seçimini değiştirebilirsin.':'Bu cihazda telefon bildirimlerini aç. Hesabındaki mevcut bildirim tercihlerin değişmeyecek.'}</p>
+        {message&&<p role="status">{message}</p>}
+      </div>
+      <div className="epp-push-onboarding-actions">
+        <button type="button" className="primary" disabled={busy} onClick={enable}>{busy?'Etkinleştiriliyor…':initialPrefs?'Tüm bildirimleri aç':'Bildirimleri aç'}</button>
+        <button type="button" disabled={busy} onClick={later}>Şimdi değil</button>
+      </div>
+    </aside>;
+  }
+  return <section className="panel epp-push-settings" aria-label="Telefon bildirimleri">
+    <h3>Telefon bildirimleri</h3>
     {permission==='unsupported'?
       <p>{ios()?'Bildirim almak için EPP’yi Safari’den Ana Ekrana Ekle, ardından ana ekrandan aç. iOS 16.4 veya üzeri gerekir.':'Bu tarayıcı telefon bildirimlerini desteklemiyor.'}</p>:
       <>

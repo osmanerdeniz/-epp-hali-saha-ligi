@@ -15,6 +15,7 @@ const categories=[
  ['cancelled','Maç / anket iptali','İptal edildiğinde','❌'],
  ['announcement','Yönetici duyurusu','Sana yönelik lig duyurularında','📢']
 ];
+export const notificationKinds=categories.map(([kind])=>kind);
 const labels=Object.fromEntries(categories.map(([k,t])=>[k,t]));
 const signs=Object.fromEntries(categories.map(([k,t,d,i])=>[k,i]));
 const check=r=>{if(r.error)throw r.error;return r.data};
@@ -77,11 +78,18 @@ export function NotificationCenter({session,leagueId,onNavigate}){
 function defaultPrefs(){return Object.fromEntries(categories.map(([kind])=>[kind,kind==='poll_open']))}
 export function NotificationPreferences({session,leagueId}){
  const uid=session.user.id;const [prefs,setPrefs]=useState(defaultPrefs),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
- useEffect(()=>{let alive=true;setReady(false);
- supabase.from('epp_notification_preferences').select('kind,enabled').eq('user_id',uid).eq('league_id',leagueId).then(r=>{
-  if(!alive)return;if(r.error){setMessage('Tercihler alınamadı. '+userMessage(r.error));return;}
-  setPrefs({...defaultPrefs(),...Object.fromEntries((r.data||[]).map(v=>[v.kind,v.enabled]))});setReady(true);
- }).catch(e=>{if(alive)setMessage(userMessage(e));});return()=>{alive=false;};
+ useEffect(()=>{
+ let alive=true,request=0;
+ function load(){
+  const id=++request;setReady(false);
+  supabase.from('epp_notification_preferences').select('kind,enabled').eq('user_id',uid).eq('league_id',leagueId).then(r=>{
+   if(!alive||id!==request)return;if(r.error){setMessage('Tercihler alınamadı. '+userMessage(r.error));return;}
+   setPrefs({...defaultPrefs(),...Object.fromEntries((r.data||[]).map(v=>[v.kind,v.enabled]))});setReady(true);
+  }).catch(e=>{if(alive&&id===request)setMessage(userMessage(e));});
+ }
+ const refresh=e=>{if(e.detail?.userId===uid&&e.detail?.leagueId===leagueId)load();};
+ load();window.addEventListener('epp-notification-prefs-changed',refresh);
+ return()=>{alive=false;window.removeEventListener('epp-notification-prefs-changed',refresh);};
  },[uid,leagueId]);
  async function save(values){
   if(busy||!ready)return;setBusy(true);setMessage('');
