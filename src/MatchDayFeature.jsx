@@ -2,6 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {supabase} from './supabase';
 import MatchPromo,{Crest} from './MatchPromo';
 import { MvpResult } from './MatchMvp';
+import MatchPerformanceBoard from './MatchPerformanceBoard';
 
 function checked(r){if(r.error)throw r.error;return r.data;}
 const matchKey=m=>m?m.match_date+'T'+(m.start_time||'00:00'):'';
@@ -48,6 +49,7 @@ function useLiveMatchData(match,session,active,resultMode,pollId){
  return state?.id===id?state:null;
 }
 function MatchResult({match,data,session,active,onDetails,onVote}){
+ const [showRatings,setShowRatings]=useState(false);
  const a=match.team_a_name||'A Takımı',b=match.team_b_name||'B Takımı';
  const date=match.match_date?.split('-').reverse().join('.')||'';
  function entries(team,key){
@@ -56,7 +58,7 @@ function MatchResult({match,data,session,active,onDetails,onVote}){
   return (rows||[]).filter(r=>ids.has(r.player_id)&&Number(r[key])>0).sort((a,b)=>Number(b[key])-Number(a[key])||(data.names[a.player_id]||'').localeCompare(data.names[b.player_id]||'','tr')).map(r=><div className="epp-result-stat" key={r.player_id}><span className="epp-result-stat-name"><span className="epp-result-stat-icon" role="img" aria-label={key==='goal_count'?'Gol':'Asist'} title={key==='goal_count'?'Gol':'Asist'}>{key==='goal_count'?'⚽':'👟'}</span>{data.names[r.player_id]||'Oyuncu'}</span><strong>{r[key]}</strong></div>);
  }
  return <section className="epp-match-promo epp-match-result" aria-label="Son maç sonucu">
-  <div className="epp-promo-top"><span><img src="/epp-logo.svg" alt=""/> EPP MATCHDAY</span><span>MAÇ SONUCU</span></div>
+  <div className="epp-promo-top"><span><img src="/epp-logo.svg" alt=""/> EPP MATCHDAY</span><button type="button" className="epp-performance-trigger" aria-haspopup="dialog" onClick={()=>setShowRatings(true)}>Oyuncu puanlarını göster</button></div>
   <div className="epp-promo-screen epp-result-screen"><div className="epp-promo-lights" aria-hidden="true"/><div className="epp-promo-scene">
    <img className="epp-result-logo" src="/epp-logo.svg" alt="EPP Halı Saha Ligi"/>
    <div className="epp-promo-kicker">MAÇ TAMAMLANDI</div>
@@ -75,6 +77,7 @@ function MatchResult({match,data,session,active,onDetails,onVote}){
    </div>
    <div className="epp-promo-when">{date} · {match.venues?.name||'Saha'}</div>
   </div></div>
+  {showRatings&&<MatchPerformanceBoard match={match} session={session} onClose={()=>setShowRatings(false)}/>}
   <MvpResult match={match} session={session} active={active} onVote={onVote}/>
   <div className="epp-promo-controls"><button type="button" onClick={onDetails}>Maç detayları</button></div>
  </section>;
@@ -94,7 +97,7 @@ export default function MatchDayFeature({matches,polls,session,active,onDetails,
  const ready=Boolean(next&&roster&&!roster.error&&fullTeams&&validPoll);
  if(ready){
   const signature=[...a,...b].map(m=>m.player_id+':'+m.team).sort().join('|')+JSON.stringify(roster.extra||null);
-  return <MatchPromo key={next.id+':'+session.user.id+':'+signature} match={next} session={session} active={active} onDetails={onDetails}/>;
+  return <><MatchPromo key={next.id+':'+session.user.id+':'+signature} match={next} session={session} active={active} onDetails={onDetails}/>{last&&<MatchResult key={last.id} match={last} data={result} session={session} active={active} onDetails={onDetails} onVote={onVote}/>}</>;
  }
  if(last)return <MatchResult key={last.id} match={last} data={result} session={session} active={active} onDetails={onDetails} onVote={onVote}/>;
  if(next)return <section className="epp-match-promo"><div className="epp-promo-top"><span><img src="/epp-logo.svg" alt=""/> EPP MATCHDAY</span><span>YENİ MAÇ</span></div><div className="epp-result-message">Yeni maç tanıtımı, kadrolar hazır olduğunda yayımlanacak.</div></section>;

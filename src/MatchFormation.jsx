@@ -26,7 +26,7 @@ function arrange(roster,saved) {
   }));
 }
 // From goalkeeper towards attack. Seven-player matches use the approved 1-3-2-1.
-function rowSizes(n,style) {
+export function rowSizes(n,style) {
   if (n===0) return [];
   if (n===1) return [1];
   if (n===2) return [1,1];
@@ -60,7 +60,7 @@ function FormationPicker({team,style,onChange,disabled}) {
     </div>
   </fieldset>;
 }
-function Shirt({team}) {
+export function Shirt({team}) {
   const uid=React.useId().replace(/:/g,'');
   const red=team==='A',body=uid+'body',sleeve=uid+'sleeve',shade=uid+'shade';
   const jersey=red?['#f04448','#a70e23','#45000b']:['#4275dc','#143b9c','#051440'];
@@ -79,7 +79,7 @@ function Shirt({team}) {
     <path d="M3 37L21 45M69 45L87 37" stroke="#fff" strokeWidth="2.3"/>
   </svg>;
 }
-function TeamCrest({team,name}) {
+export function TeamCrest({team,name}) {
   const red=team==='A';
   const words=String(name||team+' Takımı').trim().split(/\s+/);
   const short=words.length>1?words.map(word=>word[0]).slice(0,4).join(''):words[0].slice(0,4);
@@ -97,7 +97,7 @@ function TeamCrest({team,name}) {
     <path d="m56 99 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z" fill="#e9b94e"/>
   </svg>;
 }
-function PitchLines() {
+export function PitchLines() {
   const id=React.useId().replace(/:/g,'')+'net';
   return <svg className="epp-formation-lines" viewBox="0 0 100 150" preserveAspectRatio="none" aria-hidden="true">
     <defs><pattern id={id} width="1.8" height="1.8" patternUnits="userSpaceOnUse"><path d="M0 0H1.8V1.8" fill="none" stroke="#f7ffeb" strokeWidth=".14" strokeOpacity=".85"/></pattern></defs>
