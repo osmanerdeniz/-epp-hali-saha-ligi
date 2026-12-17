@@ -30,7 +30,8 @@ const LeagueSettings = lazy(loadLeagueSettings);
 const loadWeeklyPolls = () => import('./WeeklyPolls');
 const WeeklyPolls = lazy(loadWeeklyPolls);
 import MatchFee from './MatchFee';
-const MatchFeeManagement = lazy(() => import('./MatchFeeManagement'));
+const loadMatchFeeManagement = () => import('./MatchFeeManagement');
+const MatchFeeManagement = lazy(loadMatchFeeManagement);
 import InstallPrompt, { InstallLink } from './InstallPrompt';
 import MatchDayFeature from './MatchDayFeature';
 const loadRatings = () => import('./Ratings');
@@ -39,7 +40,19 @@ const Ratings = lazy(loadRatings);
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.31';
+const APP_VERSION = '2.32';
+
+// Warm code only, never mount hidden pages or start their data subscriptions.
+const pageLoaders = {
+  'Oyuncu Profil Kartı': loadPlayerProfiles, Sahalar: loadVenues,
+  Maçlar: loadMatches, Katılım: loadWeeklyPolls, Değerlendirme: loadRatings,
+  Sıralamalar: loadRankings, Giriş: loadAuthPanel,
+  'admin:players': loadPlayers, 'admin:profiles': loadPlayerProfiles,
+  'admin:venues': loadVenues, 'admin:matches': loadMatches,
+  'admin:polls': loadWeeklyPolls, 'admin:ratings': loadRatings,
+  'admin:league': loadLeagueSettings, 'admin:fees': loadMatchFeeManagement
+};
+function warmPage(page) { pageLoaders[page]?.().catch(() => {}); }
 
 const homeIconPaths = {
   home: <><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></>,
@@ -732,6 +745,18 @@ export default function App() {
     setSection('Ana Sayfa');
   }
 
+  useEffect(() => {
+    const index = sections.indexOf(section);
+    if (index < 0) return;
+    const warm = () => { warmPage(sections[index + 1]); warmPage(sections[index - 1]); };
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(warm, {timeout: 1200});
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(warm, 350);
+    return () => window.clearTimeout(id);
+  }, [section]);
+
   function navigate(nextSection,fromHistory=false) {
     if(nextSection!==pageRef.current&&!fromHistory){
       // Navigation initiated from an open dialog replaces its temporary entry.
@@ -744,7 +769,7 @@ export default function App() {
     setSection(nextSection);
     if(nextSection!==section && (nextSection.startsWith('admin:') || nextSection==='Yönetim Paneli' || section.startsWith('admin:') || section==='Yönetim Paneli')){
       window.scrollTo({top:0,left:0,behavior:'instant'});
-      window.requestAnimationFrame(()=>window.scrollTo({top:0,left:0,behavior:'instant'}));
+
     }
   }
 
@@ -1206,6 +1231,7 @@ export default function App() {
       swipeClickUntil.current=performance.now()+700;
       start.direction = direction;
       start.target = target;
+      warmPage(target);
       viewport.style.setProperty('--epp-slide-side', (direction * 100) + '%');
       viewport.style.setProperty('--epp-preview-top', Math.max(0, -viewport.getBoundingClientRect().top) + 'px');
       viewport.style.setProperty('--epp-slide-x', '0px');
