@@ -2,23 +2,32 @@ import React,{useEffect,useRef,useState} from 'react';
 import {supabase} from './supabase';
 import {Portrait} from './RankingPodium';
 
-function useMvp(matchId,session,active=true){
- const [state,setState]=useState(null),[error,setError]=useState('');
+export function useMvp(matchId,session,active=true){
+ const userId=session?.user?.id;
+ const [state,setState]=useState(null);
  useEffect(()=>{
-  let live=true,pending=false;
-  setState(null);setError('');
-  if(!matchId||!session?.user?.id||!active)return;
+  let live=true,pending=false,controller;
+  setState(null);
+  if(!matchId||!userId||!active)return;
   async function load(){
    if(pending)return;
    pending=true;
-   try{const {data,error}=await supabase.rpc('get_match_mvp',{p_match_id:matchId});if(error)throw error;if(live){setState({id:matchId,data});setError('');}}
-   catch(e){if(live)setError(e.message);}
-   finally{pending=false;}
+   controller=new AbortController();
+   const deadline=setTimeout(()=>controller?.abort(),10000);
+   try{
+    const {data,error}=await supabase.rpc('get_match_mvp',{p_match_id:matchId}).abortSignal(controller.signal);
+    if(error)throw error;
+    if(live)setState({id:matchId,userId,data,error:''});
+   }catch(e){
+    if(live)setState(previous=>({id:matchId,userId,data:previous?.id===matchId&&previous.userId===userId?previous.data:null,error:e?.message||'Maçın oyuncusu bilgisi alınamadı.'}));
+   }finally{clearTimeout(deadline);pending=false;controller=null;}
   }
-  void load();const timer=setInterval(()=>{if(!document.hidden)void load();},15000);
-  return()=>{live=false;clearInterval(timer);};
- },[matchId,session?.user?.id,active]);
- return {data:state?.id===matchId?state.data:null,error,setData:data=>setState({id:matchId,data})};
+  void load();
+  const timer=setInterval(()=>{if(!document.hidden)void load();},15000);
+  return()=>{live=false;clearInterval(timer);controller?.abort();};
+ },[matchId,userId,active]);
+ const current=state?.id===matchId&&state?.userId===userId?state:null;
+ return {data:current?.data??null,error:current?.error||'',settled:Boolean(current),setData:data=>setState({id:matchId,userId,data,error:''})};
 }
 const dateText=value=>value?new Date(value).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}):'';
 function Trophy(){return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3h8v6a4 4 0 0 1-8 0V3ZM8 5H4v2a5 5 0 0 0 5 5M16 5h4v2a5 5 0 0 1-5 5M12 13v6M8 21h8M9 19h6"/></svg>}
@@ -134,8 +143,7 @@ export function MvpVote({match,session}){
  {message&&<p role="status">{message}</p>}
  </section>;
 }
-export function MvpResult({match,session,active,onVote}){
- const {data,error}=useMvp(match?.id,session,active);
+export function MvpResult({match,session,data,error,onVote}){
  if(!data?.visible)return error?<p className="epp-result-message">Maçın oyuncusu bilgisi alınamadı.</p>:null;
  return <section className="epp-mvp-card epp-mvp-result"><h3><Trophy/> {data.closed&&data.winners.length>1?'Maçın Oyuncuları':'Maçın Oyuncusu'}</h3>
  {data.closed?(data.winners.length?<Winners key={match?.id+':'+session?.user?.id} data={data} session={session} match={match} celebrate/>:<p>Oylama tamamlandı; oy kullanılmadı.</p>):<><VoteStatus data={data}/><p>Sonuç, oylama tamamlandığında açıklanacak.</p>{data.can_vote&&onVote&&<button type="button" onClick={onVote}>Oyunu kullan</button>}</>}

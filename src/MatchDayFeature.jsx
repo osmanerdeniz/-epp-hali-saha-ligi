@@ -2,7 +2,7 @@ import {useBrand} from './Brand';
 import React,{useEffect,useState} from 'react';
 import {supabase} from './supabase';
 import MatchPromo,{Crest} from './MatchPromo';
-import { MvpResult } from './MatchMvp';
+import { MvpResult, useMvp } from './MatchMvp';
 import MatchPerformanceBoard from './MatchPerformanceBoard';
 
 function checked(r){if(r.error)throw r.error;return r.data;}
@@ -13,12 +13,14 @@ function useLiveMatchData(match,session,active,resultMode,pollId){
  const [state,setState]=useState(null);
  const id=match?.id;
  useEffect(()=>{
-  let alive=true,running=false;
+  let alive=true,running=false,controller;
   setState(null);
   if(!id||!session?.user?.id||!active)return;
   async function load(){
    if(running)return;
    running=true;
+   controller=new AbortController();
+   const deadline=setTimeout(()=>controller?.abort(),10000);
    try{
     const requests=[
      supabase.from('match_players').select('player_id,team,attendance_status').eq('match_id',id),
@@ -30,22 +32,22 @@ function useLiveMatchData(match,session,active,resultMode,pollId){
       ...(pollId?[supabase.from('weekly_poll_responses').select('player_id').eq('poll_id',pollId).eq('response','accepted')]:[])
      ])
     ];
-    const [members,extra,third]=(await Promise.all(requests)).map(checked);
+    const [members,extra,third]=(await Promise.all(requests.map(request=>request.abortSignal(controller.signal)))).map(checked);
     let names={};
     if(resultMode){
      const ids=[...new Set([...(members||[]),...(extra||[]),...(third||[])].map(r=>r.player_id))];
-     const people=ids.length?checked(await supabase.from('players').select('id,first_name,last_name').in('id',ids)):[];
+     const people=ids.length?checked(await supabase.from('players').select('id,first_name,last_name').in('id',ids).abortSignal(controller.signal)):[];
      names=Object.fromEntries((people||[]).map(p=>[p.id,[p.first_name,p.last_name].filter(Boolean).join(' ')]));
     }
     if(alive)setState({id,members:members||[],extra,third,names});
-   }catch(error){if(alive)setState(previous=>previous?.id===id&&!previous.error?previous:{id,error:error.message});}
-   finally{running=false;}
+   }catch(error){if(alive)setState(previous=>previous?.id===id&&!previous.error?previous:{id,error:error?.message||'Maç bilgileri alınamadı.'});}
+   finally{clearTimeout(deadline);running=false;controller=null;}
   }
   void load();
   const timer=setInterval(()=>{if(!document.hidden)void load();},15000);
   const onFocus=()=>{if(!document.hidden)void load();};
   document.addEventListener('visibilitychange',onFocus);
-  return()=>{alive=false;clearInterval(timer);document.removeEventListener('visibilitychange',onFocus);};
+  return()=>{alive=false;clearInterval(timer);controller?.abort();document.removeEventListener('visibilitychange',onFocus);};
  },[id,session?.user?.id,active,resultMode,pollId]);
  return state?.id===id?state:null;
 }
@@ -83,7 +85,7 @@ function MatchResult({match,data,session,onDetails}){
   <div className="epp-promo-controls"><button type="button" onClick={onDetails}>Maç detayları</button></div>
  </section>;
 }
-export default function MatchDayFeature({matches,polls,session,active,pausePromo=false,onDetails,onVote}){
+export default function MatchDayFeature({matches,polls,session,active,pausePromo=false,onDetails,onVote,children}){
   const {brand}=useBrand();
  const today=dateString(), week=weekStart(today);
  const last=[...matches].filter(m=>m.status==='completed'&&m.score_a!=null&&m.score_b!=null).sort((a,b)=>matchKey(b).localeCompare(matchKey(a)))[0];
@@ -91,18 +93,22 @@ export default function MatchDayFeature({matches,polls,session,active,pausePromo
  const poll=polls.find(p=>p.match_id===next?.id);
  const roster=useLiveMatchData(next,session,active,false,poll?.id);
  const result=useLiveMatchData(last,session,active,true);
+ const mvp=useMvp(last?.id,session,active);
+ // Do not reveal lower cards until the presence and contents of Match Day and MVP are known.
+ const waiting=Boolean((last&&(!result||!mvp.settled))||(next&&!roster));
+ if(waiting)return <section className="panel" role="status" aria-busy="true"><p>Maç bilgileri hazırlanıyor…</p></section>;
  const a=roster?.members?.filter(m=>m.team==='A')||[],b=roster?.members?.filter(m=>m.team==='B')||[];
  const accepted=roster?.third||[];
  const ids=new Set([ ...a,...b].map(m=>m.player_id));
  const fullTeams=a.length>=7&&b.length>=7&&a.length===b.length;
  const validPoll=!poll||(['open','closed'].includes(poll.status)&&Date.parse(poll.opens_at)<=Date.now()&&accepted.length===ids.size&&accepted.every(r=>ids.has(r.player_id)));
  const ready=Boolean(next&&roster&&!roster.error&&fullTeams&&validPoll);
- const lastResult=last&&<React.Fragment key={last.id}><MatchResult match={last} data={result} session={session} onDetails={onDetails}/><MvpResult match={last} session={session} active={active} onVote={onVote}/></React.Fragment>;
+ const lastResult=last&&<React.Fragment key={last.id}><MatchResult match={last} data={result} session={session} onDetails={onDetails}/><MvpResult match={last} session={session} data={mvp.data} error={mvp.error} onVote={onVote}/></React.Fragment>;
  if(ready){
   const signature=[...a,...b].map(m=>m.player_id+':'+m.team).sort().join('|')+JSON.stringify(roster.extra||null);
-  return <><MatchPromo key={next.id+':'+session.user.id+':'+signature} match={next} session={session} active={active&&!pausePromo} onDetails={onDetails}/>{lastResult}</>;
+  return <><MatchPromo key={next.id+':'+session.user.id+':'+signature} match={next} session={session} active={active&&!pausePromo} onDetails={onDetails}/>{lastResult}{children}</>;
  }
- if(last)return lastResult;
- if(next)return <section className="epp-match-promo"><div className="epp-promo-top"><span><img src={brand.logoUrl} alt=""/> {brand.mark} MATCHDAY</span><span>YENİ MAÇ</span></div><div className="epp-result-message">Yeni maç tanıtımı, kadrolar hazır olduğunda yayımlanacak.</div></section>;
- return null;
+ if(last)return <>{lastResult}{children}</>;
+ if(next)return <><section className="epp-match-promo"><div className="epp-promo-top"><span><img src={brand.logoUrl} alt=""/> {brand.mark} MATCHDAY</span><span>YENİ MAÇ</span></div><div className="epp-result-message">Yeni maç tanıtımı, kadrolar hazır olduğunda yayımlanacak.</div></section>{children}</>;
+ return <>{children}</>;
 }
