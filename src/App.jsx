@@ -47,7 +47,7 @@ const Ratings = lazy(loadRatings);
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.47';
+const APP_VERSION = '2.48';
 
 // Warm code only, never mount hidden pages or start their data subscriptions.
 const pageLoaders = {

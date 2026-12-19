@@ -1,14 +1,20 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {supabase} from './supabase';
+import {supabase,readViewSnapshot,writeViewSnapshot,viewSnapshotGeneration} from './supabase';
 import {Portrait} from './RankingPodium';
 
-export function useMvp(matchId,session,active=true){
+export function useMvp(matchId,session,active=true,homeDisplay=false){
  const userId=session?.user?.id;
- const [state,setState]=useState(null);
+ const cacheKey='home-final-mvp:'+matchId;
+ const cachedState=()=>{
+  const data=homeDisplay&&matchId?readViewSnapshot(userId,cacheKey):null;
+  return data?{id:matchId,userId,data,error:''}:null;
+ };
+ const [state,setState]=useState(cachedState);
  useEffect(()=>{
   let live=true,pending=false,controller;
-  setState(null);
+  setState(cachedState());
   if(!matchId||!userId||!active)return;
+  const generation=viewSnapshotGeneration();
   async function load(){
    if(pending)return;
    pending=true;
@@ -17,7 +23,17 @@ export function useMvp(matchId,session,active=true){
    try{
     const {data,error}=await supabase.rpc('get_match_mvp',{p_match_id:matchId}).abortSignal(controller.signal);
     if(error)throw error;
-    if(live)setState({id:matchId,userId,data,error:''});
+    if(live){
+     setState({id:matchId,userId,data,error:''});
+     // Only finalized read-only winner display is cached. Eligibility,
+     // open votes and interactive reaction state always come from the server.
+     if(homeDisplay){
+      const finalResult=data?.visible&&data?.closed&&Array.isArray(data.winners)?{
+       visible:true,closed:true,winners:data.winners.map(({player_id,name,team,votes})=>({player_id,name,team,votes}))
+      }:null;
+      writeViewSnapshot(userId,cacheKey,finalResult,generation);
+     }
+    }
    }catch(e){
     if(live)setState(previous=>({id:matchId,userId,data:previous?.id===matchId&&previous.userId===userId?previous.data:null,error:e?.message||'Maçın oyuncusu bilgisi alınamadı.'}));
    }finally{clearTimeout(deadline);pending=false;controller=null;}
@@ -25,7 +41,7 @@ export function useMvp(matchId,session,active=true){
   void load();
   const timer=setInterval(()=>{if(!document.hidden)void load();},15000);
   return()=>{live=false;clearInterval(timer);controller?.abort();};
- },[matchId,userId,active]);
+ },[matchId,userId,active,homeDisplay]);
  const current=state?.id===matchId&&state?.userId===userId?state:null;
  return {data:current?.data??null,error:current?.error||'',settled:Boolean(current),setData:data=>setState({id:matchId,userId,data,error:''})};
 }
@@ -143,9 +159,16 @@ export function MvpVote({match,session}){
  {message&&<p role="status">{message}</p>}
  </section>;
 }
-export function MvpResult({match,session,data,error,onVote}){
- if(!data?.visible)return error?<p className="epp-result-message">Maçın oyuncusu bilgisi alınamadı.</p>:null;
- return <section className="epp-mvp-card epp-mvp-result"><h3><Trophy/> {data.closed&&data.winners.length>1?'Maçın Oyuncuları':'Maçın Oyuncusu'}</h3>
- {data.closed?(data.winners.length?<Winners key={match?.id+':'+session?.user?.id} data={data} session={session} match={match} celebrate/>:<p>Oylama tamamlandı; oy kullanılmadı.</p>):<><VoteStatus data={data}/><p>Sonuç, oylama tamamlandığında açıklanacak.</p>{data.can_vote&&onVote&&<button type="button" onClick={onVote}>Oyunu kullan</button>}</>}
+export function MvpResult({match,session,data,error,settled,onVote}){
+ const pending=!settled;
+ return <section className="epp-mvp-card epp-mvp-result" aria-busy={pending}>
+  <h3><Trophy/> {data?.visible&&data.closed&&data.winners.length>1?'Maçın Oyuncuları':'Maçın Oyuncusu'}</h3>
+  <div className="epp-mvp-result-body">
+   {pending?<div className="epp-mvp-winner epp-mvp-loading" role="status">
+    <div className="epp-mvp-photo epp-mvp-loading-avatar" aria-hidden="true"/>
+    <div className="epp-mvp-winner-main"><span className="epp-mvp-loading-line" aria-hidden="true"/><small>Sonuç yükleniyor…</small><span className="epp-mvp-loading-line is-short" aria-hidden="true"/></div>
+   </div>:!data?.visible?<p className="epp-mvp-empty-state" role={error?'status':undefined}>{error?'Maçın oyuncusu bilgisi alınamadı.':'Bu maç için henüz gösterilecek bir sonuç yok.'}</p>:
+    data.closed?(data.winners.length?<Winners key={match?.id+':'+session?.user?.id} data={data} session={session} match={match} celebrate/>:<p>Oylama tamamlandı; oy kullanılmadı.</p>):<><VoteStatus data={data}/><p>Sonuç, oylama tamamlandığında açıklanacak.</p>{data.can_vote&&onVote&&<button type="button" onClick={onVote}>Oyunu kullan</button>}</>}
+  </div>
  </section>;
 }
