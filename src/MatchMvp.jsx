@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {supabase} from './supabase';
 import {Portrait} from './RankingPodium';
 
@@ -31,8 +31,84 @@ function WinnerCelebration(){
   {Array.from({length:10},(_,i)=><i key={i} style={{'--i':i,'--x':(i%2===0?1:-1)*(18+Math.floor(i/2)*13)+'px','--y':(-12-(i%3)*12)+'px','--confetti-color':['#ffe49a','#e2ab42','#fff7d3','#a3edaa'][i%4]}}>{i%3===0?'✦':'▰'}</i>)}
  </span>;
 }
+const reactionOptions=[
+ {key:'clap',emoji:'👏',label:'Tebrikler'},
+ {key:'fire',emoji:'🔥',label:'Müthiş performans'},
+ {key:'star',emoji:'⭐',label:'Yıldız'},
+ {key:'trophy',emoji:'🏆',label:'Şampiyon'},
+ {key:'strong',emoji:'💪',label:'Helal olsun'}
+];
+
+function useMvpReactions(matchId,userId){
+ const [snapshot,setSnapshot]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const requestId=useRef(0),busyRef=useRef(false),refreshRef=useRef(null);
+ useEffect(()=>{
+  let live=true,reading=false;
+  ++requestId.current;
+  busyRef.current=false;setBusy(false);setSnapshot(null);setError('');
+  if(!matchId||!userId)return;
+  async function load(){
+   if(!live||reading||busyRef.current)return;
+   reading=true;const request=++requestId.current;
+   try{
+    const {data,error}=await supabase.rpc('get_match_mvp_reactions',{p_match_id:matchId});
+    if(error)throw error;
+    if(live&&request===requestId.current){setSnapshot(data);setError('');}
+   }catch{
+    if(live&&request===requestId.current)setError('Tebrikler alınamadı. Tekrar dene.');
+   }finally{reading=false;}
+  }
+  refreshRef.current=load;void load();
+  const timer=setInterval(()=>{if(!document.hidden)void load();},15000);
+  const onVisible=()=>{if(!document.hidden)void load();};
+  document.addEventListener('visibilitychange',onVisible);
+  return()=>{live=false;++requestId.current;refreshRef.current=null;clearInterval(timer);document.removeEventListener('visibilitychange',onVisible);};
+ },[matchId,userId]);
+ async function choose(winnerId,key){
+  if(busyRef.current||!snapshot?.visible||!snapshot?.can_react)return;
+  const winner=snapshot.winners.find(w=>w.player_id===winnerId);
+  if(!winner)return;
+  const reaction=winner.own_reaction===key?null:key;
+  const request=++requestId.current;
+  busyRef.current=true;setBusy(true);setError('');
+  try{
+   const {data,error}=await supabase.rpc('set_match_mvp_reaction',{p_match_id:matchId,p_winner_id:winnerId,p_reaction:reaction});
+   if(error)throw error;
+   if(request===requestId.current)setSnapshot(data);
+  }catch{
+   if(request===requestId.current)setError('Tebrik kaydedilemedi. Tekrar dene.');
+  }finally{
+   if(request===requestId.current){busyRef.current=false;setBusy(false);}
+  }
+ }
+ return {snapshot,busy,error,choose,retry:()=>refreshRef.current?.()};
+}
+
+function WinnerReactions({winner,reactions}){
+ const {snapshot,busy,error,choose,retry}=reactions;
+ const result=snapshot?.winners?.find(w=>w.player_id===winner.player_id);
+ const enabled=Boolean(snapshot?.can_react&&result&&!busy);
+ return <div className="epp-mvp-vote-line">
+  <b className="epp-mvp-vote-count">{winner.votes} oy</b>
+  <div className="epp-mvp-reactions" role="group" aria-label={winner.name+' için tebrikler'} aria-busy={busy}>
+   {reactionOptions.map(({key,emoji,label})=>{
+    const selected=result?.own_reaction===key;
+    const count=result?Number(result.counts?.[key]||0):null;
+    return <button key={key} type="button" className={'epp-mvp-reaction'+(selected?' is-selected':'')}
+     aria-pressed={selected} disabled={!enabled}
+     aria-label={label+(count==null?'':': '+count)+(selected?' — kaldır':'')}
+     title={label+(selected?' · kaldır':'')} onClick={()=>choose(winner.player_id,key)}>
+     <span className="epp-mvp-reaction-emoji" aria-hidden="true">{emoji}</span><span className="epp-mvp-reaction-count" aria-hidden="true">{count??'–'}</span>
+    </button>;
+   })}
+   {error&&<button type="button" className="epp-mvp-reaction epp-mvp-retry" title={error} aria-label={error} onClick={retry}>↻</button>}
+  </div>
+  <span className="epp-mvp-reaction-status" role="status">{error|| (busy?'Tebrik kaydediliyor.':'')}</span>
+ </div>;
+}
 function Winners({data,session,match,celebrate=false}){
- return <div className="epp-mvp-winners">{data.winners.map(p=><div className={'epp-mvp-winner'+(celebrate?' is-celebrated':'')} key={p.player_id}><div className="epp-mvp-photo"><Portrait playerId={p.player_id} userId={session?.user?.id} name={p.name}/></div><div><div className="epp-mvp-name"><strong>{p.name}</strong>{celebrate&&<WinnerCelebration/>}</div><small>{p.team==='A'?match?.team_a_name:match?.team_b_name}</small><b>{p.votes} oy</b></div></div>)}</div>;
+ const reactions=useMvpReactions(match?.id,session?.user?.id);
+ return <div className="epp-mvp-winners">{data.winners.map(p=><div className={'epp-mvp-winner'+(celebrate?' is-celebrated':'')} key={p.player_id}><div className="epp-mvp-photo"><Portrait playerId={p.player_id} userId={session?.user?.id} name={p.name}/></div><div className="epp-mvp-winner-main"><div className="epp-mvp-name"><strong>{p.name}</strong>{celebrate&&<WinnerCelebration/>}</div><small>{p.team==='A'?match?.team_a_name:match?.team_b_name}</small><WinnerReactions winner={p} reactions={reactions}/></div></div>)}</div>;
 }
 export function MvpVote({match,session}){
  const {data,error,setData}=useMvp(match?.id,session);
@@ -50,7 +126,7 @@ export function MvpVote({match,session}){
  if(!data)return <p>Maçın oyuncusu oylaması yükleniyor…</p>;
  if(!data.visible)return null;
  return <section className="epp-mvp-card"><h3><Trophy/> Maçın Oyuncusu</h3><VoteStatus data={data}/>
- {data.closed?(data.winners.length?<Winners data={data} session={session} match={match}/>:<p>Oylama tamamlandı; oy kullanılmadı.</p>):
+ {data.closed?(data.winners.length?<Winners key={match?.id+':'+session?.user?.id} data={data} session={session} match={match}/>:<p>Oylama tamamlandı; oy kullanılmadı.</p>):
  data.own_vote?<p className="notice">Oyun kaydedildi.{ownName?' '+ownName:''}</p>:
  data.can_vote?<><p>Maçta en iyi performans gösteren oyuncuyu seç. Yalnızca bir oy kullanabilirsin.</p>
  <div className="epp-mvp-choice"><label>Oyuncu seçimi<select value={choice} onChange={e=>setChoice(e.target.value)} disabled={busy}><option value="">Oyuncu seç</option>{data.candidates.map(c=><option key={c.player_id} value={c.player_id}>{c.name} · {c.team==='A'?match.team_a_name:match.team_b_name}</option>)}</select></label>{selected&&<div className="epp-mvp-photo"><Portrait key={choice} playerId={choice} userId={session?.user?.id} name={selected.name}/></div>}</div>
@@ -62,6 +138,6 @@ export function MvpResult({match,session,active,onVote}){
  const {data,error}=useMvp(match?.id,session,active);
  if(!data?.visible)return error?<p className="epp-result-message">Maçın oyuncusu bilgisi alınamadı.</p>:null;
  return <section className="epp-mvp-card epp-mvp-result"><h3><Trophy/> {data.closed&&data.winners.length>1?'Maçın Oyuncuları':'Maçın Oyuncusu'}</h3>
- {data.closed?(data.winners.length?<Winners data={data} session={session} match={match} celebrate/>:<p>Oylama tamamlandı; oy kullanılmadı.</p>):<><VoteStatus data={data}/><p>Sonuç, oylama tamamlandığında açıklanacak.</p>{data.can_vote&&onVote&&<button type="button" onClick={onVote}>Oyunu kullan</button>}</>}
+ {data.closed?(data.winners.length?<Winners key={match?.id+':'+session?.user?.id} data={data} session={session} match={match} celebrate/>:<p>Oylama tamamlandı; oy kullanılmadı.</p>):<><VoteStatus data={data}/><p>Sonuç, oylama tamamlandığında açıklanacak.</p>{data.can_vote&&onVote&&<button type="button" onClick={onVote}>Oyunu kullan</button>}</>}
  </section>;
 }
