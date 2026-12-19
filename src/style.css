@@ -1979,3 +1979,23 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-mvp-loading-line{display:block;width:72%;height:12px;border-radius:4px;background:#b6c6dc20;margin:0 0 7px}
 .epp-mvp-loading-line.is-short{width:48%;height:9px;margin:7px 0 0}
 @media(max-width:520px){.epp-mvp-result .epp-mvp-result-body{--mvp-min-row:94px}}
+
+
+/* V2.49 — self-service profile preferences in Hesabım. */
+.epp-account-profile{min-width:0}
+.stadium-subpage main .epp-account-profile>h2{font-size:20px;margin:0 0 5px}
+.epp-account-photo-copy{font-size:15px;min-width:0;overflow-wrap:anywhere;margin-bottom:8px}
+.epp-account-photo .epp-photo{display:grid;grid-template-columns:clamp(86px,24vw,116px) minmax(0,1fr);gap:6px 12px;align-items:center}
+.epp-account-photo .epp-portrait{grid-row:1/span 2;border:1px solid #d5b66a;border-radius:12px;align-self:start}
+.epp-account-photo .epp-photo-tools{grid-column:2;align-self:end;justify-content:flex-start;gap:6px;padding:0}
+.epp-account-photo .epp-photo-tools button{font-size:12px;min-height:40px;padding:6px 9px;white-space:normal}
+.epp-account-photo .epp-photo>small{grid-column:2;font-size:12px;align-self:start;overflow-wrap:anywhere}
+.epp-account-profile .epp-account-photo-note{font-size:12px;line-height:1.35;margin:8px 0 10px}
+.epp-account-profile .epp-account-preference-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:8px}
+.epp-account-profile .epp-preferred-panel{min-width:0;margin:0}
+.epp-account-profile .epp-preferred-panel form{flex-wrap:wrap}
+.epp-account-profile .epp-preferred-panel select{min-height:42px}
+.epp-account-profile .epp-preferred-panel button{min-height:42px}
+.epp-account-profile .epp-preferred-panel .notice{font-size:12px;padding:8px;margin:6px 0 0}
+.epp-card-profile-preferences{display:flex;justify-content:center;flex-wrap:wrap;gap:0 10px;margin:3px 0}
+@media(max-width:520px){.epp-account-profile .epp-account-preference-grid{grid-template-columns:1fr}.epp-account-profile .epp-preferred-panel form label{min-width:100px}.epp-account-profile .epp-preferred-panel button{white-space:normal;max-width:55%}}

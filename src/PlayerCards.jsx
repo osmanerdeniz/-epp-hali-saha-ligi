@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 import SkillStars from './SkillStars';
 import PlayerPhoto from './PlayerPhoto';
-import { preferredPositionLabels } from './PreferredPosition';
+import { preferredPositionLabels, preferredFootLabels } from './PreferredPosition';
 import { skillCategories } from './skillCategories';
 
 const score = value => value == null ? '—' : (Number(value) * 10).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -107,7 +107,7 @@ function MiniPhoto({ playerId, userId, revision }) {
   </span>;
 }
 
-export default function PlayerCards({ data, players, preferences = [], jerseys, periodId, periodName, session, isAdmin }) {
+export default function PlayerCards({ data, players, preferences = [], feet = [], jerseys, periodId, periodName, session, isAdmin }) {
   const {brand}=useBrand();
   const [selectedPlayer, setSelectedPlayer] = useState(null);
   const [comparisonOpen, setComparisonOpen] = useState(false);
@@ -143,6 +143,7 @@ export default function PlayerCards({ data, players, preferences = [], jerseys, 
       overall: ready ? (progress?.current_scores?.overall ?? progress?.initial_scores?.overall ?? skill?.average_rating) : null,
       positions: ready ? getPositions(current, preferredCode) : [],
       preferred: preferredPositionLabels[preferredCode] || '—',
+      foot: preferredFootLabels[feet.find(p => p.player_id === id)?.foot] || 'Belirtilmedi',
       stats: find(data.stats, id)
     };
   }
@@ -154,6 +155,7 @@ export default function PlayerCards({ data, players, preferences = [], jerseys, 
     ['Başlangıç yeteneği', v => v.initialOverall, score],
     ...miniPositions.map(([code,,label]) => [label + ' gücü', v => v.positions.find(p => p.code === code)?.fit, score]),
     ['Beyan edilen mevki', v => v.preferred, v => v],
+    ['Kullanılan ayak', v => v.foot, v => v],
     ['Önerilen mevki', v => v.positions[0]?.name || '—', v => v],
     ...skillCategories.map(({key,label}) => [label, v => v.ready ? v.current?.[key] : null, score]),
     ...[['matches_played','Oynanan maç'],['goals','Gol'],['assists','Asist']].map(([key,label]) => [label, v => v.stats?.[key] ?? (periodId ? 0 : null), v => v ?? '—'])
@@ -207,6 +209,7 @@ export default function PlayerCards({ data, players, preferences = [], jerseys, 
       const positionScores = skill?.is_ready ? getPositions(current, preferredCode) : [];
       const primary = positionScores[0];
       const preferred = preferredPositionLabels[preferredCode];
+      const foot = preferredFootLabels[feet.find(p=>p.player_id===player.id)?.foot];
       const primaryName = primary?.code === 'FV' ? 'Hücum' : primary?.name;
       const fullName = player.first_name + ' ' + player.last_name;
       const expanded = selectedPlayer === player.id;
@@ -244,11 +247,11 @@ export default function PlayerCards({ data, players, preferences = [], jerseys, 
             </dl>
             <b>#{jerseys.find(j => j.player_id === player.id)?.jersey_number ?? '—'}</b>
           </div>
-          <PlayerPhoto player={player} session={session} isAdmin={isAdmin}/>
+          <PlayerPhoto player={player} session={session} isAdmin={isAdmin} editable={isAdmin}/>
           <img className="epp-emblem" src={brand.logoUrl} alt={brand.mark} />
         </div>
         <h4 className="epp-name-banner">{player.first_name} {player.last_name}</h4>
-        <small className="epp-preferred-position">Beyan edilen mevki: <strong>{preferred || "Belirtilmedi"}</strong></small>
+        <div className="epp-card-profile-preferences"><small className="epp-preferred-position">Beyan edilen mevki: <strong>{preferred || "Belirtilmedi"}</strong></small><small className="epp-preferred-position">Kullanılan ayak: <strong>{foot || "Belirtilmedi"}</strong></small></div>
         <div className="epp-overall-compare">
           <div><small>Güncel</small><b>{skill?.is_ready ? score(currentOverall) : '—'}</b></div>
           <div><small>Başlangıç</small><b>{skill?.is_ready ? score(initialOverall) : '—'}</b><SkillStars group={skill?.is_ready ? skill.rating_group : null}/></div>

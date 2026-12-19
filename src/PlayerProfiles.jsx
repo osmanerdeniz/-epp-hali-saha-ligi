@@ -1,10 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { supabase, readViewSnapshot, writeViewSnapshot, viewSnapshotGeneration, clearViewSnapshots } from './supabase';
+import { supabase, readViewSnapshot, writeViewSnapshot, viewSnapshotGeneration } from './supabase';
 import PlayerCards from './PlayerCards';
-import PreferredPosition from './PreferredPosition';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
-const CACHE_KEY = 'profile-page-v2';
+const CACHE_KEY = 'profile-page-v3';
 const inFlight = new Map();
 
 function checked(result) {
@@ -36,10 +35,11 @@ function loadProfileSnapshot(userId, isAdmin, seasonHint) {
     // The home screen already knows the likely season; use it to overlap the
     // dependent requests, but validate it against the actual season list.
     const hinted = seasonHint ? loadSeasonData(seasonHint).then(value => ({ value }), error => ({ error })) : null;
-    const [list, seasons, positions, skills, categories, league] = (await Promise.all([
+    const [list, seasons, positions, feet, skills, categories, league] = (await Promise.all([
       supabase.from('players').select('id,first_name,last_name,is_active,is_guest,auth_user_id').is('rented_keeper_slot', null).eq('league_id', LEAGUE_ID).order('first_name').order('last_name'),
       supabase.from('league_periods').select('id,name,status').eq('league_id', LEAGUE_ID).order('created_at'),
       supabase.from('player_preferred_positions').select('player_id,position'),
+      supabase.from('player_preferred_feet').select('player_id,foot'),
       supabase.rpc('get_initial_rating_groups', { p_league_id: LEAGUE_ID }),
       supabase.rpc('get_card_category_averages_v2', { p_league_id: LEAGUE_ID }),
       supabase.from('leagues').select('minimum_rating_votes').eq('id', LEAGUE_ID).single()
@@ -54,7 +54,7 @@ function loadProfileSnapshot(userId, isAdmin, seasonHint) {
       season = await loadSeasonData(periodId);
     }
     const snapshot = {
-      list: list || [], seasons: seasons || [], positions: positions || [], periodId,
+      list: list || [], seasons: seasons || [], positions: positions || [], feet: feet || [], periodId,
       jerseys: season.jerseys,
       data: { skills: skills || [], categories: categories || [], minimum: league.minimum_rating_votes, stats: season.stats, progress: season.progress }
     };
@@ -123,19 +123,8 @@ export default function PlayerProfiles({ session, isAdmin = false, seasonHint })
     {error && <button type="button" onClick={() => setRetry(v => v + 1)}>Tekrar dene</button>}
   </section>;
 
-  const {list: players, positions: preferences, seasons: periods, periodId, jerseys, data} = snapshot;
-  const ownPlayer = players.find(player => player.auth_user_id === userId && player.is_active && !player.is_guest);
+  const {list: players, positions: preferences, feet, seasons: periods, periodId, jerseys, data} = snapshot;
   return <>
-    {ownPlayer && <PreferredPosition key={ownPlayer.id} playerId={ownPlayer.id}
-      disabled={!fresh || seasonBusy}
-      value={preferences.find(p => p.player_id === ownPlayer.id)?.position || ''}
-      onSaved={position => {
-        clearViewSnapshots();
-        setSnapshot(previous => ({
-          ...previous,
-          positions: [...previous.positions.filter(p => p.player_id !== ownPlayer.id), ...(position ? [{player_id: ownPlayer.id, position}] : [])]
-        }));
-      }} />}
     <section className="panel epp-profile-season" aria-busy={seasonBusy}>
       <label>Sezon
         <select value={periodId} disabled={!fresh || seasonBusy} onChange={e => void changeSeason(e.target.value)}>
@@ -145,7 +134,7 @@ export default function PlayerProfiles({ session, isAdmin = false, seasonHint })
       </label>
     </section>
     {error && <section className="panel" role="alert"><p>{error}</p><button type="button" onClick={() => setRetry(v => v + 1)}>Tekrar dene</button></section>}
-    <PlayerCards key={periodId} data={data} players={players} preferences={preferences} jerseys={jerseys}
+    <PlayerCards key={periodId} data={data} players={players} preferences={preferences} feet={feet} jerseys={jerseys}
       periodId={periodId} periodName={periods.find(p => p.id === periodId)?.name} session={session} isAdmin={isAdmin} />
   </>;
 }

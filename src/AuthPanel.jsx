@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { supabase } from './supabase';
+import AccountProfile from './AccountProfile';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
@@ -50,7 +51,8 @@ export default function AuthPanel({
   session,
   onSignOut,
   onProfileChanged,
-  showAdminTools = true
+  showAdminTools = true,
+  profilePlayer = null
 }) {
   const [mode, setMode] = useState(getInitialMode);
   const [email, setEmail] = useState('');
@@ -711,6 +713,8 @@ export default function AuthPanel({
 
   if (session?.user) {
     return (
+      <>
+      {!showAdminTools&&profilePlayer?.is_active&&!profilePlayer.is_guest&&<AccountProfile key={session.user.id+':'+profilePlayer.id} player={profilePlayer} session={session}/>}
       <section className="panel">
         <h2>Hesap bilgilerim</h2>
 
@@ -936,6 +940,7 @@ export default function AuthPanel({
           </button>
         </div>
       </section>
+      </>
     );
   }
 

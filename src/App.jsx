@@ -47,7 +47,7 @@ const Ratings = lazy(loadRatings);
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.48';
+const APP_VERSION = '2.49';
 
 // Warm code only, never mount hidden pages or start their data subscriptions.
 const pageLoaders = {
@@ -442,7 +442,7 @@ export default function App() {
         supabase
           .from('players')
           .select(
-            'id, first_name, last_name, is_active, is_guest'
+            'id, first_name, last_name, is_active, is_guest, auth_user_id'
           )
           .eq('league_id', LEAGUE_ID)
           .eq('auth_user_id', userId)
@@ -1071,6 +1071,7 @@ export default function App() {
           onSignOut={signOut}
           onProfileChanged={refreshAccount}
           showAdminTools={false}
+          profilePlayer={account.isMember&&!accountLoading&&!authLoading?account.player:null}
         />
         {session && account.isMember && !accountLoading && <><PushSettings key={session.user.id} session={session} leagueId={LEAGUE_ID}/><NotificationPreferences key={'pref-'+session.user.id} session={session} leagueId={LEAGUE_ID}/></>}
         {session && account.isBrandOwner && !accountLoading && <section className="panel"><h3>Kurucu ayarları</h3><button type="button" className="primary" onClick={()=>navigate('Marka Ayarları')}>Marka Ayarları</button></section>}

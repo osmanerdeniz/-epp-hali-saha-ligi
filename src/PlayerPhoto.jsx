@@ -10,7 +10,7 @@ function drawCrop(canvas,img,zoom,x,y){
  ctx.fillStyle='#10291f';ctx.fillRect(0,0,WIDTH,HEIGHT);
  ctx.drawImage(img,(WIDTH-w)*(x/100),(HEIGHT-h)*(y/100),w,h);
 }
-export default function PlayerPhoto({player,session,isAdmin}){
+export default function PlayerPhoto({player,session,isAdmin,editable=true}){
  const [url,setUrl]=useState('');
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState('');
@@ -23,7 +23,7 @@ export default function PlayerPhoto({player,session,isAdmin}){
  const dialogRef=useRef(null);
  const inputRef=useRef(null);
  const path=player.id+'.jpg';
- const allowed=Boolean(session?.user?.id&&(isAdmin||(player.auth_user_id===session.user.id&&player.is_active&&!player.is_guest)));
+ const allowed=Boolean(editable&&session?.user?.id&&(isAdmin||(player.auth_user_id===session.user.id&&player.is_active&&!player.is_guest)));
  useEffect(()=>{
    let active=true,objectUrl;
    setUrl('');
