@@ -74,7 +74,7 @@ export default function HomePollPrompt({poll,match,playerId,userId,active,onResp
   if(!show){if(element.open&&!busyRef.current)element.close();return;}
   const tryOpen=()=>{
    if(document.hidden||element.open||!element.isConnected)return;
-   if(document.querySelector('dialog[open]')||window.history.state?.eppPage?.modal)return;
+   if(document.querySelector('dialog[open],.epp-page-viewport.epp-is-sliding')||window.history.state?.eppPage?.modal)return;
    try{element.showModal();}catch{}
   };
   const initial=setTimeout(tryOpen,800);

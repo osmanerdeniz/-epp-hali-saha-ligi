@@ -1999,3 +1999,17 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-account-profile .epp-preferred-panel .notice{font-size:12px;padding:8px;margin:6px 0 0}
 .epp-card-profile-preferences{display:flex;justify-content:center;flex-wrap:wrap;gap:0 10px;margin:3px 0}
 @media(max-width:520px){.epp-account-profile .epp-account-preference-grid{grid-template-columns:1fr}.epp-account-profile .epp-preferred-panel form label{min-width:100px}.epp-account-profile .epp-preferred-panel button{white-space:normal;max-width:55%}}
+
+/* V2.50 — native vertical gestures and quicker horizontal page changes. */
+@media(pointer:coarse),(hover:none){
+ .epp-page-viewport{touch-action:pan-y pinch-zoom}
+ .epp-page-viewport :is(.table-wrap,.rating-picker-menu,.jersey-number-grid,.epp-mvp-reactions,.epp-performance-scroll),
+ .epp-page-viewport :is(.table-wrap,.rating-picker-menu,.jersey-number-grid,.epp-mvp-reactions,.epp-performance-scroll) :is(button,a,select){touch-action:pan-x pan-y pinch-zoom}
+}
+.epp-page-viewport.epp-is-settling .epp-page-pane{transition:transform 75ms cubic-bezier(.2,.75,.3,1)}
+@media(prefers-reduced-motion:reduce){.epp-page-viewport.epp-is-settling .epp-page-pane{transition:none}}
+
+/* V2.50: A single inert drag preview is reused without rendering the app. */
+.epp-page-pane.is-preview[hidden],.epp-light-preview .hero[hidden]{display:none!important}
+/* Pause the celebration's painting only while the user is dragging a page. */
+.epp-is-sliding .epp-mvp-celebration i,.epp-is-sliding .epp-mvp-winner.is-celebrated .epp-mvp-name strong{animation-play-state:paused}

@@ -87,6 +87,7 @@ export default function MatchPromo({match,session,active=true,onDetails}){
   const date=match.match_date?.split('-').reverse().join('.')||'Tarih açıklanacak';
   const time=[match.start_time?.slice(0,5),match.end_time?.slice(0,5)].filter(Boolean).join(' – ');
   const venue=match.venues?.name||'Saha açıklanacak';
+  const pageSwiping=()=>Boolean(document.querySelector('.epp-page-viewport.epp-is-sliding'));
   function paintTime(value){
     const next=Math.max(0,Math.min(duration,value));
     elapsedRef.current=next;
@@ -108,7 +109,7 @@ export default function MatchPromo({match,session,active=true,onDetails}){
     audioClock.current=false;playingRef.current=false;startRef.current=null;setPlaying(false);
   }
   async function play(){
-    if(!activeRef.current||document.hidden||startingRef.current||playingRef.current)return;
+    if(!activeRef.current||document.hidden||pageSwiping()||startingRef.current||playingRef.current)return;
     const audio=audioRef.current,attempt=++playAttempt.current;
     startingRef.current=true;setAudioStarting(true);setAudioNotice('');
     let synced=false;
@@ -128,14 +129,16 @@ export default function MatchPromo({match,session,active=true,onDetails}){
     }
     if(attempt!==playAttempt.current)return;
     startingRef.current=false;setAudioStarting(false);
-    if(!activeRef.current||document.hidden){audio?.pause();return;}
+    if(!activeRef.current||document.hidden||pageSwiping()){audio?.pause();return;}
     audioClock.current=synced;
     startRef.current=performance.now()-elapsedRef.current*1000;
     playingRef.current=true;setPlaying(true);
   }
   useEffect(()=>{
     const audio=audioRef.current;
-    return()=>{generation.current++;playAttempt.current++;loadingRef.current=false;startingRef.current=false;playingRef.current=false;audio?.pause();if(prepareFrame.current!==null)window.cancelAnimationFrame(prepareFrame.current);};
+    const onSwipe=()=>{if(playingRef.current||startingRef.current||prepareFrame.current!==null||loadingRef.current)pause();};
+    document.addEventListener('epp:page-swipe-start',onSwipe);
+    return()=>{document.removeEventListener('epp:page-swipe-start',onSwipe);generation.current++;playAttempt.current++;loadingRef.current=false;startingRef.current=false;playingRef.current=false;audio?.pause();if(prepareFrame.current!==null)window.cancelAnimationFrame(prepareFrame.current);};
   },[]);
   useEffect(()=>{if(!active)pause();},[active]);
   useEffect(()=>{
@@ -165,7 +168,7 @@ export default function MatchPromo({match,session,active=true,onDetails}){
     return()=>{if(frame!==null)window.cancelAnimationFrame(frame);document.removeEventListener('visibilitychange',visibility);};
   },[playing]);
   async function begin(){
-    if(!active||loadingRef.current||!session?.user?.id)return;
+    if(!active||pageSwiping()||loadingRef.current||!session?.user?.id)return;
     pause();setStarted(true);setError(false);paintTime(0);
     if(audioRef.current)try{audioRef.current.currentTime=0;}catch{}
     if(!data){
@@ -190,7 +193,7 @@ export default function MatchPromo({match,session,active=true,onDetails}){
       if(request!==generation.current)return;
     }
     // Give the prepared scene deck one paint before starting the playback clock.
-    if(activeRef.current&&!document.hidden){
+    if(activeRef.current&&!document.hidden&&!pageSwiping()){
       prepareFrame.current=window.requestAnimationFrame(()=>{
         prepareFrame.current=window.requestAnimationFrame(()=>{
           prepareFrame.current=null;play();

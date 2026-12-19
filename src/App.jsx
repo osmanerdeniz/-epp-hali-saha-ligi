@@ -47,7 +47,7 @@ const Ratings = lazy(loadRatings);
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.49';
+const APP_VERSION = '2.50';
 
 // Warm code only, never mount hidden pages or start their data subscriptions.
 const pageLoaders = {
@@ -219,7 +219,8 @@ export default function App() {
   const swipeFrame = useRef(null);
   const swipeSettling = useRef(false);
   const swipeClickUntil = useRef(0);
-  const [slide, setSlide] = useState(null);
+  const swipePreview = useRef(null);
+  const swipePreviewTitle = useRef(null);
   const pageRef=useRef(section);
   pageRef.current=section;
   const historyNavigate=useRef(null);
@@ -310,13 +311,12 @@ export default function App() {
     if (swipeFrame.current !== null) window.cancelAnimationFrame(swipeFrame.current);
     swipeFrame.current = null;
     swipeSettling.current = false;
-    setSlide(null);
     const viewport = swipeViewport.current;
     if (viewport) {
-      viewport.classList.remove('epp-is-settling');
-      viewport.style.removeProperty('--epp-slide-x');
-      viewport.style.removeProperty('--epp-slide-side');
-      viewport.style.removeProperty('--epp-preview-top');
+      viewport.classList.remove('epp-is-settling','epp-is-sliding');
+      viewport.querySelector('.epp-page-pane.is-current')?.style.removeProperty('transform');
+      const preview=swipePreview.current;
+      if(preview){preview.hidden=true;preview.style.removeProperty('transform');preview.style.removeProperty('top');}
     }
   }
 
@@ -338,8 +338,9 @@ export default function App() {
   useEffect(() => {
     const viewport = swipeViewport.current;
     if (!viewport) return;
-    const start = event => { if(!swipeSettling.current)swipeClickUntil.current=0; swipeHandlers.current?.start(event); };
-    // Suppress a browser-generated tap after a recognized horizontal drag.
+    // Only horizontal drags cancel native touch movement; vertical
+    // gestures exit early and remain handled by the browser.
+    const start = event => swipeHandlers.current?.start(event);
     const suppressSwipeClick = event => {
       if (event.detail !== 0 && performance.now() < swipeClickUntil.current &&
           event.sourceCapabilities?.firesTouchEvents !== false) {
@@ -350,7 +351,7 @@ export default function App() {
     };
     const move = event => swipeHandlers.current?.move(event);
     const end = event => swipeHandlers.current?.end(event);
-    const cancel = () => swipeHandlers.current?.cancel();
+    const cancel = event => swipeHandlers.current?.cancel(event);
     viewport.addEventListener('click', suppressSwipeClick, true);
     viewport.addEventListener('touchstart', start, {passive:true});
     viewport.addEventListener('touchmove', move, {passive:false});
@@ -982,9 +983,9 @@ export default function App() {
       <div className="stadium-dashboard">
         {promptPoll&&account.player?.is_active&&!account.player?.is_guest&&<HomePollPrompt
           key={session.user.id+':'+promptPoll.id} poll={promptPoll} match={promptMatch} playerId={account.player.id} userId={session.user.id}
-          active={section==='Ana Sayfa'&&!slide&&!homeLoading} onResponded={label=>setMessage('Katılım cevabın kaydedildi: '+label+'.')}
+          active={section==='Ana Sayfa'&&!homeLoading} onResponded={label=>setMessage('Katılım cevabın kaydedildi: '+label+'.')}
           onPollChanged={()=>void refreshHome()}/>}
-        <MatchDayFeature key={session.user.id} matches={matches} polls={polls} session={session} active={section==='Ana Sayfa'} pausePromo={Boolean(slide)} onDetails={()=>navigate('Maçlar')} onVote={()=>navigate('Değerlendirme')}>
+        <MatchDayFeature key={session.user.id} matches={matches} polls={polls} session={session} active={section==='Ana Sayfa'} onDetails={()=>navigate('Maçlar')} onVote={()=>navigate('Değerlendirme')}>
 
           <section className="panel home-next-match">
             <HomeIcon name="ball" className="home-card-icon"/>
@@ -1166,8 +1167,8 @@ export default function App() {
       const inner = active.getBoundingClientRect();
       const left = Math.max(0, Math.min(nav.scrollWidth - nav.clientWidth,
         nav.scrollLeft + inner.left - outer.left - (nav.clientWidth - inner.width) / 2));
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      nav.scrollTo({left, behavior: reduced ? 'auto' : 'smooth'});
+      // The highlighted tab should follow the committed page immediately.
+      nav.scrollTo({left, behavior:'instant'});
     }
     followActive();
     window.addEventListener('resize', followActive);
@@ -1175,154 +1176,167 @@ export default function App() {
   }, [section, showManagementTab, Boolean(session)]);
 
   function startPageSwipe(event) {
-    if (swipeSettling.current) return;
-    swipeStart.current = null;
-    if (event.touches.length !== 1 || authLoading || accountLoading ||
-        document.querySelector('dialog[open]')) return;
-    const params = new URLSearchParams(window.location.search);
-    const hash = new URLSearchParams(window.location.hash.slice(1));
-    if (params.has('invite') || params.has('reset') || hash.get('type') === 'recovery') return;
-    const target = event.target;
-    // Ordinary tap targets and native dropdowns support horizontal page gestures.
-    // Keep editable inputs, media, horizontal tables and formation editing native.
-    if (!(target instanceof Element) ||
-        target.closest('input,textarea,dialog,video,audio,[contenteditable],[role="slider"],[role="combobox"],.table-wrap,.rating-picker-menu,.jersey-number-grid,[data-formation-slot],.fee-iban')) return;
-    const fieldLabel=target.closest('label');
-    if(fieldLabel && !target.closest('select') && !fieldLabel.querySelector('select') &&
-        (fieldLabel.control || fieldLabel.querySelector('input,textarea,[contenteditable]'))) return;
-    for (let node = target; node && node !== event.currentTarget; node = node.parentElement) {
-      if (node.scrollWidth <= node.clientWidth + 1) continue;
-      const overflow = window.getComputedStyle(node).overflowX;
-      if (overflow === 'auto' || overflow === 'scroll') return;
+    if(event.touches.length!==1){
+      if(swipeStart.current||swipeSettling.current)resetSlide();
+      return;
     }
-    const t = event.touches[0];
-    if (t.clientX < 16 || t.clientX > window.innerWidth - 16) return;
-    const viewport=swipeViewport.current;
-    const width = viewport?.clientWidth || window.innerWidth;
+    if(swipeSettling.current)resetSlide();
+    swipeStart.current=null;
+    swipeClickUntil.current=0;
+    if(authLoading||accountLoading||document.querySelector('dialog[open]'))return;
+    const params=new URLSearchParams(window.location.search);
+    const hash=new URLSearchParams(window.location.hash.slice(1));
+    if(params.has('invite')||params.has('reset')||hash.get('type')==='recovery')return;
+    const target=event.target;
+    // Preserve forms, embedded media and independent scrolling areas. For
+    // ordinary taps do no geometry reads or style work on pointerdown.
+    if(!(target instanceof Element)||
+       target.closest('input,textarea,select,dialog,video,audio,[contenteditable],[role="slider"],[role="combobox"],.table-wrap,.rating-picker-menu,.jersey-number-grid,[data-formation-slot],.fee-iban,.epp-mvp-reactions,.epp-performance-scroll,[data-no-page-swipe]'))return;
+    const fieldLabel=target.closest('label');
+    if(fieldLabel&&(fieldLabel.control||fieldLabel.querySelector('input,textarea,select,[contenteditable]')))return;
+    const touch=event.touches[0];
+    if(touch.clientX<16||touch.clientX>window.innerWidth-16)return;
     const now=performance.now();
-    swipeStart.current = {x:t.clientX,y:t.clientY,time:now,id:t.identifier,width,
-      section, userId:session?.user?.id, direction:0, target:null, dx:0,
-      lastX:t.clientX,lastTime:now,velocity:0};
+    swipeStart.current={x:touch.clientX,y:touch.clientY,time:now,id:touch.identifier,width:window.innerWidth,
+      section,userId:session?.user?.id,direction:0,target:null,dx:0,node:target,
+      lastX:touch.clientX,lastTime:now,velocity:0};
+  }
+
+  function applySwipeTransform(start,dx=start.dx) {
+    if(start.pane)start.pane.style.transform='translate3d('+dx+'px,0,0)';
+    if(swipePreview.current)swipePreview.current.style.transform='translate3d('+(dx+start.direction*start.width)+'px,0,0)';
   }
 
   function paintSwipe(start) {
-    if (swipeFrame.current !== null) return;
-    swipeFrame.current = window.requestAnimationFrame(() => {
-      swipeFrame.current = null;
-      if (swipeStart.current !== start || swipeSettling.current) return;
-      swipeViewport.current?.style.setProperty('--epp-slide-x',start.dx+'px');
+    if(swipeFrame.current!==null)return;
+    swipeFrame.current=window.requestAnimationFrame(()=>{
+      swipeFrame.current=null;
+      if(swipeStart.current!==start||swipeSettling.current)return;
+      applySwipeTransform(start);
     });
   }
 
   function settlePageSwipe(commit) {
-    if (swipeSettling.current) return;
-    const start = swipeStart.current;
-    swipeStart.current = null;
-    if (swipeFrame.current !== null) window.cancelAnimationFrame(swipeFrame.current);
-    swipeFrame.current = null;
-    const viewport = swipeViewport.current;
-    if (!start?.target || !viewport) { resetSlide(); return; }
-    swipeSettling.current = true;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const finish = () => {
-      swipeTimer.current = null;
-      if (commit) {
-        if (pageRef.current === start.section) navigate(start.target);
+    if(swipeSettling.current)return;
+    const start=swipeStart.current;
+    swipeStart.current=null;
+    if(swipeFrame.current!==null)window.cancelAnimationFrame(swipeFrame.current);
+    swipeFrame.current=null;
+    const viewport=swipeViewport.current;
+    if(!start?.target||!viewport){resetSlide();return;}
+    if(commit&&pageRef.current===start.section&&!document.querySelector('dialog[open]')){
+      // Let the native touchend finish before replacing its target. The
+      // destination is committed on the very next frame, not after a slide.
+      swipeSettling.current=true;
+      swipeFrame.current=window.requestAnimationFrame(()=>{
+        swipeFrame.current=null;
+        if(pageRef.current===start.section&&!document.querySelector('dialog[open]'))navigate(start.target);
         else resetSlide();
-      } else resetSlide();
-    };
-    if (reduced) { finish(); return; }
-    // Apply the last finger position, then animate on the following frame.
-    viewport.style.setProperty('--epp-slide-x',start.dx+'px');
-    swipeFrame.current = window.requestAnimationFrame(() => {
-      swipeFrame.current = window.requestAnimationFrame(() => {
-        swipeFrame.current = null;
-        if (!swipeSettling.current) return;
-        viewport.classList.add('epp-is-settling');
-        viewport.style.setProperty('--epp-slide-x',commit?(-start.direction*start.width)+'px':'0px');
-        swipeTimer.current = window.setTimeout(finish,140);
       });
+      return;
+    }
+    // Only a cancelled gesture needs a short return animation. It does not
+    // delay a committed page change and a new touch can interrupt it.
+    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){resetSlide();return;}
+    swipeSettling.current=true;
+    applySwipeTransform(start);
+    swipeFrame.current=window.requestAnimationFrame(()=>{
+      swipeFrame.current=null;
+      if(!swipeSettling.current)return;
+      viewport.classList.add('epp-is-settling');
+      applySwipeTransform(start,0);
+      swipeTimer.current=window.setTimeout(resetSlide,90);
     });
   }
 
   function movePageSwipe(event) {
-    const start = swipeStart.current;
-    if (!start || swipeSettling.current) return;
-    if (event.touches.length !== 1) { settlePageSwipe(false); return; }
-    const t = event.touches[0];
-    if (t.identifier !== start.id || start.section !== section || start.userId !== session?.user?.id) {
-      settlePageSwipe(false); return;
-    }
-    const dx = t.clientX - start.x, dy = t.clientY - start.y;
-    if (!start.direction) {
-      if (Math.abs(dy) > 9 && Math.abs(dy) >= Math.abs(dx)) { swipeStart.current = null; return; }
-      if (Math.abs(dx) < 14 || Math.abs(dx) < Math.abs(dy)*1.35) return;
-      const tabs = [...sections, ...(showManagementTab ? ['Yönetim Paneli', 'admin:league'] : []), 'Giriş'];
-      const index = tabs.indexOf(managementPage && section !== 'admin:league' ? 'Yönetim Paneli' : section);
-      const direction = dx < 0 ? 1 : -1;
-      const target = tabs[index + direction];
-      const viewport = swipeViewport.current;
-      if (index < 0 || !target || !viewport || !event.cancelable) { swipeStart.current = null; return; }
-      event.preventDefault();
-      swipeClickUntil.current=performance.now()+700;
-      start.direction = direction;
-      start.target = target;
+    const start=swipeStart.current;
+    if(!start||swipeSettling.current)return;
+    if(event.touches.length!==1){resetSlide();return;}
+    const touch=event.touches[0];
+    if(touch.identifier!==start.id)return;
+    if(start.section!==section||start.userId!==session?.user?.id){resetSlide();return;}
+    const dx=touch.clientX-start.x,dy=touch.clientY-start.y;
+    if(!start.direction){
+      if(Math.abs(dy)>=8&&Math.abs(dy)>=Math.abs(dx)){swipeStart.current=null;return;}
+      if(Math.abs(dx)<8||Math.abs(dx)<Math.abs(dy)*1.2)return;
+      const viewport=swipeViewport.current;
+      // Check unusual horizontal scroll containers only once an actual
+      // horizontal gesture is identified, not on every vertical touch.
+      for(let node=start.node;node&&node!==viewport;node=node.parentElement){
+        if(node.scrollWidth>node.clientWidth+1){
+          const overflow=window.getComputedStyle(node).overflowX;
+          if(overflow==='auto'||overflow==='scroll'){swipeStart.current=null;return;}
+        }
+      }
+      const tabs=[...sections,...(showManagementTab?['Yönetim Paneli','admin:league']:[]),'Giriş'];
+      const index=tabs.indexOf(managementPage&&section!=='admin:league'?'Yönetim Paneli':section);
+      const direction=dx<0?1:-1,target=tabs[index+direction];
+      if(index<0||!target||!viewport||!event.cancelable||document.querySelector('dialog[open]')){swipeStart.current=null;return;}
+      start.direction=direction;start.target=target;start.width=viewport.clientWidth||window.innerWidth;
+      start.dx=direction>0?Math.max(-start.width,Math.min(0,dx)):Math.min(start.width,Math.max(0,dx));
+      swipeClickUntil.current=performance.now()+400;
+      start.pane=viewport.querySelector('.epp-page-pane.is-current');
+      const preview=swipePreview.current;
+      const title=swipePreviewTitle.current;
+      if(preview){
+        preview.hidden=false;
+        preview.style.top=Math.max(0,-viewport.getBoundingClientRect().top)+'px';
+      }
+      if(title){title.hidden=target==='Ana Sayfa';title.querySelector('h1').textContent=pageTitle(target);}
+      viewport.classList.add('epp-is-sliding');
+      applySwipeTransform(start);
+      document.dispatchEvent(new Event('epp:page-swipe-start'));
       warmPage(target);
-      viewport.style.setProperty('--epp-slide-side', (direction * 100) + '%');
-      viewport.style.setProperty('--epp-preview-top', Math.max(0, -viewport.getBoundingClientRect().top) + 'px');
-      viewport.style.setProperty('--epp-slide-x', '0px');
-      setSlide({target});
     }
-    if (event.cancelable) event.preventDefault();
-    swipeClickUntil.current=performance.now()+700;
-    const now=performance.now(), dt=now-start.lastTime;
-    if (dt>0) {
-      const speed=(t.clientX-start.lastX)/dt;
+    if(event.cancelable)event.preventDefault();
+    swipeClickUntil.current=performance.now()+400;
+    const now=performance.now(),dt=now-start.lastTime;
+    if(dt>0){
+      const speed=(touch.clientX-start.lastX)/dt;
       start.velocity=dt>100?speed:start.velocity*.35+speed*.65;
     }
-    start.lastX=t.clientX;start.lastTime=now;
-    start.dx = start.direction > 0 ? Math.max(-start.width, Math.min(0, dx)) : Math.min(start.width, Math.max(0, dx));
+    start.lastX=touch.clientX;start.lastTime=now;
+    start.dx=start.direction>0?Math.max(-start.width,Math.min(0,dx)):Math.min(start.width,Math.max(0,dx));
     paintSwipe(start);
   }
 
   function endPageSwipe(event) {
-    const start = swipeStart.current;
-    if (!start?.target || swipeSettling.current) { swipeStart.current = null; return; }
-    if (event.cancelable) event.preventDefault();
-    swipeClickUntil.current=performance.now()+500;
-    const now=performance.now();
-    const touch=Array.from(event.changedTouches||[]).find(t=>t.identifier===start.id);
-    if(touch) {
-      const dx=touch.clientX-start.x;
-      start.dx=start.direction>0?Math.max(-start.width,Math.min(0,dx)):Math.min(start.width,Math.max(0,dx));
-    }
+    const start=swipeStart.current;
+    if(!start)return;
+    const touch=Array.from(event.changedTouches).find(t=>t.identifier===start.id);
+    if(!touch)return;
+    if(!start.target||swipeSettling.current){swipeStart.current=null;return;}
+    swipeClickUntil.current=performance.now()+400;
+    if(event.cancelable)event.preventDefault();
+    const now=performance.now(),dx=touch.clientX-start.x;
+    start.dx=start.direction>0?Math.max(-start.width,Math.min(0,dx)):Math.min(start.width,Math.max(0,dx));
     const distance=Math.abs(start.dx);
-    const flick=now-start.lastTime<110 && start.velocity*start.direction<-.25;
-    const commit=!event.touches.length && (distance>=Math.min(90,start.width*.21) ||
-      (distance>=36 && flick) || (distance>=48 && now-start.time<350));
+    const flick=now-start.lastTime<100&&start.velocity*start.direction<-.25;
+    const commit=distance>=Math.min(64,start.width*.17)||(distance>=26&&flick)||(distance>=40&&now-start.time<270);
     settlePageSwipe(commit);
   }
 
-  swipeHandlers.current = {start:startPageSwipe,move:movePageSwipe,end:endPageSwipe,cancel:()=>{if(!swipeSettling.current&&swipeStart.current?.target)settlePageSwipe(false);else swipeStart.current=null;}};
+  swipeHandlers.current={
+    start:startPageSwipe,move:movePageSwipe,end:endPageSwipe,
+    cancel:()=>{if(swipeStart.current)resetSlide();}
+  };
 
-  function renderPage(target, preview) {
-    const title = target === 'Giriş' && session ? 'Hesabım' :
+  function pageTitle(target){
+    return target === 'Giriş' && session ? 'Hesabım' :
       managementSections.find(item => item.id === target)?.title || target;
-    // Do not mount live data pages, subscriptions or profile photos during a swipe.
-    if(preview)return <div key={'swipe-preview:'+target} className="epp-page-pane is-preview epp-light-preview" aria-hidden="true" inert="">
-      {target!=='Ana Sayfa' && <section className="hero epp-compact-page-title"><h1>{title}</h1></section>}
-      <div className="epp-swipe-preview-lines"><span/><span/><span/></div>
-    </div>;
+  }
+
+  function renderPage(target) {
+    const title=pageTitle(target);
     return (
-      <div key={`${session?.user?.id || 'guest'}:${target}`}
-        className={'epp-page-pane ' + (preview ? 'is-preview' : 'is-current')}
-        aria-hidden={preview ? true : undefined} inert={preview ? '' : undefined}>
+      <div key={`${session?.user?.id || 'guest'}:${target}`} className="epp-page-pane is-current">
         {target==='Ana Sayfa' ? <h1 className="epp-home-sr-title">Ana Sayfa</h1> : (
           <section className="hero epp-compact-page-title">
             <h1>{title}</h1>
           </section>
         )}
-        {!preview && message && <div className="notice" role="status">{message}</div>}
+        {message && <div className="notice" role="status">{message}</div>}
         <Suspense fallback={<section className="panel" role="status"><p>{title} hazırlanıyor…</p></section>}>
           {renderSection(target)}
         </Suspense>
@@ -1434,8 +1448,12 @@ export default function App() {
       <main>
         {session && account.isMember && !authLoading && !accountLoading && <PushSettings key={'prompt-'+session.user.id} session={session} leagueId={LEAGUE_ID} prompt onOpenSettings={()=>navigate('Giriş')}/>}
         {!isSupabaseConfigured && <div className="notice warning">Supabase bağlantısı yapılandırılmadı.</div>}
-        <div ref={swipeViewport} className={'epp-page-viewport' + (slide ? ' epp-is-sliding' : '')}>
-          {[renderPage(section, false), slide && slide.target !== section ? renderPage(slide.target, true) : null]}
+        <div ref={swipeViewport} className="epp-page-viewport">
+          {renderPage(section)}
+          <div ref={swipePreview} className="epp-page-pane is-preview epp-light-preview" aria-hidden="true" inert="" hidden>
+            <section ref={swipePreviewTitle} className="hero epp-compact-page-title"><h1/></section>
+            <div className="epp-swipe-preview-lines"><span/><span/><span/></div>
+          </div>
         </div>
       </main>
 
