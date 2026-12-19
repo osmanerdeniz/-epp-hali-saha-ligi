@@ -50,7 +50,7 @@ const Ratings = lazy(loadRatings);
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.54';
+const APP_VERSION = '2.55';
 
 // Warm code only, never mount hidden pages or start their data subscriptions.
 const pageLoaders = {
@@ -1275,8 +1275,8 @@ export default function App() {
           if(overflow==='auto'||overflow==='scroll'){swipeStart.current=null;return;}
         }
       }
-      const tabs=[...sections,...(showManagementTab?['Yönetim Paneli','admin:league']:[]),'Giriş'];
-      const index=tabs.indexOf(managementPage&&section!=='admin:league'?'Yönetim Paneli':section);
+      const tabs=[...sections,...(showManagementTab?['Yönetim Paneli']:[]),'Giriş'];
+      const index=tabs.indexOf(managementPage?'Yönetim Paneli':section);
       const direction=dx<0?1:-1,target=tabs[index+direction];
       if(index<0||!target||!viewport||!event.cancelable||document.querySelector('dialog[open]')){swipeStart.current=null;return;}
       start.direction=direction;start.target=target;start.width=viewport.clientWidth||window.innerWidth;
@@ -1412,14 +1412,8 @@ export default function App() {
         ))}
 
         {session && account.isAdmin && !accountLoading && !authLoading && (
-          <button type="button" className={inManagement && section !== 'admin:league' ? 'active' : ''} aria-current={inManagement && section !== 'admin:league' ? 'page' : undefined} onClick={() => navigate('Yönetim Paneli')}>
+          <button type="button" className={inManagement ? 'active' : ''} aria-current={inManagement ? 'page' : undefined} onClick={() => navigate('Yönetim Paneli')}>
             {hasStadiumTheme && <HomeIcon name="settings"/>}Yönetim Paneli
-          </button>
-        )}
-
-        {session && account.isAdmin && !accountLoading && !authLoading && (
-          <button type="button" className={section === 'admin:league' ? 'active' : ''} aria-current={section === 'admin:league' ? 'page' : undefined} onClick={() => navigate('admin:league')}>
-            {hasStadiumTheme && <HomeIcon name="settings"/>}Lig ve Sezon Ayarları
           </button>
         )}
 
