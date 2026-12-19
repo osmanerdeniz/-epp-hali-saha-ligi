@@ -1,0 +1,89 @@
+import React,{useEffect,useState,useRef} from 'react';
+import {supabase} from './supabase';
+
+const filters=[
+ {id:'all',label:'Tümü',field:'days_7'},
+ {id:'today',label:'Bugün',field:'days_today'},
+ {id:'week',label:'Son 7 gün',field:'days_7'},
+ {id:'month',label:'Son 30 gün',field:'days_30'},
+ {id:'season',label:'Sezon',field:'days_season'},
+ {id:'never',label:'Hiç giriş yapmamış',field:'days_7'},
+ {id:'unlinked',label:'Hesabı eşleşmemiş',field:'days_7'},
+ {id:'unknown',label:'Kullanım kaydı yok',field:'days_7'}
+];
+const dayLabel=value=>value?value.split('-').reverse().join('.'):'—';
+function gapDays(first,last){
+ if(!first||!last)return 0;
+ return Math.max(0,Math.floor((Date.parse(last+'T00:00:00Z')-Date.parse(first+'T00:00:00Z'))/86400000)+1);
+}
+function status(row,coverage){
+ if(!row.registered)return ['Hesap eşleşmemiş','neutral'];
+ if(!row.signed_in)return ['Hiç giriş yapmamış','neutral'];
+ if(!row.last_day)return ['Henüz kayıt yok','neutral'];
+ if(row.days_7>=4)return ['Düzenli','green'];
+ if(row.days_7>0)return [coverage<7?'Aktif':'Seyrek','amber'];
+ return ['7+ gündür kaydı yok','red'];
+}
+export default function UserActivity({leagueId}){
+ const [data,setData]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[retry,setRetry]=useState(0),[filter,setFilter]=useState('all'),[search,setSearch]=useState('');
+ const req=useRef(0);
+ useEffect(()=>{
+  const id=++req.current;setLoading(true);setError('');
+  supabase.rpc('epp_user_activity_report',{p_league_id:leagueId}).then(({data:result,error})=>{
+   if(id!==req.current)return;
+   if(error||!Array.isArray(result?.players))throw error||new Error('Rapor okunamadı.');
+   setData(result);
+  }).catch(()=>{if(id===req.current){setData(null);setError('Kullanıcı aktivitesi yüklenemedi. Yetkini veya bağlantını kontrol et.');}})
+  .finally(()=>{if(id===req.current)setLoading(false);});
+  return()=>{req.current++;};
+ },[leagueId,retry]);
+ const rows=data?.players||[],registered=rows.filter(row=>row.registered);
+ const linked=registered.length,coverage=data?Math.min(7,gapDays(data.tracking_since,data.today)):0;
+ const seasonAvailable=Boolean(data?.season_start&&data.season_start<=data.today);
+ const chosen=filters.find(item=>item.id===filter)||filters[0];
+ const field=chosen.field;
+ const shown=rows.filter(row=>{
+  if(search&&!String(row.name).toLocaleLowerCase('tr-TR').includes(search.toLocaleLowerCase('tr-TR').trim()))return false;
+  if(filter==='all')return true;
+  if(filter==='never')return row.registered&&!row.signed_in;
+  if(filter==='unlinked')return !row.registered;
+  if(filter==='unknown')return row.registered&&row.signed_in&&!row.last_day;
+  return row.registered&&Number(row[field])>0;
+ }).sort((a,b)=>(b.registered?1:0)-(a.registered?1:0)||Number(b[field]||0)-Number(a[field]||0)||String(b.last_day||'').localeCompare(String(a.last_day||''))||a.name.localeCompare(b.name,'tr'));
+ const metrics=[
+  ['Kayıtlı hesap',linked],
+  ['Bugün aktif',registered.filter(x=>x.days_today>0).length],
+  ['Son 7 gün aktif',registered.filter(x=>x.days_7>0).length],
+  ['Son 30 gün aktif',registered.filter(x=>x.days_30>0).length],
+  ['7 günde kaydı yok',registered.filter(x=>!x.days_7).length],
+  ['Hesabı eşleşmemiş',rows.length-linked]
+ ];
+ const fieldLabel=field==='days_today'?'Bugün':field==='days_30'?'30 gün':field==='days_season'?'Sezon':'7 gün';
+ const seasonFrom=seasonAvailable?(data.season_start>data.tracking_since?data.season_start:data.tracking_since):null;
+ const denominator=field==='days_today'?1:field==='days_30'?Math.min(30,gapDays(data?.tracking_since,data?.today)):field==='days_season'?gapDays(seasonFrom,data?.today):coverage;
+ return <section className="panel epp-user-activity">
+  <div className="panelhead epp-activity-head"><h2>Kullanım özeti</h2><button type="button" disabled={loading} onClick={()=>setRetry(n=>n+1)}>{loading?'Yükleniyor…':'Yenile'}</button></div>
+  {loading&&!data&&<p role="status">Kullanım bilgileri yükleniyor…</p>}
+  {error&&<p role="alert" className="notice">{error}</p>}
+  {data&&<>
+   <p className="muted epp-activity-note">Takip başlangıcı: {dayLabel(data.tracking_since)}. Önceki kullanım geçmişi bilinmiyor. Veriler İstanbul saatine göre günlük tutulur.</p>
+   <div className="epp-activity-metrics">{metrics.map(([label,count])=><div className="epp-activity-metric" key={label}><strong>{count}</strong><span>{label}</span></div>)}</div>
+   {coverage<7&&<p className="muted epp-activity-note">İlk {coverage} günün kaydı mevcut; 7 günlük görünüm zamanla tamamlanacaktır.</p>}
+   <div className="epp-activity-filters">
+    <label>Görünüm<select value={filter} onChange={event=>setFilter(event.target.value)}>{filters.map(f=><option key={f.id} value={f.id} disabled={f.id==='season'&&!seasonAvailable}>{f.label}</option>)}</select></label>
+    <label>Oyuncu ara<input type="search" placeholder="Ad veya soyad" value={search} onChange={event=>setSearch(event.target.value)}/></label>
+   </div>
+   {filter==='season'&&seasonAvailable&&<p className="muted epp-activity-note">Sezon verisi: {dayLabel(seasonFrom)} – {dayLabel(data.today)}.</p>}
+   <div className="epp-activity-list" role="table" aria-label="Oyuncu kullanım sıklığı">
+    <div className="epp-activity-list-head" role="row"><span role="columnheader">Oyuncu</span><span role="columnheader">Son kullanım</span><span role="columnheader">{fieldLabel}</span></div>
+    {shown.map(row=>{const [label,color]=status(row,coverage);return <div className="epp-activity-row" role="row" key={row.player_id}>
+     <div role="cell" className="epp-activity-name"><strong>{row.name}</strong><small className={'epp-activity-status '+color}>{label}</small></div>
+     <span role="cell" className="epp-activity-date">{row.last_day===data.today?'Bugün':dayLabel(row.last_day)}</span>
+     <strong role="cell" className="epp-activity-days">{row.registered&&denominator>0?Number(row[field]||0)+'/'+denominator:'—'}</strong>
+    </div>;})}
+   </div>
+   {!shown.length&&<p className="muted" role="status">Bu filtreye uyan oyuncu yok.</p>}
+   <p className="muted epp-activity-note">{shown.length} oyuncu · Aktif gün sayısı (ziyaret sayısı değil).</p>
+  </>}
+ </section>;
+}

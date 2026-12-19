@@ -39,6 +39,9 @@ import HomePollPrompt,{isPollAvailable} from './HomePollPrompt';
 import { useBrand } from './Brand';
 import BrandSettings from './BrandSettings';
 import AccountActions from './AccountActions';
+import {ActivityNotice,ActivityPrivacyInfo} from './ActivityTracking';
+const loadUserActivity=()=>import('./UserActivity');
+const UserActivity=lazy(loadUserActivity);
 import PushSettings, { disableDevicePush, unsubscribeLocalPush } from './PushSettings';
 import { NotificationBell, NotificationCenter, NotificationPreferences, NotificationAdmin, notificationRoutes } from './Notifications';
 const loadRatings = () => import('./Ratings');
@@ -47,7 +50,7 @@ const Ratings = lazy(loadRatings);
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.50';
+const APP_VERSION = '2.51';
 
 // Warm code only, never mount hidden pages or start their data subscriptions.
 const pageLoaders = {
@@ -57,7 +60,7 @@ const pageLoaders = {
   'admin:players': loadPlayers, 'admin:profiles': loadPlayerProfiles,
   'admin:venues': loadVenues, 'admin:matches': loadMatches,
   'admin:polls': loadWeeklyPolls, 'admin:ratings': loadRatings,
-  'admin:league': loadLeagueSettings, 'admin:fees': loadMatchFeeManagement
+  'admin:league': loadLeagueSettings, 'admin:fees': loadMatchFeeManagement, 'admin:activity': loadUserActivity
 };
 function warmPage(page) { pageLoaders[page]?.().catch(() => {}); }
 
@@ -98,6 +101,7 @@ const sections = [
 const managementSections = [
   { id: 'admin:players', title: 'Oyuncu Yönetimi', description: 'Oyuncu ekleme, düzenleme, forma numaraları' },
   { id: 'admin:profiles', title: 'Profil Kartı Yönetimi', description: 'Oyuncu profil fotoğrafları' },
+  { id: 'admin:activity', title: 'Kullanıcı Aktivitesi', description: 'Günlük, haftalık ve aylık kullanım sıklığı' },
   { id: 'admin:invites', title: 'Davet ve Üyelik', description: 'Oyuncu davetleri ve hesap eşleştirme' },
   { id: 'admin:venues', title: 'Saha Yönetimi', description: 'Saha ekleme, düzenleme ve silme' },
   { id: 'admin:matches', title: 'Maç Yönetimi', description: 'Maç planlama, kadro, skor ve anket açma' },
@@ -1051,6 +1055,7 @@ export default function App() {
       case 'admin:fees': content = <MatchFeeManagement {...managementProps} />; break;
       case 'admin:polls': content = <WeeklyPolls {...managementProps} onManageMatches={() => navigate('admin:matches')} onManagePlayers={() => navigate('admin:players')} />; break;
       case 'admin:ratings': content = <Ratings {...managementProps} />; break;
+      case 'admin:activity': content = <UserActivity key={session.user.id} leagueId={LEAGUE_ID} />; break;
       case 'admin:notifications': content = <NotificationAdmin key={session.user.id} session={session} leagueId={LEAGUE_ID} />; break;
       case 'admin:league': content = <LeagueSettings {...managementProps} />; break;
       default: content = null;
@@ -1075,6 +1080,7 @@ export default function App() {
           profilePlayer={account.isMember&&!accountLoading&&!authLoading?account.player:null}
         />
         {session && account.isMember && !accountLoading && <><PushSettings key={session.user.id} session={session} leagueId={LEAGUE_ID}/><NotificationPreferences key={'pref-'+session.user.id} session={session} leagueId={LEAGUE_ID}/></>}
+        {session && account.isMember && !accountLoading && <ActivityPrivacyInfo/>}
         {session && account.isBrandOwner && !accountLoading && <section className="panel"><h3>Kurucu ayarları</h3><button type="button" className="primary" onClick={()=>navigate('Marka Ayarları')}>Marka Ayarları</button></section>}
         {session && !authLoading && !accountLoading && <AccountActions key={'account-actions-'+session.user.id} session={session} account={account} onComplete={finishAccountAction}/>}
         <InstallLink />
@@ -1446,6 +1452,7 @@ export default function App() {
       )}
 
       <main>
+        {session && accountUserId===session.user.id && !authLoading && !accountLoading && account.isMember && account.player?.is_active && !account.player.is_guest && <ActivityNotice key={session.user.id} userId={session.user.id} leagueId={LEAGUE_ID}/>}
         {session && account.isMember && !authLoading && !accountLoading && <PushSettings key={'prompt-'+session.user.id} session={session} leagueId={LEAGUE_ID} prompt onOpenSettings={()=>navigate('Giriş')}/>}
         {!isSupabaseConfigured && <div className="notice warning">Supabase bağlantısı yapılandırılmadı.</div>}
         <div ref={swipeViewport} className="epp-page-viewport">

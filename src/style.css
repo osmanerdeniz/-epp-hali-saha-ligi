@@ -2013,3 +2013,32 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-page-pane.is-preview[hidden],.epp-light-preview .hero[hidden]{display:none!important}
 /* Pause the celebration's painting only while the user is dragging a page. */
 .epp-is-sliding .epp-mvp-celebration i,.epp-is-sliding .epp-mvp-winner.is-celebrated .epp-mvp-name strong{animation-play-state:paused}
+
+/* V2.51 — compact, mobile-first administrative activity report. */
+.epp-activity-notice{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:8px 10px;border:1px solid #89bba4;border-radius:9px;background:#123a32;color:#edf8f0;font-size:12px;line-height:1.35}
+.epp-activity-notice span{flex:1}
+.epp-activity-notice button{flex:none;min-height:36px;padding:5px 9px;font-size:12px}
+.epp-activity-privacy p{font-size:13px;margin-bottom:0}
+.epp-user-activity{min-width:0}
+.epp-user-activity .epp-activity-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.epp-activity-head button{margin:0;min-height:36px}
+.epp-activity-note{font-size:12px;line-height:1.4;margin:8px 0}
+.epp-activity-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0}
+.epp-activity-metric{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;min-height:64px;padding:7px 5px;border:1px solid #689779;border-radius:8px;background:rgba(16,53,38,.87);text-align:center}
+.epp-activity-metric strong{font-size:clamp(22px,4vw,30px);color:#f6dc99;line-height:1;font-variant-numeric:tabular-nums}
+.epp-activity-metric span{color:#e3efdf;font-size:11px;line-height:1.25}
+.epp-activity-filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.epp-activity-filters label{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:12px;color:#e1eedf}
+.epp-activity-filters :is(input,select){width:100%;min-width:0;inline-size:100%;box-sizing:border-box;min-height:40px;margin:0}
+.epp-activity-list{display:flex;flex-direction:column;gap:4px;min-width:0}
+.epp-activity-list-head,.epp-activity-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(66px,.8fr) minmax(42px,.5fr);align-items:center;gap:6px;padding:8px 6px}
+.epp-activity-list-head{font-size:11px;color:#d8e9d7;font-weight:700;padding-block:5px}
+.epp-activity-list-head span:last-child,.epp-activity-days{text-align:right}
+.epp-activity-row{border:1px solid #719c7d;border-radius:7px;background:rgba(12,53,36,.85);font-size:13px}
+.epp-activity-name{min-width:0;display:flex;flex-direction:column;gap:2px}
+.epp-activity-name strong{overflow-wrap:anywhere;line-height:1.25}
+.epp-activity-status{font-size:10px;line-height:1.25;color:#bed0c8}
+.epp-activity-status.green{color:#a4e4a7}.epp-activity-status.amber{color:#ffe09c}.epp-activity-status.red{color:#ffb5ad}
+.epp-activity-date{font-size:12px;color:#edf4ec;white-space:nowrap;font-variant-numeric:tabular-nums}
+.epp-activity-days{color:#f6dc99;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:400px){.epp-activity-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.epp-activity-metric{min-height:56px}.epp-activity-row{font-size:12px}.epp-activity-date{font-size:11px}.epp-activity-filters{gap:6px}}
