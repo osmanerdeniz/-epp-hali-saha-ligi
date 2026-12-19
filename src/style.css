@@ -2042,3 +2042,16 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-activity-date{font-size:12px;color:#edf4ec;white-space:nowrap;font-variant-numeric:tabular-nums}
 .epp-activity-days{color:#f6dc99;font-variant-numeric:tabular-nums;white-space:nowrap}
 @media(max-width:400px){.epp-activity-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.epp-activity-metric{min-height:56px}.epp-activity-row{font-size:12px}.epp-activity-date{font-size:11px}.epp-activity-filters{gap:6px}}
+
+/* V2.52: keep the historical evidence view distinct from measured usage. */
+.epp-activity-view-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 10px}
+.epp-activity-view-tabs button{width:100%;min-width:0;min-height:42px;padding:6px 8px;font-size:13px;line-height:1.25;margin:0}
+.epp-activity-history-info{display:flex;flex-direction:column;gap:4px;background:rgba(76,58,18,.72);border:1px solid #cda959;border-radius:8px;padding:8px;color:#ffedb7;font-size:12px;line-height:1.4;margin:8px 0}
+.epp-activity-history-info strong{font-size:13px}
+.epp-history-daily-title{font-size:14px;margin:11px 0 5px}
+.epp-history-daily{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-bottom:10px}
+.epp-history-day{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;border:1px solid #a18b54;border-radius:6px;padding:5px 2px;background:rgba(57,53,27,.8);font-size:11px;line-height:1.25;min-width:0}
+.epp-history-day strong{color:#ffdc8c;font-size:19px}
+.epp-history-day small,.epp-history-row-count small{color:#f6cc8b;font-size:9px;white-space:normal}
+.epp-history-row-count{display:flex;flex-direction:column;align-items:flex-end;gap:2px;white-space:nowrap;text-align:right}
+@media(max-width:360px){.epp-history-day small{font-size:8px}.epp-activity-view-tabs button{font-size:12px}}

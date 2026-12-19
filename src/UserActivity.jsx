@@ -1,5 +1,6 @@
 import React,{useEffect,useState,useRef} from 'react';
 import {supabase} from './supabase';
+import ActivityHistory from './ActivityHistory';
 
 const filters=[
  {id:'all',label:'Tümü',field:'days_7'},
@@ -24,7 +25,7 @@ function status(row,coverage){
  if(row.days_7>0)return [coverage<7?'Aktif':'Seyrek','amber'];
  return ['7+ gündür kaydı yok','red'];
 }
-export default function UserActivity({leagueId}){
+function MeasuredActivity({leagueId}){
  const [data,setData]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[retry,setRetry]=useState(0),[filter,setFilter]=useState('all'),[search,setSearch]=useState('');
  const req=useRef(0);
  useEffect(()=>{
@@ -66,7 +67,7 @@ export default function UserActivity({leagueId}){
   {loading&&!data&&<p role="status">Kullanım bilgileri yükleniyor…</p>}
   {error&&<p role="alert" className="notice">{error}</p>}
   {data&&<>
-   <p className="muted epp-activity-note">Takip başlangıcı: {dayLabel(data.tracking_since)}. Önceki kullanım geçmişi bilinmiyor. Veriler İstanbul saatine göre günlük tutulur.</p>
+   <p className="muted epp-activity-note">Takip başlangıcı: {dayLabel(data.tracking_since)}. Bu görünüm yalnızca ölçülen kullanımı gösterir. Veriler İstanbul saatine göre günlük tutulur.</p>
    <div className="epp-activity-metrics">{metrics.map(([label,count])=><div className="epp-activity-metric" key={label}><strong>{count}</strong><span>{label}</span></div>)}</div>
    {coverage<7&&<p className="muted epp-activity-note">İlk {coverage} günün kaydı mevcut; 7 günlük görünüm zamanla tamamlanacaktır.</p>}
    <div className="epp-activity-filters">
@@ -86,4 +87,15 @@ export default function UserActivity({leagueId}){
    <p className="muted epp-activity-note">{shown.length} oyuncu · Aktif gün sayısı (ziyaret sayısı değil).</p>
   </>}
  </section>;
+}
+
+export default function UserActivity({leagueId}){
+ const [view,setView]=useState('measured');
+ return <>
+  <div className="epp-activity-view-tabs" aria-label="Kullanım verisi türü">
+   <button type="button" className={view==='measured'?'primary':''} aria-pressed={view==='measured'} onClick={()=>setView('measured')}>Ölçülen kullanım</button>
+   <button type="button" className={view==='history'?'primary':''} aria-pressed={view==='history'} onClick={()=>setView('history')}>Geçmiş (tahmini)</button>
+  </div>
+  {view==='measured'?<MeasuredActivity leagueId={leagueId}/>:<ActivityHistory leagueId={leagueId}/>}
+ </>;
 }

@@ -9,7 +9,7 @@ const write=(key,value)=>{try{localStorage.setItem(key,value);}catch{}};
 // No background timer, no page/gesture content sent, one successful RPC/day/device.
 // An actual foreground interaction (including a scroll or accessible click) is required.
 export function ActivityNotice({leagueId,userId}){
- const noticeKey='epp-usage-notice-v1:'+leagueId+':'+userId;
+ const noticeKey='epp-usage-notice-v2:'+leagueId+':'+userId;
  const usageKey='epp-usage-day-v1:'+leagueId+':'+userId;
  const [notice,setNotice]=useState(()=>read(noticeKey)!=='1');
  useEffect(()=>{
@@ -44,14 +44,14 @@ export function ActivityNotice({leagueId,userId}){
  },[leagueId,userId,usageKey]);
  if(!notice)return null;
  return <aside className="epp-activity-notice" data-activity-notice>
-  <span><strong>Kullanım bilgisi:</strong> Uygulamayı aktif kullandığın günler, en fazla 365 gün boyunca yalnızca lig yöneticilerine gösterilir. Gezdiğin sayfalar, konumun ve kullanım süren kaydedilmez.</span>
+  <span><strong>Kullanım bilgisi:</strong> Uygulamayı aktif kullandığın günler, en fazla 365 gün boyunca yalnızca lig yöneticilerine gösterilir. Önceki hesap girişleri ve lig işlemlerinden tahmini geçmiş de gösterilir. Gezdiğin sayfalar, konumun ve kullanım süren kaydedilmez.</span>
   <button type="button" onClick={()=>{write(noticeKey,'1');setNotice(false);}}>Anladım</button>
  </aside>;
 }
 
 export function ActivityPrivacyInfo(){
  return <section className="panel epp-activity-privacy"><h3>Kullanım bilgisi</h3>
-  <p className="muted">Yalnızca uygulamayı aktif kullandığın günler (bir gün için tek kayıt), en fazla 365 gün tutulur ve lig yöneticilerine gösterilir. Arka planda açık kalan uygulama, gezdiğin sayfalar, konumun ve kullanım süren kaydedilmez.</p>
+  <p className="muted">Yalnızca uygulamayı aktif kullandığın günler (bir gün için tek kayıt), en fazla 365 gün tutulur ve lig yöneticilerine gösterilir. Önceki hesap girişleri ve lig işlemlerinden ayrı bir tahmini geçmiş de oluşturulmuştur. Arka planda açık kalan uygulama, gezdiğin sayfalar, konumun ve kullanım süren kaydedilmez.</p>
  </section>;
 }
 
