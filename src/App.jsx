@@ -47,7 +47,7 @@ const Ratings = lazy(loadRatings);
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.45';
+const APP_VERSION = '2.46';
 
 // Warm code only, never mount hidden pages or start their data subscriptions.
 const pageLoaders = {
@@ -889,6 +889,30 @@ export default function App() {
     };
   }, [section, authLoading, accountLoading, account.isMember, Boolean(league)]);
 
+  // Warm only the complete profile snapshot after the home screen is ready.
+  useEffect(() => {
+    if (section !== 'Ana Sayfa' || authLoading || accountLoading || homeLoading || !account.isMember || !session?.user?.id || !league) return;
+    if (navigator.connection?.saveData || /(^|-)2g$/.test(navigator.connection?.effectiveType || '')) return;
+    let stopped = false;
+    let idleHandle;
+    const idle = typeof window.requestIdleCallback === 'function';
+    const run = () => {
+      if (stopped || document.hidden) return;
+      void loadPlayerProfiles().then(module => {
+        if (!stopped) return module.warmProfilePage(session.user.id, currentPeriod?.id);
+      }).catch(() => {});
+    };
+    const timer = window.setTimeout(() => {
+      if (idle) idleHandle = window.requestIdleCallback(run, {timeout: 2000});
+      else run();
+    }, 900);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+      if (idleHandle != null) window.cancelIdleCallback(idleHandle);
+    };
+  }, [section, authLoading, accountLoading, homeLoading, account.isMember, session?.user?.id, Boolean(league), currentPeriod?.id]);
+
   function renderHome() {
     if (authLoading || accountLoading) {
       return (
@@ -1018,7 +1042,7 @@ export default function App() {
     let content;
     switch (target) {
       case 'admin:players': content = <Players {...managementProps} />; break;
-      case 'admin:profiles': content = <PlayerProfiles {...managementProps} />; break;
+      case 'admin:profiles': content = <PlayerProfiles {...managementProps} seasonHint={currentPeriod?.id} />; break;
       case 'admin:invites': content = <AuthPanel session={session} onSignOut={signOut} onProfileChanged={refreshAccount} showAdminTools />; break;
       case 'admin:venues': content = <Venues {...managementProps} />; break;
       case 'admin:matches': content = <Matches {...managementProps} />; break;
@@ -1096,7 +1120,7 @@ export default function App() {
     switch (target) {
       case 'Bildirimler': return <NotificationCenter key={session.user.id} session={session} leagueId={LEAGUE_ID} onNavigate={navigate}/>;
       case 'Oyuncu Profil Kartı':
-        return <PlayerProfiles {...sharedProps} />;
+        return <PlayerProfiles {...sharedProps} seasonHint={currentPeriod?.id} />;
 
       case 'Sahalar':
         return <Venues {...sharedProps} />;

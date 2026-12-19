@@ -1,12 +1,11 @@
 import {useBrand} from './Brand';
 import React, { useEffect, useRef, useState } from 'react';
-import { supabase, readViewSnapshot, writeViewSnapshot, viewSnapshotGeneration } from './supabase';
+import { supabase } from './supabase';
 import SkillStars from './SkillStars';
 import PlayerPhoto from './PlayerPhoto';
 import { preferredPositionLabels } from './PreferredPosition';
 import { skillCategories } from './skillCategories';
 
-const leagueId = '58864905-5ba1-4a6c-83fb-5204b7879718';
 const score = value => value == null ? '—' : (Number(value) * 10).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 
@@ -108,10 +107,8 @@ function MiniPhoto({ playerId, userId, revision }) {
   </span>;
 }
 
-export default function PlayerCards({ players, preferences = [], jerseys, periodId, periodName, session, isAdmin }) {
+export default function PlayerCards({ data, players, preferences = [], jerseys, periodId, periodName, session, isAdmin }) {
   const {brand}=useBrand();
-  const [data, setData] = useState(null);
-  const [error, setError] = useState('');
   const [selectedPlayer, setSelectedPlayer] = useState(null);
   const [comparisonOpen, setComparisonOpen] = useState(false);
   const [compareA, setCompareA] = useState('');
@@ -129,35 +126,6 @@ export default function PlayerCards({ players, preferences = [], jerseys, period
     setPhotoRevisions(previous => ({ ...previous, [playerId]: (previous[playerId] || 0) + 1 }));
     rowRef.current?.focus({preventScroll:true});
   }
-  useEffect(() => {
-    let cancelled = false;
-    const userId = session?.user?.id;
-    const cacheKey = 'profile-cards:' + (periodId || 'none');
-    const generation = viewSnapshotGeneration();
-    setData(!isAdmin ? readViewSnapshot(userId, cacheKey) : null); setError('');
-    if (!userId) return;
-    const params = { p_league_id: leagueId, p_season_id: periodId };
-    Promise.all([
-      supabase.rpc('get_initial_rating_groups', { p_league_id: leagueId }),
-      supabase.rpc('get_card_category_averages_v2', { p_league_id: leagueId }),
-      supabase.from('leagues').select('minimum_rating_votes').eq('id', leagueId).single(),
-      ...(periodId ? [
-        supabase.rpc('get_season_player_stats', params),
-        supabase.rpc('get_season_skill_progress', params)
-      ] : [])
-    ]).then(results => {
-      if (cancelled) return;
-      const failed = results.find(result => result.error);
-      if (failed) throw failed.error;
-      const [skills, categories, league, stats, progress] = results.map(result => result.data);
-      const value = { skills: skills || [], categories: categories || [], minimum: league.minimum_rating_votes, stats: stats || [], progress: progress || [] };
-      setData(value);
-      if (!isAdmin) writeViewSnapshot(userId, cacheKey, value, generation);
-    }).catch(err => { if (!cancelled) { setData(null); setError(err.message || 'Kartlar yüklenemedi.'); } });
-    return () => { cancelled = true; };
-  }, [session?.user?.id, periodId]);
-  if (error) return <p role="alert">Kartlar yüklenemedi: {error}</p>;
-  if (!data) return <p>Oyuncu kartları yükleniyor…</p>;
   const regular = players.filter(p => !p.is_guest);
   const find = (rows, id) => rows.find(r => r.player_id === id);
   function comparisonData(id) {
