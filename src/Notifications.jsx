@@ -15,6 +15,7 @@ const categories=[
  ['cancelled','Maç / anket iptali','İptal edildiğinde','❌'],
  ['announcement','Yönetici duyurusu','Sana yönelik lig duyurularında','📢']
 ];
+export const notificationCategories=categories;
 export const notificationKinds=categories.map(([kind])=>kind);
 const labels=Object.fromEntries(categories.map(([k,t])=>[k,t]));
 const signs=Object.fromEntries(categories.map(([k,t,d,i])=>[k,i]));
@@ -97,7 +98,7 @@ export function NotificationPreferences({session,leagueId}){
   catch(e){setMessage(userMessage(e));}finally{setBusy(false);}
  }
  return <section className="panel epp-notification-panel">
-  <h2>Bildirim tercihleri</h2><p className="muted">Telefonuna hangi bildirimlerin gelmesini istediğini seç. Uygulama içindeki bildirim merkezinden tüm gelişmeleri görebilirsin. Tercihler tüm cihazlarında geçerlidir; telefon izni her cihazda ayrıca açılır.</p>
+  <h2>Bildirim tercihleri</h2><p className="muted">Telefonuna hangi bildirimlerin gelmesini istediğini seç. Uygulama içindeki bildirim merkezinden tüm gelişmeleri görebilirsin. Tercihler tüm cihazlarında geçerlidir; telefon izni her cihazda ayrıca açılır. Lig yöneticileri tercihlerini ve aktif abonelik durumunu görüntüleyebilir ancak değiştiremez.</p>
   <div className="epp-notification-actions"><button type="button" disabled={!ready||busy} onClick={()=>save(Object.fromEntries(categories.map(([k])=>[k,true])))}>Tümünü aç</button><button type="button" disabled={!ready||busy} onClick={()=>save(Object.fromEntries(categories.map(([k])=>[k,false])))}>Tümünü kapat</button></div>
   <div className="epp-notification-preferences">{categories.map(([kind,title,description,icon])=><label key={kind} className="epp-notification-pref"><span aria-hidden="true">{icon}</span><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" checked={Boolean(prefs[kind])} disabled={!ready||busy} onChange={e=>save({[kind]:e.target.checked})}/></label>)}</div>
   {message&&<p role="status">{message}</p>}
