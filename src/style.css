@@ -1896,7 +1896,7 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-mvp-name{position:relative;min-width:0}
 .epp-mvp-winner.is-celebrated .epp-mvp-name strong{color:#ffe5a0;animation:epp-winner-shine 5s ease-in-out 3s infinite}
 .epp-mvp-celebration{position:absolute;pointer-events:none;inset:0;overflow:visible}
-.epp-mvp-celebration i{position:absolute;left:50%;top:30%;font-size:20px;font-style:normal;color:var(--confetti-color);opacity:0;animation:epp-winner-confetti 2.5s ease-out calc(var(--i)*45ms) 1 both}
+.epp-mvp-celebration i{position:absolute;left:50%;top:30%;font-size:20px;font-style:normal;color:var(--confetti-color);opacity:0;animation:epp-winner-confetti 2.5s ease-out calc(var(--i)*45ms) 2 both}
 @keyframes epp-winner-confetti{0%{opacity:0;transform:translate(0,0) scale(.4)}12%{opacity:1}75%{opacity:.9}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(150deg) scale(.7)}}
 @keyframes epp-winner-shine{0%,65%,100%{text-shadow:none}82%{text-shadow:0 0 9px #ffe08c,0 0 14px #f2b735}}
 @media(prefers-reduced-motion:reduce){.epp-mvp-celebration{display:none}.epp-mvp-winner.is-celebrated .epp-mvp-name strong{animation:none}}
