@@ -127,7 +127,7 @@ export default function PlayerCards({ players, preferences = [], jerseys, period
   function closeCard(playerId) {
     setSelectedPlayer(null);
     setPhotoRevisions(previous => ({ ...previous, [playerId]: (previous[playerId] || 0) + 1 }));
-    rowRef.current?.focus();
+    rowRef.current?.focus({preventScroll:true});
   }
   useEffect(() => {
     let cancelled = false;

@@ -49,7 +49,7 @@ function useLiveMatchData(match,session,active,resultMode,pollId){
  },[id,session?.user?.id,active,resultMode,pollId]);
  return state?.id===id?state:null;
 }
-function MatchResult({match,data,session,active,onDetails,onVote}){
+function MatchResult({match,data,session,onDetails}){
   const {brand}=useBrand();
  const [showRatings,setShowRatings]=useState(false);
  const a=match.team_a_name||'A Takımı',b=match.team_b_name||'B Takımı';
@@ -80,11 +80,10 @@ function MatchResult({match,data,session,active,onDetails,onVote}){
    <div className="epp-promo-when">{date} · {match.venues?.name||'Saha'}</div>
   </div></div>
   {showRatings&&<MatchPerformanceBoard match={match} session={session} matchStats={data} onClose={()=>setShowRatings(false)}/>}
-  <MvpResult match={match} session={session} active={active} onVote={onVote}/>
   <div className="epp-promo-controls"><button type="button" onClick={onDetails}>Maç detayları</button></div>
  </section>;
 }
-export default function MatchDayFeature({matches,polls,session,active,onDetails,onVote}){
+export default function MatchDayFeature({matches,polls,session,active,pausePromo=false,onDetails,onVote}){
   const {brand}=useBrand();
  const today=dateString(), week=weekStart(today);
  const last=[...matches].filter(m=>m.status==='completed'&&m.score_a!=null&&m.score_b!=null).sort((a,b)=>matchKey(b).localeCompare(matchKey(a)))[0];
@@ -98,11 +97,12 @@ export default function MatchDayFeature({matches,polls,session,active,onDetails,
  const fullTeams=a.length>=7&&b.length>=7&&a.length===b.length;
  const validPoll=!poll||(['open','closed'].includes(poll.status)&&Date.parse(poll.opens_at)<=Date.now()&&accepted.length===ids.size&&accepted.every(r=>ids.has(r.player_id)));
  const ready=Boolean(next&&roster&&!roster.error&&fullTeams&&validPoll);
+ const lastResult=last&&<React.Fragment key={last.id}><MatchResult match={last} data={result} session={session} onDetails={onDetails}/><MvpResult match={last} session={session} active={active} onVote={onVote}/></React.Fragment>;
  if(ready){
   const signature=[...a,...b].map(m=>m.player_id+':'+m.team).sort().join('|')+JSON.stringify(roster.extra||null);
-  return <><MatchPromo key={next.id+':'+session.user.id+':'+signature} match={next} session={session} active={active} onDetails={onDetails}/>{last&&<MatchResult key={last.id} match={last} data={result} session={session} active={active} onDetails={onDetails} onVote={onVote}/>}</>;
+  return <><MatchPromo key={next.id+':'+session.user.id+':'+signature} match={next} session={session} active={active&&!pausePromo} onDetails={onDetails}/>{lastResult}</>;
  }
- if(last)return <MatchResult key={last.id} match={last} data={result} session={session} active={active} onDetails={onDetails} onVote={onVote}/>;
+ if(last)return lastResult;
  if(next)return <section className="epp-match-promo"><div className="epp-promo-top"><span><img src={brand.logoUrl} alt=""/> {brand.mark} MATCHDAY</span><span>YENİ MAÇ</span></div><div className="epp-result-message">Yeni maç tanıtımı, kadrolar hazır olduğunda yayımlanacak.</div></section>;
  return null;
 }

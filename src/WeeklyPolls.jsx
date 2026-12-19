@@ -63,6 +63,7 @@ export default function WeeklyPolls({
   onManagePlayers
 }) {
   const [polls, setPolls] = useState([]);
+  const [participantCounts, setParticipantCounts] = useState({});
   const [responses, setResponses] = useState([]);
   const [players, setPlayers] = useState([]);
   const [matches, setMatches] = useState([]);
@@ -148,21 +149,43 @@ export default function WeeklyPolls({
     setLeague(data.league);
     setPeriods(data.periods);
 
-    const now=Date.now();
-    const active=data.polls.filter(p=>p.status==='open' && Date.parse(p.opens_at)<=now && (!p.closes_at || Date.parse(p.closes_at)>now))
-      .sort((a,b)=>a.week_start.localeCompare(b.week_start));
-    setSelectedPoll(previous =>
-      data.polls.some(poll => poll.id === previous)
-        ? previous
-        : active[0]?.id || (isAdmin ? '' : data.polls[0]?.id || '')
-    );
+    setSelectedPoll(previous => data.polls.some(poll => poll.id === previous) ? previous : '');
+    setArchivePoll(previous => data.polls.some(poll => poll.id === previous) ? previous : '');
   }
 
   async function refresh() {
     const request = ++dataRequest.current;
     const userId = userRef.current;
     const data = await fetchData();
-    if (request === dataRequest.current && userId === userRef.current) applyData(data);
+    if (request !== dataRequest.current || userId !== userRef.current) return;
+    applyData(data);
+    void refreshParticipantCounts(data.polls,request,userId);
+  }
+
+  async function refreshParticipantCounts(pollList,request,userId) {
+    // Only fetch accepted response IDs, in bounded batches. A count error
+    // must not hide the poll list or prevent opening/voting in a poll.
+    const ids = pollList.map(p => p.id);
+    const counts = {};
+    for (let i=0; i<ids.length; i+=30) {
+      const batch=ids.slice(i,i+30);
+      try {
+        const batchCounts=Object.fromEntries(batch.map(id=>[id,0]));
+        for(let offset=0;;offset+=500){
+          const rows=checkResult(await supabase.from('weekly_poll_responses').select('poll_id').in('poll_id',batch).eq('response','accepted').order('id').range(offset,offset+499))||[];
+          for(const row of rows)batchCounts[row.poll_id]=(batchCounts[row.poll_id]||0)+1;
+          if(rows.length<500)break;
+        }
+        Object.assign(counts,batchCounts);
+      } catch { /* unavailable counts are shown as — rather than a false zero */ }
+      if(request!==dataRequest.current||userId!==userRef.current)return;
+    }
+    if(request===dataRequest.current&&userId===userRef.current)setParticipantCounts(previous=>{
+      // The open dialog can have a newer, freshly loaded count.
+      const selected=selectedRef.current;
+      if(selected&&previous[selected]!=null&&Object.hasOwn(counts,selected))counts[selected]=previous[selected];
+      return counts;
+    });
   }
 
   async function fetchPollDetails(pollId) {
@@ -196,6 +219,7 @@ export default function WeeklyPolls({
       setResponses(data.responses);
       setBonuses(data.bonuses);
       setDetailsPollId(pollId);
+      setParticipantCounts(previous=>({...previous,[pollId]:data.responses.filter(row=>row.response==='accepted').length}));
     }
   }
 
@@ -203,6 +227,7 @@ export default function WeeklyPolls({
     let cancelled = false;
 
     setPolls([]);
+    setParticipantCounts({});
     setPlayers([]);
     setMatches([]);
     setPeriods([]);
@@ -317,17 +342,10 @@ export default function WeeklyPolls({
     };
   }, [session?.user?.id]);
 
-  const activeAdminPoll=isAdmin?polls.filter(p=>pollIsActive(p,clock)).sort((a,b)=>a.week_start.localeCompare(b.week_start))[0]:null;
-  const activeAdminPollId=activeAdminPoll?.id||'';
-  useEffect(()=>{
-    if(!isAdmin||loading)return;
-    if(archivePoll&&polls.some(p=>p.id===archivePoll)){
-      if(selectedPoll!==archivePoll)setSelectedPoll(archivePoll);
-      return;
-    }
-    if(archivePoll)setArchivePoll('');
-    if(selectedPoll!==activeAdminPollId)setSelectedPoll(activeAdminPollId);
-  },[isAdmin,loading,archivePoll,activeAdminPollId,selectedPoll,polls]);
+  const sortedPolls=[...polls].sort((a,b)=>Number(pollIsActive(b,clock))-Number(pollIsActive(a,clock)) || (b.week_start||'').localeCompare(a.week_start||'') || (b.opens_at||'').localeCompare(a.opens_at||''));
+  const currentPollId=sortedPolls.find(p=>pollIsActive(p,clock))?.id || sortedPolls.filter(p=>p.status==='planned'||(p.status==='open'&&Date.parse(p.opens_at)>clock)).sort((a,b)=>(a.week_start||'').localeCompare(b.week_start||''))[0]?.id;
+
+  const listedPolls=[...sortedPolls].sort((a,b)=>Number(b.id===currentPollId)-Number(a.id===currentPollId));
 
   function openArchive(p){
     if(loading)return;
@@ -343,7 +361,7 @@ export default function WeeklyPolls({
     setArchivePoll('');
     setEditing(false);setAdminForm(null);setManualPlayer('');
     setMessage('');
-    if(selectedPoll!==activeAdminPollId){setDetailsPollId('');setSelectedPoll(activeAdminPollId);}
+    setDetailsPollId('');setSelectedPoll('');
   }
   const poll = polls.find(item=>item.id===selectedPoll);
 
@@ -1118,18 +1136,8 @@ export default function WeeklyPolls({
         <h2>Haftalık katılım anketi</h2>
       </div>
 
-      {league && (
-        <p className="muted">
-          Haftalık anketler Türkiye saatiyle,
-          lig ayarlarında belirlenen gün ve saatte
-          otomatik oluşturulur.
-          Varsayılan kontenjan:
-          {' '}{league.weekly_player_limit} oyuncu.
-        </p>
-      )}
-
-      <p className="muted" role="status">
-        {liveStatus === 'live' ? 'Anlık güncelleme bağlantısı açık.' : 'Anlık bağlantı hazır değil; liste düzenli olarak yenilenir.'}
+      <p className="muted epp-poll-live-status" role="status">
+        {liveStatus === 'live' ? 'Anlık güncelleme açık.' : 'Liste düzenli olarak yenileniyor.'}
       </p>
 
       {message && (
@@ -1149,48 +1157,21 @@ export default function WeeklyPolls({
         </div>
       ) : (
         <>
-          {!isAdmin&&<label>
-            Anket haftası
-
-            <select
-              value={selectedPoll}
-              disabled={loading}
-              onChange={e => {
-                setSelectedPoll(e.target.value);
-                setMessage('');
-              }}
-            >
-              {polls.map(item => (
-                <option key={item.id} value={item.id}>
-                  {item.week_start}
-                  {' — '}
-                  {statusLabels[item.status]}
-                </option>
-              ))}
-            </select>
-          </label>}
-
-          {isAdmin ? <>
-            {!archivePoll&&activeAdminPollId&&selectedPoll===activeAdminPollId&&pollContent}
-            {!archivePoll&&!activeAdminPollId&&<p className="muted">Şu anda açık katılım anketi yok.</p>}
-            {archivePoll&&poll?.id===archivePoll&&<PollArchiveDialog title={'Haftalık anket · '+pollDate(poll)} loading={loading} onClose={closeArchive}>
-              {message&&<div className="notice" role="status">{message}</div>}
-              {pollContent}
-            </PollArchiveDialog>}
-          </> : pollContent}
-          {isAdmin&&polls.some(p=>p.id!==activeAdminPollId)&&<section className="epp-poll-history">
-            <h3>Diğer haftalık anketler</h3>
-            <div className="epp-match-list">
-              {polls.filter(p=>p.id!==activeAdminPollId).map(p=><article key={p.id} className="epp-match-list-item">
-                <button type="button" className="epp-match-list-row epp-poll-history-row" aria-haspopup="dialog" disabled={loading} onClick={()=>openArchive(p)}>
-                  <strong className="epp-match-list-number">Haftalık anket</strong>
-                  <span className="epp-match-list-date">{pollDate(p)}</span>
-                  <span className={'epp-match-list-status status-'+p.status}>{p.status==='open'&&!pollIsActive(p,clock)?(Date.parse(p.opens_at)>clock?'Planlandı':'Kapandı'):statusLabels[p.status]||p.status}</span>
-                  <span className="epp-match-list-chevron" aria-hidden="true">›</span>
-                </button>
-              </article>)}
-            </div>
-          </section>}
+          <div className="epp-match-list epp-poll-list">
+            {listedPolls.map(p=><article key={p.id} className="epp-match-list-item">
+              <button type="button" className="epp-match-list-row epp-poll-history-row" aria-haspopup="dialog" aria-expanded={archivePoll===p.id} disabled={loading} onClick={()=>openArchive(p)}>
+                <strong className="epp-match-list-number">{p.id===currentPollId?'Güncel anket':'Haftalık anket'}</strong>
+                <span className="epp-match-list-date">{pollDate(p)}</span>
+                <span className={'epp-match-list-status status-'+p.status}>{p.status==='open'&&!pollIsActive(p,clock)?(Date.parse(p.opens_at)>clock?'Planlandı':'Kapandı'):statusLabels[p.status]||p.status}</span>
+                <span className="epp-match-list-score" aria-label={'Katılan: '+(participantCounts[p.id]??'bilinmiyor')+' / '+p.player_limit}>{participantCounts[p.id]??'—'}/{p.player_limit}</span>
+                <span className="epp-match-list-chevron" aria-hidden="true">›</span>
+              </button>
+            </article>)}
+          </div>
+          {archivePoll&&poll?.id===archivePoll&&<PollArchiveDialog title={'Haftalık anket · '+pollDate(poll)} loading={loading} onClose={closeArchive}>
+            {message&&<div className="notice" role="status">{message}</div>}
+            {pollContent}
+          </PollArchiveDialog>}
         </>
       )}
     </section>

@@ -1,5 +1,6 @@
 import React, {
   useEffect,
+  useLayoutEffect,
   useState,
   useCallback,
   useRef,
@@ -45,7 +46,7 @@ const Ratings = lazy(loadRatings);
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.39';
+const APP_VERSION = '2.40';
 
 // Warm code only, never mount hidden pages or start their data subscriptions.
 const pageLoaders = {
@@ -189,7 +190,6 @@ export default function App() {
 
   const [league, setLeague] = useState(null);
   const [periods, setPeriods] = useState([]);
-  const [players, setPlayers] = useState([]);
   const [matches, setMatches] = useState([]);
   const [polls, setPolls] = useState([]);
 
@@ -238,6 +238,8 @@ export default function App() {
 
   useEffect(()=>{
     writePageHistory(pageRef.current,true);
+    const previousRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
     let disposed=false,frame=0;
     const activeDialog=()=>[...document.querySelectorAll('dialog[open]')].at(-1);
     const syncDialog=()=>{
@@ -287,6 +289,7 @@ export default function App() {
     window.addEventListener('popstate',onPop);
     return()=>{
       disposed=true;observer.disconnect();
+      window.history.scrollRestoration = previousRestoration;
       window.removeEventListener('popstate',onPop);
       if(frame)window.cancelAnimationFrame(frame);
       dialogBackPending.current=false;modalHistoryClosing.current=false;
@@ -316,8 +319,11 @@ export default function App() {
     }
   }
 
-  useEffect(() => {
+  // Commit a page change, clear gesture styles and reset vertical position
+  // before the browser paints the destination (including Android back).
+  useLayoutEffect(() => {
     resetSlide();
+    window.scrollTo({top:0,left:0,behavior:'instant'});
     return () => {
       if (swipeTimer.current !== null) window.clearTimeout(swipeTimer.current);
       if (swipeFrame.current !== null) window.cancelAnimationFrame(swipeFrame.current);
@@ -471,7 +477,6 @@ export default function App() {
 
     setLeague(null);
     setPeriods([]);
-    setPlayers([]);
     setMatches([]);
     setPolls([]);
 
@@ -565,11 +570,6 @@ export default function App() {
           }),
 
         supabase
-          .from('players')
-          .select('id, is_active, is_guest')
-          .eq('league_id', LEAGUE_ID),
-
-        supabase
           .from('matches')
           .select(`
             id,
@@ -605,7 +605,6 @@ export default function App() {
       const [
         leagueData,
         periodData,
-        playerData,
         matchData,
         pollData
       ] = results.map(checkResult);
@@ -613,7 +612,6 @@ export default function App() {
       return {
         league: leagueData,
         periods: periodData || [],
-        players: playerData || [],
         matches: matchData || [],
         polls: pollData || []
       };
@@ -624,7 +622,6 @@ export default function App() {
   function applyHomeData(data) {
     setLeague(data.league);
     setPeriods(data.periods);
-    setPlayers(data.players);
     setMatches(data.matches);
     setPolls(data.polls);
   }
@@ -758,7 +755,6 @@ export default function App() {
     setAccount({ ...emptyAccount });
     setLeague(null);
     setPeriods([]);
-    setPlayers([]);
     setMatches([]);
     setPolls([]);
 
@@ -772,7 +768,7 @@ export default function App() {
     try{await supabase.auth.signOut({scope:action==='delete'?'local':'global'});}catch{}
     clearViewSnapshots();
     setSession(null);setAccountUserId(null);setAccount({...emptyAccount});
-    setLeague(null);setPeriods([]);setPlayers([]);setMatches([]);setPolls([]);
+    setLeague(null);setPeriods([]);setMatches([]);setPolls([]);
     setMessage(action==='delete'?'Hesabın silindi.':'Lig üyeliğin pasife alındı.');
     setSection('Ana Sayfa');
   }
@@ -799,10 +795,6 @@ export default function App() {
     if (nextSection !== section && (section.startsWith('admin:') || section === 'Değerlendirme' || section === 'Katılım' || section === 'Giriş')) clearViewSnapshots();
     setMessage('');
     setSection(nextSection);
-    if(nextSection!==section && (nextSection.startsWith('admin:') || nextSection==='Yönetim Paneli' || section.startsWith('admin:') || section==='Yönetim Paneli')){
-      window.scrollTo({top:0,left:0,behavior:'instant'});
-
-    }
   }
 
   historyNavigate.current=target=>{
@@ -810,7 +802,6 @@ export default function App() {
     const allowed=target==='Marka Ayarları'?Boolean(session&&account.isBrandOwner&&!accountLoading&&!authLoading):!adminTarget||(session&&account.isAdmin&&!accountLoading&&!authLoading);
     if(!allowed){writePageHistory('Ana Sayfa',true);navigate('Ana Sayfa',true);}
     else navigate(target,true);
-    window.scrollTo({top:0,left:0,behavior:'instant'});
   };
 
   const currentPeriod =
@@ -821,22 +812,6 @@ export default function App() {
       period => period.status === 'planned'
     ) ||
     periods[0];
-
-  const activePlayers = players.filter(
-    player =>
-      player.is_active &&
-      !player.is_guest
-  );
-
-  const guestPlayers = players.filter(
-    player =>
-      player.is_active &&
-      player.is_guest
-  );
-
-  const completedMatches = matches.filter(
-    match => match.status === 'completed'
-  );
 
   const today = new Intl.DateTimeFormat(
     'en-CA',
@@ -971,13 +946,12 @@ export default function App() {
 
     return (
       <div className="stadium-dashboard">
-        <MatchDayFeature key={session.user.id} matches={matches} polls={polls} session={session} active={section==='Ana Sayfa' && !slide} onDetails={()=>navigate('Maçlar')} onVote={()=>navigate('Değerlendirme')}/>
+        <MatchDayFeature key={session.user.id} matches={matches} polls={polls} session={session} active={section==='Ana Sayfa'} pausePromo={Boolean(slide)} onDetails={()=>navigate('Maçlar')} onVote={()=>navigate('Değerlendirme')}/>
 
-        <div className="home-match-row">
           <section className="panel home-next-match">
             <HomeIcon name="ball" className="home-card-icon"/>
             <div className="home-card-content">
-              <h2>Sıradaki maç</h2>
+              <h2>Sıradaki Maç</h2>
               {nextMatch ? <>
                 <h3>{nextMatch.venues?.name || 'Saha bilgisi yok'}</h3>
                 <div className="home-inline-details"><span><HomeIcon name="calendar"/>Tarih: {formatDate(nextMatch.match_date)}</span><span><HomeIcon name="clock"/>Saat: {nextMatch.start_time?.slice(0,5)}{nextMatch.end_time ? ' - '+nextMatch.end_time.slice(0,5) : ''}</span></div>
@@ -986,38 +960,22 @@ export default function App() {
               </> : <p className="muted">Henüz planlanmış yeni maç yok.</p>}
             </div>
           </section>
-          {nextMatch && <MatchFee key={nextMatch.id} matchId={nextMatch.id} session={session} isAdmin={false} compact/>}
-        </div>
-
-        <div className="home-stats">
-          {[
-            ['users','Aktif oyuncular',activePlayers.length,'Lig oyuncuları'],
-            ['guest','Misafir oyuncular',guestPlayers.length,'Aktif misafirler'],
-            ['calendar','Toplam maç',matches.length,'Bütün maç kayıtları'],
-            ['check','Oynanan maçlar',completedMatches.length,'Tamamlanan maçlar']
-          ].map(([icon,title,value,subtitle],i)=><article className="tile home-stat" key={title}>
-            <HomeIcon name={icon} className="home-card-icon"/>
-            <div className="home-card-content"><span>{title}</span><b>{value}</b><small>{subtitle}</small>{i===0 && <button type="button" onClick={()=>navigate('Oyuncu Profil Kartı')}>Oyuncu profillerini gör ›</button>}</div>
-          </article>)}
-        </div>
-
-        <div className="home-bottom-row">
           <section className="panel home-participation">
             <HomeIcon name="clipboard" className="home-card-icon"/>
-            <div className="home-card-content"><h2>Haftalık katılım</h2>
+            <div className="home-card-content"><h2>Haftalık Katılım Anketi</h2>
               {latestPoll ? <>
                 <div className="home-inline-details"><span>Hafta: {formatDate(latestPoll.week_start)}</span><span>Anket durumu: {statusLabels[latestPoll.status] || latestPoll.status}</span><span>Oyuncu kontenjanı: <strong>{latestPoll.player_limit}</strong></span></div>
                 <button type="button" className={currentPollOpen ? 'primary' : ''} onClick={()=>navigate('Katılım')}><HomeIcon name="check"/>{currentPollOpen ? 'Katılım cevabını bildir' : 'Katılım anketlerini gör'}</button>
               </> : <><p className="muted">Henüz haftalık katılım anketi oluşturulmadı.</p><button type="button" onClick={()=>navigate('Katılım')}>Katılım ekranı</button></>}
             </div>
           </section>
+          {nextMatch && <MatchFee key={nextMatch.id} matchId={nextMatch.id} session={session} isAdmin={false} compact/>}
           <section className="panel home-rankings">
             <HomeIcon name="trophy" className="home-card-icon"/>
-            <div className="home-card-content"><h2>Lig sıralamaları</h2><p className="muted">Yetenek, performans, istikrar, gol krallığı ve asist krallığı.</p>
+            <div className="home-card-content"><h2>Lig Sıralamaları</h2><p className="muted">Yetenek, performans, istikrar, gol krallığı ve asist krallığı.</p>
               <div className="actions"><button type="button" className="primary" onClick={()=>navigate('Sıralamalar')}><HomeIcon name="chart"/>Sıralamaları gör</button><button type="button" onClick={()=>navigate('Değerlendirme')}><HomeIcon name="star"/>Oyuncu değerlendir</button></div>
             </div>
           </section>
-        </div>
       </div>
     );
   }
@@ -1229,8 +1187,8 @@ export default function App() {
     const finish = () => {
       swipeTimer.current = null;
       if (commit) {
-        navigate(start.target);
-        window.scrollTo({top:0,behavior:'instant'});
+        if (pageRef.current === start.section) navigate(start.target);
+        else resetSlide();
       } else resetSlide();
     };
     if (reduced) { finish(); return; }
@@ -1258,7 +1216,7 @@ export default function App() {
     const dx = t.clientX - start.x, dy = t.clientY - start.y;
     if (!start.direction) {
       if (Math.abs(dy) > 9 && Math.abs(dy) >= Math.abs(dx)) { swipeStart.current = null; return; }
-      if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)*1.15) return;
+      if (Math.abs(dx) < 14 || Math.abs(dx) < Math.abs(dy)*1.35) return;
       const tabs = [...sections, ...(showManagementTab ? ['Yönetim Paneli', 'admin:league'] : []), 'Giriş'];
       const index = tabs.indexOf(managementPage && section !== 'admin:league' ? 'Yönetim Paneli' : section);
       const direction = dx < 0 ? 1 : -1;
@@ -1311,8 +1269,8 @@ export default function App() {
     const title = target === 'Giriş' && session ? 'Hesabım' :
       managementSections.find(item => item.id === target)?.title || target;
     // Do not mount live data pages, subscriptions or profile photos during a swipe.
-    if(preview)return <div key={'swipe-preview:'+target} className="epp-page-pane is-preview epp-light-preview" aria-hidden="true" inert>
-      <section className="hero"><h1>{title}</h1></section>
+    if(preview)return <div key={'swipe-preview:'+target} className="epp-page-pane is-preview epp-light-preview" aria-hidden="true" inert="">
+      {target!=='Ana Sayfa' && <section className="hero epp-compact-page-title"><h1>{title}</h1></section>}
       <div className="epp-swipe-preview-lines"><span/><span/><span/></div>
     </div>;
     return (
@@ -1320,10 +1278,8 @@ export default function App() {
         className={'epp-page-pane ' + (preview ? 'is-preview' : 'is-current')}
         aria-hidden={preview ? true : undefined} inert={preview ? '' : undefined}>
         {target==='Ana Sayfa' ? <h1 className="epp-home-sr-title">Ana Sayfa</h1> : (
-          <section className="hero">
-            <p className="eyebrow">{brand.league_name.toLocaleUpperCase('tr-TR')}</p>
+          <section className="hero epp-compact-page-title">
             <h1>{title}</h1>
-            <p>Lig yönetim sistemi</p>
           </section>
         )}
         {!preview && message && <div className="notice" role="status">{message}</div>}

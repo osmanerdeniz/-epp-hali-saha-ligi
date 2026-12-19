@@ -1882,3 +1882,28 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 
 /* V2.39 self-service membership and account actions */
 .epp-account-actions{display:grid;gap:12px}.epp-account-action-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid rgba(180,200,190,.25)}.epp-account-action-row>div{flex:1;min-width:0}.epp-account-action-row p{font-size:.85rem;margin:4px 0 0;line-height:1.45}.epp-account-action-row button{flex:0 0 auto}.epp-account-action-dialog{width:min(440px,calc(100% - 25px));max-height:85dvh;box-sizing:border-box;overflow:auto;border:1px solid #a0b1ac;border-radius:14px;background:#12291f;color:#f4f8f4;padding:20px;box-shadow:0 15px 55px #0008}.epp-account-action-dialog::backdrop{background:#00120dc9}.epp-account-action-dialog form{display:grid;gap:13px}.epp-account-action-dialog form h2,.epp-account-action-dialog form p{margin:0}.epp-account-action-dialog form label{display:grid;gap:5px}.epp-account-action-dialog form label input{width:100%;box-sizing:border-box}.epp-account-action-dialog .actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}@media(max-width:520px){.epp-account-action-row{display:grid;gap:8px}.epp-account-action-row button{justify-self:start}}
+
+/* V2.40 — compact shared page titles, ordered home dashboard and celebration. */
+.stadium-home .hero.epp-compact-page-title{min-height:0;padding:8px 0 10px;margin:0}
+.stadium-home .hero.epp-compact-page-title h1{margin:0;font-size:clamp(24px,3.5vw,40px);line-height:1.15;overflow-wrap:anywhere}
+.stadium-dashboard>.epp-mvp-result{margin:0}
+.stadium-dashboard>.home-next-match,.stadium-dashboard>.home-participation,.stadium-dashboard>.match-fee,.stadium-dashboard>.home-rankings{min-width:0;width:100%;box-sizing:border-box}
+.stadium-dashboard>.home-rankings .actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+.stadium-dashboard>.home-rankings .actions button{flex:1;min-width:0}
+.epp-mvp-winner.is-celebrated{position:relative;border-color:#d9ac59;overflow:hidden}
+.epp-mvp-winner.is-celebrated .epp-mvp-photo{box-sizing:border-box;border:2px solid #f6d17d;border-radius:12px;box-shadow:0 0 12px #e9b44e65;overflow:hidden}
+.epp-mvp-winner.is-celebrated>div:last-child{min-width:0;flex:1}
+.epp-mvp-name{position:relative;min-width:0}
+.epp-mvp-winner.is-celebrated .epp-mvp-name strong{color:#ffe5a0;animation:epp-winner-shine 5s ease-in-out 3s infinite}
+.epp-mvp-celebration{position:absolute;pointer-events:none;inset:0;overflow:visible}
+.epp-mvp-celebration i{position:absolute;left:50%;top:30%;font-size:10px;font-style:normal;color:var(--confetti-color);opacity:0;animation:epp-winner-confetti 2.5s ease-out calc(var(--i)*45ms) 1 both}
+@keyframes epp-winner-confetti{0%{opacity:0;transform:translate(0,0) scale(.4)}12%{opacity:1}75%{opacity:.9}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(150deg) scale(.7)}}
+@keyframes epp-winner-shine{0%,65%,100%{text-shadow:none}82%{text-shadow:0 0 9px #ffe08c,0 0 14px #f2b735}}
+@media(prefers-reduced-motion:reduce){.epp-mvp-celebration{display:none}.epp-mvp-winner.is-celebrated .epp-mvp-name strong{animation:none}}
+.stadium-subpage main .epp-match-list-item button.epp-poll-history-row,.epp-match-list-item button.epp-poll-history-row{grid-template-columns:minmax(76px,1.1fr) minmax(76px,1fr) minmax(70px,1fr) minmax(42px,.55fr) 12px}
+.epp-poll-history-row .epp-match-list-score{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:560px){.stadium-home .hero.epp-compact-page-title{padding:6px 0 9px}.stadium-home .hero.epp-compact-page-title h1{font-size:clamp(22px,6.2vw,28px)}.stadium-subpage main .epp-match-list-item button.epp-poll-history-row,.epp-match-list-item button.epp-poll-history-row{grid-template-columns:minmax(59px,1fr) minmax(64px,1fr) minmax(53px,.9fr) minmax(37px,.6fr) 9px;gap:4px}.epp-poll-history-row .epp-match-list-number{font-size:10px}}
+/* Layout changes should not pull the viewport back to an old scroll anchor. */
+.epp-page-viewport{overflow-anchor:none}
+.epp-poll-live-status{font-size:12px;line-height:1.35;margin:4px 0 9px}
+.epp-poll-history-row .epp-match-list-number,.epp-poll-history-row .epp-match-list-status{white-space:normal;overflow-wrap:anywhere}
