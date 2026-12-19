@@ -1928,3 +1928,37 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
  .epp-mvp-reaction-emoji{font-size:12px;}
  .epp-mvp-reaction-count{font-size:10px;}
 }
+
+/* V2.44 — Full-screen weekly participation reminder for unanswered polls. */
+.epp-home-poll-dialog{box-sizing:border-box;width:min(500px,calc(100% - 24px));max-width:100%;max-height:92vh;max-height:92dvh;margin:auto;padding:0;overflow:auto;overscroll-behavior:contain;border:1px solid #9acb99;border-radius:20px;color:#f2f9f0;background:radial-gradient(ellipse at top,#245c42,#0b2d23 60%,#0a241e);box-shadow:0 20px 85px #000a;color-scheme:dark;}
+.epp-home-poll-dialog::backdrop{background:rgba(0,10,13,.86);}
+.epp-home-poll-body{display:flex;flex-direction:column;min-width:0;max-width:500px;margin:auto;padding:22px;gap:14px;}
+.epp-home-poll-top{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.epp-home-poll-icon{display:grid;place-items:center;width:55px;height:55px;border:1px solid #a5da9c;border-radius:15px;color:#ddffc3;background:#356b41;}
+.epp-home-poll-icon svg{width:31px;height:31px;}
+.epp-home-poll-dialog button.epp-home-poll-close{display:grid;place-items:center;flex:none;width:44px;height:44px;min-height:44px;margin:0;padding:0;border:1px solid #79aa89;border-radius:12px;color:#fff;background:#204d36;font-size:28px;line-height:1;}
+.epp-home-poll-dialog h2{margin:0;color:#fff;font-size:clamp(26px,7vw,36px);line-height:1.1;font-weight:850;}
+.epp-home-poll-dialog p{margin:0;color:#d5e9d9;font-size:15px;line-height:1.4;}
+.epp-home-poll-match{display:grid;gap:5px;padding:13px;border:1px solid #8cbc905e;background:#092b25;border-radius:12px;}
+.epp-home-poll-match strong{font-size:18px;overflow-wrap:anywhere;color:#fff;}
+.epp-home-poll-match span{font-size:14px;color:#c7e2cc;}
+.epp-home-poll-capacity{display:grid;gap:6px;}
+.epp-home-poll-capacity>div{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;}
+.epp-home-poll-capacity strong{color:#fae294;font-variant-numeric:tabular-nums;}
+.epp-home-poll-capacity progress{width:100%;height:9px;accent-color:#b7ed89;}
+.epp-home-poll-capacity p{font-size:13px;color:#ffe7aa;}
+.epp-home-poll-options{display:grid;gap:10px;}
+.epp-home-poll-dialog button.epp-home-poll-choice{position:relative;display:flex;align-items:center;justify-content:center;width:100%;min-height:58px;border-radius:12px;padding:10px 48px;margin:0;border:1px solid #8eb09a;color:#fff;background:#224b39;font-size:17px;font-weight:800;line-height:1.2;white-space:normal;touch-action:manipulation;}
+.epp-home-poll-choice>span{position:absolute;left:16px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#ffffff1a;color:inherit;font-size:20px;line-height:1;}
+.epp-home-poll-dialog button.choice-accepted{background:#226b3d;border-color:#a4e7a1;}
+.epp-home-poll-dialog button.choice-undecided{background:#635127;border-color:#e1c477;}
+.epp-home-poll-dialog button.choice-declined{background:#62313a;border-color:#d39b9d;}
+.epp-home-poll-dialog button:disabled{opacity:.5;cursor:default;}
+.epp-home-poll-status{font-size:13px;color:#ffdfa3;line-height:1.4;min-height:0;overflow-wrap:anywhere;}
+.epp-home-poll-status:empty{display:none;}
+.epp-home-poll-dialog button.epp-home-poll-later{margin:0;min-height:44px;padding:8px 12px;border:1px solid transparent;border-radius:9px;background:transparent;color:#c4e0cc;text-decoration:underline;font-size:14px;}
+@media(max-width:720px),(max-width:950px) and (pointer:coarse){
+ .epp-home-poll-dialog{width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;border:0;border-radius:0;inset:0;}
+ .epp-home-poll-body{box-sizing:border-box;min-height:100%;justify-content:center;padding:clamp(14px,5vw,24px);padding-top:max(clamp(14px,5vw,24px),env(safe-area-inset-top));padding-bottom:max(clamp(14px,5vw,24px),env(safe-area-inset-bottom));gap:12px;}
+}
+@media(max-height:600px){.epp-home-poll-body{gap:9px;justify-content:flex-start;}.epp-home-poll-icon{width:44px;height:44px;}.epp-home-poll-dialog button.epp-home-poll-choice{min-height:48px;}}

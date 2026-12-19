@@ -5,7 +5,7 @@ import { supabase } from './supabase';
 import { Shirt, TeamCrest, PitchLines, rowSizes } from './MatchFormation';
 
 const criteria = ['passing','shooting','effort','defending','teamwork','speed','ball_control','dribbling','stamina','positioning','attack'];
-const formatScore = value => value == null ? '—' : value.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const formatScore = value => value == null ? '—' : (value / 10).toLocaleString('tr-TR',{minimumFractionDigits:1,maximumFractionDigits:1});
 function checked(result) {
   if (result.error) throw result.error;
   return result.data;
@@ -76,7 +76,7 @@ function PlayerSlot({id,team,people,scores,goals,assists}) {
     </div>
     <div className="epp-performance-shirt-wrap">
       <Shirt team={team}/>
-      <strong className="epp-performance-score" aria-label={rating ? display+' / 100' : 'Henüz puan yok'} title={rating ? rating.count+' değerlendirme' : 'Henüz puan yok'}>{display}</strong>
+      <strong className="epp-performance-score" aria-label={rating ? display+' / 10' : 'Henüz puan yok'} title={rating ? rating.count+' değerlendirme' : 'Henüz puan yok'}>{display}</strong>
     </div>
     <span className="epp-formation-name">{player?<>{player.first_name}<b>{player.last_name}</b></>:'Oyuncu'}</span>
   </div>;
@@ -149,7 +149,7 @@ export default function MatchPerformanceBoard({match,session,matchStats,onClose}
             <div className="epp-pro-brand"><img src={brand.logoUrl} alt="" width="36" height="36"/><span>{brand.mark}<span className="epp-pro-brand-secondary">{(brand.league_name.startsWith(brand.mark+" ")?brand.league_name.slice(brand.mark.length+1):brand.league_name).toLocaleUpperCase("tr-TR")}</span></span></div>
             <div className="epp-pro-match-meta"><span>{match.match_date?.split('-').reverse().join('.')}</span>{match.venues?.name&&<span>{match.venues.name}</span>}</div>
           </div>
-          <div className="epp-formation-poster-title"><h4>MAÇ PERFORMANSI</h4><div className="epp-performance-result-score">{match.score_a} : {match.score_b}</div><p>Oyuncu ortalamaları / 100</p></div>
+          <div className="epp-formation-poster-title"><h4>MAÇ PERFORMANSI</h4><div className="epp-performance-result-score">{match.score_a} : {match.score_b}</div><p>Oyuncu ortalamaları / 10</p></div>
           <div className="epp-formation-grid">{['A','B'].map(team=><TeamBoard key={team} team={team} match={match} data={data} goals={goals} assists={assists}/>)}</div>
           {(!matchStats||matchStats.error)&&<p className="epp-performance-note" role="status">{matchStats?.error?'Gol ve asist bilgileri alınamadı.':'Gol ve asist bilgileri yükleniyor…'}</p>}
           <p className="epp-performance-note">{data.scores.size?'Puanlar mevcut maç değerlendirmelerinin ortalamasıdır. — : henüz puan yok.':'Henüz bu maç için performans puanı verilmedi.'}</p>

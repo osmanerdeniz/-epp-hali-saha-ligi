@@ -35,6 +35,7 @@ const loadMatchFeeManagement = () => import('./MatchFeeManagement');
 const MatchFeeManagement = lazy(loadMatchFeeManagement);
 import InstallPrompt, { InstallLink } from './InstallPrompt';
 import MatchDayFeature from './MatchDayFeature';
+import HomePollPrompt,{isPollAvailable} from './HomePollPrompt';
 import { useBrand } from './Brand';
 import BrandSettings from './BrandSettings';
 import AccountActions from './AccountActions';
@@ -46,7 +47,7 @@ const Ratings = lazy(loadRatings);
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.43';
+const APP_VERSION = '2.44';
 
 // Warm code only, never mount hidden pages or start their data subscriptions.
 const pageLoaders = {
@@ -671,10 +672,17 @@ export default function App() {
       try {const data=await fetchHomeData();if(!cancelled)applyHomeData(data);}catch{}finally{refreshing=false;}
     }
     const timer=setInterval(refreshQuietly,20000);
+    // A newly opened weekly poll should appear even while the home screen is already open.
+    let pollRefreshTimer;
+    const pollChannel=supabase.channel('epp-home-poll-'+session.user.id)
+      .on('postgres_changes',{event:'*',schema:'public',table:'weekly_polls',filter:'league_id=eq.'+LEAGUE_ID},()=>{
+        clearTimeout(pollRefreshTimer);pollRefreshTimer=setTimeout(refreshQuietly,120);
+      }).subscribe();
     document.addEventListener('visibilitychange',refreshQuietly);
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      clearInterval(timer);clearTimeout(pollRefreshTimer);
+      void supabase.removeChannel(pollChannel);
       document.removeEventListener('visibilitychange',refreshQuietly);
     };
   }, [
@@ -843,6 +851,8 @@ export default function App() {
         > Date.now()
     );
 
+  const promptPoll=[latestPoll,...openPolls].find(p=>isPollAvailable(p,matches.find(m=>m.id===p?.match_id)));
+  const promptMatch=matches.find(m=>m.id===promptPoll?.match_id);
   const headerStatus = currentPeriod
     ? statusLabels[currentPeriod.status]
       || currentPeriod.status
@@ -946,6 +956,10 @@ export default function App() {
 
     return (
       <div className="stadium-dashboard">
+        {promptPoll&&account.player?.is_active&&!account.player?.is_guest&&<HomePollPrompt
+          key={session.user.id+':'+promptPoll.id} poll={promptPoll} match={promptMatch} playerId={account.player.id} userId={session.user.id}
+          active={section==='Ana Sayfa'&&!slide&&!homeLoading} onResponded={label=>setMessage('Katılım cevabın kaydedildi: '+label+'.')}
+          onPollChanged={()=>void refreshHome()}/>}
         <MatchDayFeature key={session.user.id} matches={matches} polls={polls} session={session} active={section==='Ana Sayfa'} pausePromo={Boolean(slide)} onDetails={()=>navigate('Maçlar')} onVote={()=>navigate('Değerlendirme')}/>
 
           <section className="panel home-next-match">
