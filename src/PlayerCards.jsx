@@ -5,78 +5,10 @@ import SkillStars from './SkillStars';
 import PlayerPhoto from './PlayerPhoto';
 import { preferredPositionLabels, preferredFootLabels } from './PreferredPosition';
 import { skillCategories } from './skillCategories';
+import { getPositions, getPositionProgress } from './positionScores';
 
 const score = value => value == null ? '—' : (Number(value) * 10).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-
-const positions = [
-  {
-    "code": "KL",
-    "name": "Kaleci",
-    "weights": {
-      "saves": 65,
-      "positioning": 15,
-      "ball_control": 10,
-      "passing": 10
-    }
-  },
-  {
-    "code": "DF",
-    "name": "Defans",
-    "weights": {
-      "defending": 40,
-      "positioning": 20,
-      "effort": 15,
-      "teamwork": 10,
-      "stamina": 10,
-      "speed": 5
-    }
-  },
-  {
-    "code": "OS",
-    "name": "Orta saha",
-    "weights": {
-      "passing": 25,
-      "ball_control": 20,
-      "teamwork": 20,
-      "stamina": 10,
-      "positioning": 10,
-      "dribbling": 10,
-      "effort": 5
-    }
-  },
-  {
-    "code": "FV",
-    "name": "Forvet",
-    "weights": {
-      "shooting": 30,
-      "attack": 30,
-      "speed": 15,
-      "dribbling": 10,
-      "ball_control": 10,
-      "positioning": 5
-    }
-  }
-];
-
-// Beyan edilen mevki yalnızca mevki uygunluğunu etkiler; ham yetenek puanları değişmez.
-const positionFactors = {
-  DF: { DF: 1.25, FV: 0.83, OS: 0.92, KL: 1 },
-  FV: { DF: 0.83, FV: 1.25, OS: 0.92, KL: 1 },
-  OS: { DF: 0.875, FV: 0.875, OS: 1.25, KL: 1 },
-  KL: { DF: 11/12, FV: 11/12, OS: 11/12, KL: 1.25 }
-};
-
-function getPositions(scores, preferredCode){
-  const factors = positionFactors[preferredCode];
-  return positions.flatMap(p=>{
-    const entries=Object.entries(p.weights);
-    if(entries.some(([key])=>scores?.[key]==null||!Number.isFinite(Number(scores[key]))||Number(scores[key])<1||Number(scores[key])>10))return [];
-    const rawFit=entries.reduce((sum,[key,weight])=>sum+Number(scores[key])*weight,0)/100;
-    const weightedFit=rawFit*(factors?.[p.code]??1);
-    return [{code:p.code,name:p.name,fit:Math.min(10,weightedFit),weightedFit}];
-  }).sort((a,b)=>b.fit-a.fit || b.weightedFit-a.weightedFit);
-}
 
 const miniPositions = [['DF','DFS','Defans'],['FV','HÜC','Hücum'],['OS','ORT','Orta saha'],['KL','KLC','Kaleci']];
 
@@ -137,11 +69,13 @@ export default function PlayerCards({ data, players, preferences = [], feet = []
     const current = progress?.current_scores || initial;
     const preferredCode = preferences.find(p => p.player_id === id)?.position;
     const ready = Boolean(skill?.is_ready);
+    const positionProgress = getPositionProgress(initial,current,preferredCode,ready);
     return {
       player, skill, ready, initial, current,
       initialOverall: ready ? (progress?.initial_scores?.overall ?? skill?.average_rating) : null,
       overall: ready ? (progress?.current_scores?.overall ?? progress?.initial_scores?.overall ?? skill?.average_rating) : null,
-      positions: ready ? getPositions(current, preferredCode) : [],
+      positions: positionProgress.current,
+      initialPositions: positionProgress.initial,
       preferred: preferredPositionLabels[preferredCode] || '—',
       foot: preferredFootLabels[feet.find(p => p.player_id === id)?.foot] || 'Belirtilmedi',
       stats: find(data.stats, id)
@@ -153,7 +87,10 @@ export default function PlayerCards({ data, players, preferences = [], feet = []
   const comparisonRows = [
     ['Genel yetenek', v => v.overall, score],
     ['Başlangıç yeteneği', v => v.initialOverall, score],
-    ...miniPositions.map(([code,,label]) => [label + ' gücü', v => v.positions.find(p => p.code === code)?.fit, score]),
+    ...miniPositions.flatMap(([code,,label]) => [
+      [label + ' (güncel)', v => v.positions.find(p => p.code === code)?.fit, score],
+      [label + ' (başlangıç)', v => v.initialPositions.find(p => p.code === code)?.fit, score]
+    ]),
     ['Beyan edilen mevki', v => v.preferred, v => v],
     ['Kullanılan ayak', v => v.foot, v => v],
     ['Önerilen mevki', v => v.positions[0]?.name || '—', v => v],
@@ -162,7 +99,7 @@ export default function PlayerCards({ data, players, preferences = [], feet = []
   ];
   return <section className="panel epp-cards">
     <h3>Oyuncu Profil Kartı</h3>
-    <p className="muted epp-profile-explanation">{periodName || 'Sezon seçilmedi'} · Küçük kart genel yetenek puanını ve dört mevki puanını gösterir. Dört mevki puanı güncel kriterler ve beyan edilen mevki katsayılarıyla hesaplanır (en fazla 100); en yüksek puan önerilen mevkiyi belirler. Beyan ile öneri farklı olabilir. Beyan tercihi, 12 ham kriteri ve genel yetenek puanını değiştirmez. Altın yıldızlar başlangıç yetenek seviyesini gösterir. Çubuklar güncel puanı gösterir; maç katkıları sezonun planlanan maç sayısına bölünür. Başarı ödülleri henüz etkin değil. Ayrıntılı kartı açmak için oyuncunun satırına dokun.</p>
+    <p className="muted epp-profile-explanation">{periodName || 'Sezon seçilmedi'} · Küçük kart genel yetenek puanını ve dört mevki puanını gösterir. Dört mevki puanı başlangıç ve güncel kriterler için aynı mevki katsayılarıyla ayrı hesaplanır (en fazla 100); en yüksek puan önerilen mevkiyi belirler. Beyan ile öneri farklı olabilir. Beyan tercihi, 12 ham kriteri ve genel yetenek puanını değiştirmez. Altın yıldızlar başlangıç yetenek seviyesini gösterir. Çubuklar güncel puanı gösterir; maç katkıları sezonun planlanan maç sayısına bölünür. Başarı ödülleri henüz etkin değil. Ayrıntılı kartı açmak için oyuncunun satırına dokun.</p>
     {!regular.length && <p>Henüz normal oyuncu kaydı bulunmuyor.</p>}
     {regular.length >= 2 && <div className="epp-profile-comparison">
       <button type="button" className="primary" aria-expanded={comparisonOpen} onClick={() => setComparisonOpen(v => !v)}>
@@ -206,13 +143,14 @@ export default function PlayerCards({ data, players, preferences = [], feet = []
       const initialOverall = progress?.initial_scores?.overall ?? skill?.average_rating;
       const currentOverall = progress?.current_scores?.overall ?? initialOverall;
       const preferredCode = preferences.find(p=>p.player_id===player.id)?.position;
-      const positionScores = skill?.is_ready ? getPositions(current, preferredCode) : [];
+      const expanded = selectedPlayer === player.id;
+      const positionScores = skill?.is_ready ? getPositions(current,preferredCode) : [];
+      const initialPositionScores = expanded && skill?.is_ready ? getPositions(initial,preferredCode) : [];
       const primary = positionScores[0];
       const preferred = preferredPositionLabels[preferredCode];
       const foot = preferredFootLabels[feet.find(p=>p.player_id===player.id)?.foot];
       const primaryName = primary?.code === 'FV' ? 'Hücum' : primary?.name;
       const fullName = player.first_name + ' ' + player.last_name;
-      const expanded = selectedPlayer === player.id;
       return <div key={player.id}>
         <button type="button" className="epp-profile-row" aria-haspopup="dialog" aria-expanded={expanded}
           aria-label={fullName + ' — ' + miniPositions.map(([code,,label]) => label + ': ' + score(positionScores.find(p => p.code === code)?.fit)).join(', ') + ' — Genel yetenek: ' + (skill?.is_ready ? score(currentOverall) : '—') + ' — ayrıntılı kartı aç'}
@@ -255,6 +193,10 @@ export default function PlayerCards({ data, players, preferences = [], feet = []
         <div className="epp-overall-compare">
           <div><small>Güncel</small><b>{skill?.is_ready ? score(currentOverall) : '—'}</b></div>
           <div><small>Başlangıç</small><b>{skill?.is_ready ? score(initialOverall) : '—'}</b><SkillStars group={skill?.is_ready ? skill.rating_group : null}/></div>
+        </div>
+        <div className="epp-initial-position-grid" aria-label="Başlangıç mevki puanları">
+          <small>Başlangıç mevki puanları</small>
+          <div>{miniPositions.map(([code,label,full])=><span key={code}><small>{label}</small><b aria-label={full+' başlangıç mevki puanı'}>{score(initialPositionScores.find(p=>p.code===code)?.fit)}</b></span>)}</div>
         </div>
         <div className="epp-awards epp-awards-pending" aria-label="Ödül alanı — henüz yıldız verilmedi"><span aria-hidden="true">☆</span><span aria-hidden="true">☆</span><span aria-hidden="true">☆</span><small>Yıldız ödülleri yakında</small></div>
         {!skill?.is_ready && <p className="epp-pending">{skill?.vote_count ?? 0}/{data.minimum} değerlendirme</p>}

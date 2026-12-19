@@ -2087,3 +2087,11 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-matrix-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
 .epp-matrix-filters select:disabled{opacity:.65}
 @media(max-width:400px){.epp-matrix-name-col{width:112px}.epp-matrix-phone-col{width:75px}.epp-matrix-type-col{width:82px}.epp-matrix-table{font-size:11px}.epp-matrix-table thead th{font-size:10px}.epp-matrix-state small{font-size:9px}.epp-matrix-scroll.table-wrap{max-height:min(57dvh,500px)}}
+
+/* V2.54: compact baseline positional suitability, separate from current scores. */
+.epp-initial-position-grid{margin:5px 10px 3px;padding:6px 8px;border:1px solid #8a916249;border-radius:7px;background:rgba(10,48,30,.48);text-align:center;line-height:1.2}
+.epp-initial-position-grid>small{display:block;font-size:11px;color:#dce6d5;margin-bottom:4px}
+.epp-initial-position-grid>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.epp-initial-position-grid>div>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.epp-initial-position-grid span small{font-size:9px;color:#cbdac3}
+.epp-initial-position-grid span b{font-size:12px;color:#ffe294;font-variant-numeric:tabular-nums;white-space:nowrap}
