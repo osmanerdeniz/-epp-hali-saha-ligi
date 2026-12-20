@@ -133,7 +133,7 @@ export default function PlayerCards({ data, players, preferences = [], feet = []
       </section>}
     </div>}
     <div className="epp-profile-list">
-    {regular.map(player => {
+    {regular.map((player,index) => {
       const skill = find(data.skills, player.id);
       const categories = find(data.categories, player.id);
       const stats = find(data.stats, player.id);
@@ -153,8 +153,9 @@ export default function PlayerCards({ data, players, preferences = [], feet = []
       const fullName = player.first_name + ' ' + player.last_name;
       return <div key={player.id}>
         <button type="button" className="epp-profile-row" aria-haspopup="dialog" aria-expanded={expanded}
-          aria-label={fullName + ' — ' + miniPositions.map(([code,,label]) => label + ': ' + score(positionScores.find(p => p.code === code)?.fit)).join(', ') + ' — Genel yetenek: ' + (skill?.is_ready ? score(currentOverall) : '—') + ' — ayrıntılı kartı aç'}
+          aria-label={(index + 1) + '. sıra — ' + fullName + ' — ' + miniPositions.map(([code,,label]) => label + ': ' + score(positionScores.find(p => p.code === code)?.fit)).join(', ') + ' — Genel yetenek: ' + (skill?.is_ready ? score(currentOverall) : '—') + ' — ayrıntılı kartı aç'}
           onClick={event => { rowRef.current = event.currentTarget; setSelectedPlayer(player.id); }}>
+          <span className="epp-profile-rank" aria-hidden="true" title="Liste sırası">{index + 1}.</span>
           <strong className="epp-profile-name" title={fullName}>{fullName}</strong>
           <span className="epp-mini-card">
             <span className="epp-mini-score" style={{ textAlign: 'center', paddingRight: 5, borderRight: '1px solid #d4ae5966', minWidth: 36 }}>

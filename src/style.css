@@ -828,6 +828,8 @@ footer {margin-top:36px;padding-block:14px;}
 .epp-profile-list {display:flex;flex-direction:column;gap:3px;}
 .epp-profile-row {display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-height:44px;padding:3px 6px;text-align:left;border-radius:7px;}
 .epp-profile-row:focus-visible {outline:2px solid #f3d07c;outline-offset:2px;}
+.epp-profile-rank {flex:0 0 22px;text-align:right;font-size:12px;line-height:1.2;font-weight:750;font-variant-numeric:tabular-nums;color:#f6dc99;white-space:nowrap;}
+@media(max-width:400px){.epp-profile-rank{flex-basis:17px;font-size:10px;}}
 .epp-profile-name {min-width:0;flex:1;font-size:14px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .epp-mini-card {flex:none;display:flex;align-items:center;gap:4px;padding:2px 4px;border:1px solid #d4ae59;border-radius:5px;background:#153d26;color:#f3e4b9;}
 .epp-mini-scores {display:grid;grid-template-columns:repeat(4,minmax(29px,1fr));gap:3px;line-height:1.1;text-align:center;}
