@@ -17,14 +17,14 @@ export default function ActivityHistory({leagueId}){
  const players=data?.players||[],registered=players.filter(p=>p.registered);
  const evidenceUsers=registered.filter(p=>p.estimated_days>0).length,uncertainUsers=registered.filter(p=>p.uncertain_days>0).length;
  const dayCount=data?.daily?.length||0;
- const shown=players.filter(p=>{
-  if(search&&!p.name.toLocaleLowerCase('tr-TR').includes(search.trim().toLocaleLowerCase('tr-TR')))return false;
+ const ranked=players.filter(p=>{
   if(filter==='evidence')return p.registered&&p.estimated_days>0;
   if(filter==='uncertain')return p.registered&&p.uncertain_days>0;
   if(filter==='unknown')return p.registered&&!p.estimated_days&&!p.uncertain_days;
   if(filter==='unlinked')return !p.registered;
   return true;
  }).sort((a,b)=>Number(b.registered)-Number(a.registered)||b.estimated_days-a.estimated_days||b.uncertain_days-a.uncertain_days||a.name.localeCompare(b.name,'tr'));
+ const shown=ranked.map((p,index)=>({...p,displayRank:index+1})).filter(p=>p.name.toLocaleLowerCase('tr-TR').includes(search.trim().toLocaleLowerCase('tr-TR')));
  return <section className="panel epp-user-activity epp-activity-history">
   <div className="panelhead epp-activity-head"><h2>Geçmiş kullanım</h2><button type="button" disabled={loading} onClick={()=>setReload(n=>n+1)}>{loading?'Yükleniyor…':'Yenile'}</button></div>
   {loading&&!data&&<p role="status">Geçmiş kayıtlar yükleniyor…</p>}
@@ -52,8 +52,9 @@ export default function ActivityHistory({leagueId}){
     <label>Oyuncu ara<input type="search" placeholder="Ad veya soyad" value={search} onChange={event=>setSearch(event.target.value)}/></label>
    </div>
    <div className="epp-activity-list" role="table" aria-label="Tahmini geçmiş kullanım sıklığı">
-    <div className="epp-activity-list-head" role="row"><span role="columnheader">Oyuncu</span><span role="columnheader">Son işlem</span><span role="columnheader">Gün</span></div>
+    <div className="epp-activity-list-head" role="row"><span role="columnheader" className="epp-activity-rank">#</span><span role="columnheader">Oyuncu</span><span role="columnheader">Son işlem</span><span role="columnheader">Gün</span></div>
     {shown.map(p=><div className="epp-activity-row" key={p.player_id} role="row">
+     <span role="cell" className="epp-activity-rank">{p.displayRank}</span>
      <div className="epp-activity-name" role="cell"><strong>{p.name}</strong><small className={'epp-activity-status '+(p.estimated_days?'amber':'neutral')}>{!p.registered?'Hesap eşleşmemiş':p.estimated_days?'Tahmini kayıt':p.uncertain_days?'Yalnız belirsiz anket':'Kayıt yok'}</small></div>
      <span className="epp-activity-date" role="cell">{formatDay(p.last_evidence_day)}</span>
      <div className="epp-history-row-count" role="cell"><strong className="epp-activity-days">{p.registered?p.estimated_days+'/'+dayCount:'—'}</strong>{p.uncertain_days>0&&<small>+{p.uncertain_days} belirsiz</small>}</div>

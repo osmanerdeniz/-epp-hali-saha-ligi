@@ -72,13 +72,8 @@ function RankingTable({ columns, rows, scoreKey, allRows = rows }) {
                 className={rank <= 3 ? 'ranking-top' : ''}
               >
                 <td>
-                  {rank === 1
-                    ? '🥇'
-                    : rank === 2
-                      ? '🥈'
-                      : rank === 3
-                        ? '🥉'
-                        : rank}
+                  <span className="epp-ranking-number">{rank}</span>
+                  {rank <= 3 && <span className="epp-ranking-medal" aria-hidden="true">{['🥇','🥈','🥉'][rank - 1]}</span>}
                 </td>
 
                 <td>{fullName(row)}</td>
@@ -699,6 +694,7 @@ export default function Rankings({ session }) {
                   <table className="ranking-table">
                     <thead>
                       <tr>
+                        <th>Sıra</th>
                         <th>Oyuncu</th>
                         <th>Maç</th>
                         <th>G</th>
@@ -714,8 +710,9 @@ export default function Rankings({ session }) {
                       {sortByScore(
                         seasonStats,
                         'matches_played'
-                      ).map(player => (
+                      ).map((player,index) => (
                         <tr key={player.player_id}>
+                          <td className="epp-ranking-number">{index+1}</td>
                           <td>
                             {fullName(player)}
                           </td>

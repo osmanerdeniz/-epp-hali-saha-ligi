@@ -44,14 +44,14 @@ function MeasuredActivity({leagueId}){
  const seasonAvailable=Boolean(data?.season_start&&data.season_start<=data.today);
  const chosen=filters.find(item=>item.id===filter)||filters[0];
  const field=chosen.field;
- const shown=rows.filter(row=>{
-  if(search&&!String(row.name).toLocaleLowerCase('tr-TR').includes(search.toLocaleLowerCase('tr-TR').trim()))return false;
+ const ranked=rows.filter(row=>{
   if(filter==='all')return true;
   if(filter==='never')return row.registered&&!row.signed_in;
   if(filter==='unlinked')return !row.registered;
   if(filter==='unknown')return row.registered&&row.signed_in&&!row.last_day;
   return row.registered&&Number(row[field])>0;
  }).sort((a,b)=>(b.registered?1:0)-(a.registered?1:0)||Number(b[field]||0)-Number(a[field]||0)||String(b.last_day||'').localeCompare(String(a.last_day||''))||a.name.localeCompare(b.name,'tr'));
+ const shown=ranked.map((row,index)=>({...row,displayRank:index+1})).filter(row=>String(row.name).toLocaleLowerCase('tr-TR').includes(search.toLocaleLowerCase('tr-TR').trim()));
  const metrics=[
   ['Kayıtlı hesap',linked],
   ['Bugün aktif',registered.filter(x=>x.days_today>0).length],
@@ -77,8 +77,9 @@ function MeasuredActivity({leagueId}){
    </div>
    {filter==='season'&&seasonAvailable&&<p className="muted epp-activity-note">Sezon verisi: {dayLabel(seasonFrom)} – {dayLabel(data.today)}.</p>}
    <div className="epp-activity-list" role="table" aria-label="Oyuncu kullanım sıklığı">
-    <div className="epp-activity-list-head" role="row"><span role="columnheader">Oyuncu</span><span role="columnheader">Son kullanım</span><span role="columnheader">{fieldLabel}</span></div>
+    <div className="epp-activity-list-head" role="row"><span role="columnheader" className="epp-activity-rank">#</span><span role="columnheader">Oyuncu</span><span role="columnheader">Son kullanım</span><span role="columnheader">{fieldLabel}</span></div>
     {shown.map(row=>{const [label,color]=status(row,coverage);return <div className="epp-activity-row" role="row" key={row.player_id}>
+     <span role="cell" className="epp-activity-rank">{row.displayRank}</span>
      <div role="cell" className="epp-activity-name"><strong>{row.name}</strong><small className={'epp-activity-status '+color}>{label}</small></div>
      <span role="cell" className="epp-activity-date">{row.last_day===data.today?'Bugün':dayLabel(row.last_day)}</span>
      <strong role="cell" className="epp-activity-days">{row.registered&&denominator>0?Number(row[field]||0)+'/'+denominator:'—'}</strong>

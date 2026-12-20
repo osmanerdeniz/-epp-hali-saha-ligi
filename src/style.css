@@ -2031,7 +2031,7 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-activity-filters label{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:12px;color:#e1eedf}
 .epp-activity-filters :is(input,select){width:100%;min-width:0;inline-size:100%;box-sizing:border-box;min-height:40px;margin:0}
 .epp-activity-list{display:flex;flex-direction:column;gap:4px;min-width:0}
-.epp-activity-list-head,.epp-activity-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(66px,.8fr) minmax(42px,.5fr);align-items:center;gap:6px;padding:8px 6px}
+.epp-activity-list-head,.epp-activity-row{display:grid;grid-template-columns:26px minmax(0,1.4fr) minmax(66px,.8fr) minmax(42px,.5fr);align-items:center;gap:6px;padding:8px 6px}
 .epp-activity-list-head{font-size:11px;color:#d8e9d7;font-weight:700;padding-block:5px}
 .epp-activity-list-head span:last-child,.epp-activity-days{text-align:right}
 .epp-activity-row{border:1px solid #719c7d;border-radius:7px;background:rgba(12,53,36,.85);font-size:13px}
@@ -2065,7 +2065,7 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-matrix-scroll-hint{font-size:11px;line-height:1.35;margin:6px 0}
 .epp-matrix-scroll.table-wrap{position:relative;isolation:isolate;max-width:100%;width:100%;height:auto;max-height:min(58vh,520px);max-height:min(58dvh,520px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y pinch-zoom;border:1px solid #88b893;border-radius:8px;background:#173b2d;margin:6px 0}
 .epp-matrix-scroll .epp-matrix-table{width:max-content;min-width:100%;max-width:none;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:12px;margin:0;color:#edf5ed}
-.epp-matrix-name-col{width:142px}.epp-matrix-phone-col{width:86px}.epp-matrix-type-col{width:92px}
+.epp-matrix-name-col{width:166px}.epp-matrix-phone-col{width:86px}.epp-matrix-type-col{width:92px}
 .epp-matrix-table :is(th,td){margin:0;padding:5px 4px;text-align:center;white-space:normal;vertical-align:middle;border:0;border-bottom:1px solid #547763;border-right:1px solid #547763;box-sizing:border-box}
 .epp-matrix-table :is(th,td):last-child{border-right:0}
 .epp-matrix-table thead th{position:sticky;top:0;z-index:3;background:#173e35;color:#e7f4e4;font-size:11px;line-height:1.2;min-height:42px}
@@ -2086,7 +2086,7 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-matrix-subscription.on{color:#b5efac;font-weight:700}
 .epp-matrix-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
 .epp-matrix-filters select:disabled{opacity:.65}
-@media(max-width:400px){.epp-matrix-name-col{width:112px}.epp-matrix-phone-col{width:75px}.epp-matrix-type-col{width:82px}.epp-matrix-table{font-size:11px}.epp-matrix-table thead th{font-size:10px}.epp-matrix-state small{font-size:9px}.epp-matrix-scroll.table-wrap{max-height:min(57dvh,500px)}}
+@media(max-width:400px){.epp-matrix-name-col{width:136px}.epp-matrix-phone-col{width:75px}.epp-matrix-type-col{width:82px}.epp-matrix-table{font-size:11px}.epp-matrix-table thead th{font-size:10px}.epp-matrix-state small{font-size:9px}.epp-matrix-scroll.table-wrap{max-height:min(57dvh,500px)}}
 
 /* V2.54: compact baseline positional suitability, separate from current scores. */
 .epp-initial-position-grid{margin:5px 10px 3px;padding:6px 8px;border:1px solid #8a916249;border-radius:7px;background:rgba(10,48,30,.48);text-align:center;line-height:1.2}
@@ -2095,3 +2095,10 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-initial-position-grid>div>span{display:flex;flex-direction:column;gap:2px;min-width:0}
 .epp-initial-position-grid span small{font-size:9px;color:#cbdac3}
 .epp-initial-position-grid span b{font-size:12px;color:#ffe294;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* V2.56 — compact row numbers and accessible ranking labels. */
+.epp-activity-rank{font-variant-numeric:tabular-nums;text-align:center;font-weight:750;color:#f6dc99;white-space:nowrap}
+.epp-matrix-name-content{display:grid;grid-template-columns:24px minmax(0,1fr);gap:4px;align-items:center}
+.epp-ranking-number{font-variant-numeric:tabular-nums;font-weight:750}
+.epp-ranking-medal{margin-inline-start:4px}
+@media(max-width:400px){.epp-activity-list-head,.epp-activity-row{grid-template-columns:22px minmax(0,1.4fr) minmax(62px,.8fr) minmax(40px,.5fr);gap:4px}}

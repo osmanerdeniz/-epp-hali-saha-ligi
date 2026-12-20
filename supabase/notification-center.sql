@@ -50,7 +50,7 @@ create function epp_push_internal.members(p_league uuid) returns table(user_id u
 $$;
 revoke all on function epp_push_internal.members(uuid) from public,anon,authenticated;
 create function epp_push_internal.pref(p_user uuid,p_league uuid,p_kind text) returns boolean language sql stable set search_path='' as $$
- select coalesce((select enabled from public.epp_notification_preferences where user_id=p_user and league_id=p_league and kind=p_kind),p_kind='poll_open')
+ select coalesce((select enabled from public.epp_notification_preferences where user_id=p_user and league_id=p_league and kind=p_kind),p_kind in ('poll_open','poll_reminder','roster_full','teams','match_reminder','result','rating','mvp','cancelled','announcement'))
 $$;
 revoke all on function epp_push_internal.pref(uuid,uuid,text) from public,anon,authenticated;
 grant execute on function epp_push_internal.pref(uuid,uuid,text) to service_role;

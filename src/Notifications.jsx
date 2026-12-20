@@ -76,7 +76,7 @@ export function NotificationCenter({session,leagueId,onNavigate}){
   {items.length>=limit&&<button type="button" onClick={()=>setLimit(n=>n+40)}>Daha fazla göster</button>}
  </section>
 }
-function defaultPrefs(){return Object.fromEntries(categories.map(([kind])=>[kind,kind==='poll_open']))}
+function defaultPrefs(){return Object.fromEntries(categories.map(([kind])=>[kind,true]))}
 export function NotificationPreferences({session,leagueId}){
  const uid=session.user.id;const [prefs,setPrefs]=useState(defaultPrefs),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  useEffect(()=>{
@@ -98,7 +98,7 @@ export function NotificationPreferences({session,leagueId}){
   catch(e){setMessage(userMessage(e));}finally{setBusy(false);}
  }
  return <section className="panel epp-notification-panel">
-  <h2>Bildirim tercihleri</h2><p className="muted">Telefonuna hangi bildirimlerin gelmesini istediğini seç. Uygulama içindeki bildirim merkezinden tüm gelişmeleri görebilirsin. Tercihler tüm cihazlarında geçerlidir; telefon izni her cihazda ayrıca açılır. Lig yöneticileri tercihlerini ve aktif abonelik durumunu görüntüleyebilir ancak değiştiremez.</p>
+  <h2>Bildirim tercihleri</h2><p className="muted">Telefonuna hangi bildirimlerin gelmesini istediğini seç. Uygulama içindeki bildirim merkezinden tüm gelişmeleri görebilirsin. Varsayılan olarak tüm türler açıktır; dilediğini kapatabilirsin. Tercihler tüm cihazlarında geçerlidir; telefon izni her cihazda ayrıca açılır. Lig yöneticileri tercihlerini ve aktif abonelik durumunu görüntüleyebilir ancak değiştiremez.</p>
   <div className="epp-notification-actions"><button type="button" disabled={!ready||busy} onClick={()=>save(Object.fromEntries(categories.map(([k])=>[k,true])))}>Tümünü aç</button><button type="button" disabled={!ready||busy} onClick={()=>save(Object.fromEntries(categories.map(([k])=>[k,false])))}>Tümünü kapat</button></div>
   <div className="epp-notification-preferences">{categories.map(([kind,title,description,icon])=><label key={kind} className="epp-notification-pref"><span aria-hidden="true">{icon}</span><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" checked={Boolean(prefs[kind])} disabled={!ready||busy} onChange={e=>save({[kind]:e.target.checked})}/></label>)}</div>
   {message&&<p role="status">{message}</p>}

@@ -90,9 +90,9 @@ export default function NotificationMatrix({leagueId}){
    <div className="table-wrap epp-matrix-scroll" data-no-page-swipe tabIndex={0} role="region" aria-label="Bildirim matrisi, yatay ve dikey kaydırılabilir">
     <table className="epp-matrix-table">
      <colgroup><col className="epp-matrix-name-col"/><col className="epp-matrix-phone-col"/>{columns.map(col=><col className="epp-matrix-type-col" key={col.kind}/>)}</colgroup>
-     <thead><tr><th scope="col" className="epp-matrix-sticky-name">Oyuncu</th><th scope="col">Telefon aboneliği</th>{columns.map(col=><th key={col.kind} scope="col" title={col.label}>{col.short}</th>)}</tr></thead>
-     <tbody>{shown.map(row=><tr key={row.player_id}>
-      <th scope="row" className="epp-matrix-sticky-name">{row.name}</th><td><SubscriptionCell row={row}/></td>
+     <thead><tr><th scope="col" className="epp-matrix-sticky-name"># · Oyuncu</th><th scope="col">Telefon aboneliği</th>{columns.map(col=><th key={col.kind} scope="col" title={col.label}>{col.short}</th>)}</tr></thead>
+     <tbody>{shown.map((row,index)=><tr key={row.player_id}>
+      <th scope="row" className="epp-matrix-sticky-name"><span className="epp-matrix-name-content"><span className="epp-activity-rank" aria-label={(index+1)+'. sıra'}>{index+1}</span><span>{row.name}</span></span></th><td><SubscriptionCell row={row}/></td>
       {columns.map(col=><td key={col.kind}><StateCell pref={row.preferences?.[col.kind]} registered={row.registered} label={col.label} name={row.name}/></td>)}
      </tr>)}</tbody>
      <tfoot><tr><th scope="row" className="epp-matrix-sticky-name">Görünen toplam</th><td><strong>{shownActive}/{shownRegistered.length}</strong><small>Abone</small></td>
