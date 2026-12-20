@@ -858,6 +858,13 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false,
                   )}
 
                       </>}
+                      <div className="rating-match-close-actions">
+                        <button type="button" disabled={loading} onClick={event=>{
+                          const row=event.currentTarget.closest('article')?.querySelector('.epp-match-list-row');
+                          toggle();
+                          requestAnimationFrame(()=>{if(row?.isConnected){row.focus({preventScroll:true});row.scrollIntoView({block:'nearest',behavior:'smooth'});}});
+                        }}>Maç değerlendirmesini kapat ▲</button>
+                      </div>
                     </div>}
                   </article>;
                 })}

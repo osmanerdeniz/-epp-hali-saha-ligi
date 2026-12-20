@@ -38,3 +38,6 @@
 .rating-match-total{color:#ffe29b}
 .rating-match-details{cursor:default;padding:12px 10px;border-top:1px solid #638a6c;min-width:0}
 .rating-match-teams{margin:0 0 10px;text-align:center;overflow-wrap:anywhere}
+
+.rating-match-close-actions{display:flex;justify-content:center;margin-top:14px;padding-top:10px;border-top:1px solid rgba(130,164,142,.45)}
+.rating-match-close-actions button{width:100%;min-height:44px;text-align:center;color:#f1fff4;background:#1a4834;border:1px solid #8fb99a;border-radius:8px}
