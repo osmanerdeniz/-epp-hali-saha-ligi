@@ -50,7 +50,7 @@ const Ratings = lazy(loadRatings);
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.58';
+const APP_VERSION = '2.59';
 
 // Warm code only, never mount hidden pages or start their data subscriptions.
 const pageLoaders = {
@@ -990,7 +990,7 @@ export default function App() {
           key={session.user.id+':'+promptPoll.id} poll={promptPoll} match={promptMatch} playerId={account.player.id} userId={session.user.id}
           active={section==='Ana Sayfa'&&!homeLoading} onResponded={label=>setMessage('Katılım cevabın kaydedildi: '+label+'.')}
           onPollChanged={()=>void refreshHome()}/>}
-        <MatchDayFeature key={session.user.id} matches={matches} polls={visiblePolls} session={session} active={section==='Ana Sayfa'} onDetails={()=>navigate('Maçlar')} onVote={()=>navigate('Değerlendirme')}>
+        <MatchDayFeature key={session.user.id} matches={matches} polls={visiblePolls} session={session} playerId={account.player?.is_active&&!account.player?.is_guest?account.player.id:null} isAdmin={account.isAdmin} active={section==='Ana Sayfa'} onDetails={()=>navigate('Maçlar')} onVote={()=>navigate('Değerlendirme')}>
 
           <section className="panel home-next-match">
             <HomeIcon name="ball" className="home-card-icon"/>

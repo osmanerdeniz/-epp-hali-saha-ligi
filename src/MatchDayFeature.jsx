@@ -4,6 +4,7 @@ import {supabase,readViewSnapshot,writeViewSnapshot,viewSnapshotGeneration} from
 import MatchPromo,{Crest} from './MatchPromo';
 import { MvpResult, useMvp } from './MatchMvp';
 import MatchPerformanceBoard from './MatchPerformanceBoard';
+import MatchComments from './MatchComments';
 
 function checked(r){if(r.error)throw r.error;return r.data;}
 const matchKey=m=>m?m.match_date+'T'+(m.start_time||'00:00'):'';
@@ -58,7 +59,7 @@ function useLiveMatchData(match,session,active,resultMode,pollId){
  },[id,session?.user?.id,active,resultMode,pollId]);
  return state?.id===id?state:null;
 }
-function MatchResult({match,data,session,onDetails}){
+function MatchResult({match,data,session,playerId,isAdmin,active,onDetails}){
   const {brand}=useBrand();
  const [showRatings,setShowRatings]=useState(false);
  const a=match.team_a_name||'A Takımı',b=match.team_b_name||'B Takımı';
@@ -89,10 +90,10 @@ function MatchResult({match,data,session,onDetails}){
    <div className="epp-promo-when">{date} · {match.venues?.name||'Saha'}</div>
   </div></div>
   {showRatings&&<MatchPerformanceBoard match={match} session={session} matchStats={data} onClose={()=>setShowRatings(false)}/>}
-  <div className="epp-promo-controls"><button type="button" onClick={onDetails}>Maç detayları</button></div>
+  <MatchComments match={match} session={session} playerId={playerId} isAdmin={isAdmin} active={active} onDetails={onDetails}/>
  </section>;
 }
-export default function MatchDayFeature({matches,polls,session,active,pausePromo=false,onDetails,onVote,children}){
+export default function MatchDayFeature({matches,polls,session,playerId,isAdmin,active,pausePromo=false,onDetails,onVote,children}){
   const {brand}=useBrand();
  const today=dateString(), week=weekStart(today);
  const last=[...matches].filter(m=>m.status==='completed'&&m.score_a!=null&&m.score_b!=null).sort((a,b)=>matchKey(b).localeCompare(matchKey(a)))[0];
@@ -107,16 +108,16 @@ export default function MatchDayFeature({matches,polls,session,active,pausePromo
  const fullTeams=a.length>=7&&b.length>=7&&a.length===b.length;
  const validPoll=!poll||(['open','closed'].includes(poll.status)&&Date.parse(poll.opens_at)<=Date.now()&&accepted.length===ids.size&&accepted.every(r=>ids.has(r.player_id)));
  const ready=Boolean(next&&roster&&!roster.error&&fullTeams&&validPoll);
- const lastResult=last&&<React.Fragment key={last.id}><MatchResult match={last} data={result} session={session} onDetails={onDetails}/><MvpResult match={last} session={session} data={mvp.data} error={mvp.error} settled={mvp.settled} onVote={onVote}/></React.Fragment>;
+ const lastResult=last&&<React.Fragment key={last.id}><MatchResult match={last} data={result} session={session} playerId={playerId} isAdmin={isAdmin} active={active} onDetails={onDetails}/><MvpResult match={last} session={session} data={mvp.data} error={mvp.error} settled={mvp.settled} onVote={onVote}/></React.Fragment>;
  // Match result and lower cards are immediately usable. The MVP card has
  // its own permanent slot. Keep the component positions stable when a promo
  // becomes available, instead of replacing the entire dashboard branch.
  let promotion=null;
  if(ready){
   const signature=[...a,...b].map(m=>m.player_id+':'+m.team).sort().join('|')+JSON.stringify(roster.extra||null);
-  promotion=<MatchPromo key={next.id+':'+session.user.id+':'+signature} match={next} session={session} active={active&&!pausePromo} onDetails={onDetails}/>;
+  promotion=<MatchPromo key={next.id+':'+session.user.id+':'+signature} match={next} session={session} playerId={playerId} isAdmin={isAdmin} active={active&&!pausePromo} onDetails={onDetails}/>;
  }else if(!last&&next){
-  promotion=<section className="epp-match-promo"><div className="epp-promo-top"><span><img src={brand.logoUrl} alt=""/> {brand.mark} MATCHDAY</span><span>YENİ MAÇ</span></div><div className="epp-result-message">{!roster?'Yeni maç bilgileri yükleniyor…':'Yeni maç tanıtımı, kadrolar hazır olduğunda yayımlanacak.'}</div></section>;
+  promotion=<section className="epp-match-promo"><div className="epp-promo-top"><span><img src={brand.logoUrl} alt=""/> {brand.mark} MATCHDAY</span><span>YENİ MAÇ</span></div><div className="epp-result-message">{!roster?'Yeni maç bilgileri yükleniyor…':'Yeni maç tanıtımı, kadrolar hazır olduğunda yayımlanacak.'}</div><MatchComments key={next.id} match={next} session={session} playerId={playerId} isAdmin={isAdmin} active={active} onDetails={onDetails}/></section>;
  }
  return <>{promotion}{lastResult}{children}</>;
 }

@@ -1,6 +1,7 @@
 import {useBrand} from './Brand';
 import React,{useEffect,useRef,useState} from 'react';
 import {supabase} from './supabase';
+import MatchComments from './MatchComments';
 const duration=18;
 const scenes=[{start:0,end:3},{start:3,end:6},{start:6,end:10},{start:10,end:14},{start:14,end:18}];
 const styles=['1-3-2-1','1-2-3-1','1-3-1-2','1-2-2-2','1-1-3-2'];
@@ -61,7 +62,7 @@ const PromoDeck=React.memo(function PromoDeck({a,b,date,time,venue,data,error,st
     <div {...attrs(4)}><div className="epp-promo-final epp-promo-scene"><div className="epp-promo-kicker">{brand.league_name.toLocaleUpperCase("tr-TR")}</div><h3>MAÇ GÜNÜ</h3><div className="epp-promo-final-duel"><Crest team="A" name={a}/><span>{a} <b>VS</b> {b}</span><Crest team="B" name={b}/></div><strong>{date}{time?' · '+time:''}</strong><p>{venue}</p></div></div>
   </div>;
 });
-export default function MatchPromo({match,session,active=true,onDetails}){
+export default function MatchPromo({match,session,playerId,isAdmin,active=true,onDetails}){
   const {brand}=useBrand();
   const [playing,setPlaying]=useState(false);
   const [muted,setMuted]=useState(false);
@@ -224,10 +225,10 @@ export default function MatchPromo({match,session,active=true,onDetails}){
       <div className="epp-promo-progress" role="progressbar" aria-label="Tanıtım ilerlemesi" aria-valuemin={0} aria-valuemax={duration} aria-valuenow={Math.floor(elapsed)}><span ref={progressRef}/></div>
       <span className="epp-promo-clock">00:{String(elapsed).padStart(2,'0')} / 00:18</span>
       <button type="button" aria-pressed={muted} onClick={()=>setMuted(v=>!v)}>{muted?'Sesi aç':'Sesi kapat'}</button>
-      <button type="button" onClick={onDetails}>Maç detayları</button>
     </div>
     <div className="epp-promo-music"><small>♫ MrClaps_ – Stadium · <a href="https://pixabay.com/music/rock-stadium-487147/" target="_blank" rel="noopener noreferrer">Pixabay lisansı</a></small>
       {audioNotice&&<p role="status" className="epp-promo-audio-notice">{audioNotice}</p>}
     </div>
+    <MatchComments match={match} session={session} playerId={playerId} isAdmin={isAdmin} active={active} onDetails={onDetails}/>
   </section>;
 }

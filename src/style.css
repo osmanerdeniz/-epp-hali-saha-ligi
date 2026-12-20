@@ -2112,3 +2112,26 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-guest-row input[type=checkbox]{width:22px;height:22px;margin:4px}
 .epp-guest-rank{color:#f6dc99;font-variant-numeric:tabular-nums;text-align:center;font-weight:750}
 .epp-guest-name{min-width:0;overflow-wrap:anywhere}.epp-guest-name small{display:block;color:#c7e1cd;font-size:10px}
+
+/* V2.59 — common MATCHDAY footer, newest comment and match discussion. */
+.epp-match-footer{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 12px;background:#0a1b26;border-top:1px solid #42605b}
+.stadium-dashboard .epp-match-promo .epp-match-footer button{min-height:36px;padding:6px 10px;border:1px solid #71928e;background:#173a3e;color:#fff;font-size:12px;white-space:nowrap;margin:0}
+.epp-match-details-trigger{justify-self:end}
+.epp-last-comment{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:#c9dbd4}
+.epp-last-comment strong{color:#f0ca74;font-weight:700}
+.epp-comment-dialog{box-sizing:border-box;width:min(620px,calc(100% - 20px));max-height:86dvh;overflow:auto;background:#0c2330;color:#edf6f2;border:1px solid #7b9e94;border-radius:14px;padding:14px;box-shadow:0 20px 70px #000b}
+.epp-comment-dialog[open]{display:flex;flex-direction:column;gap:10px}
+.epp-comment-dialog::backdrop{background:#020c14bb}
+.epp-comment-dialog-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.epp-comment-dialog-head h3{margin:0 0 3px;color:#f0ca74;font-size:19px}.epp-comment-dialog-head small{color:#cee1d8}
+.epp-comment-dialog button{border:1px solid #71928e;border-radius:7px;background:#173a3e;color:#fff;padding:6px 10px;white-space:nowrap;font-size:12px;min-height:34px}
+.epp-comment-dialog button.primary{background:#236243;color:#fff}.epp-comment-dialog button:disabled{opacity:.5}
+.epp-comment-form{margin:0}.epp-comment-form label{display:grid;gap:5px;color:#edf6f2;font-weight:700}
+.epp-comment-form textarea{box-sizing:border-box;width:100%;resize:vertical;min-height:76px;background:#102e3c;color:#fff;border:1px solid #71928e;border-radius:8px;padding:8px;font-size:16px}
+.epp-comment-form>div{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px}.epp-comment-form small{color:#c9dbd4;font-size:11px}
+.epp-comment-list{display:grid;gap:6px;min-height:0;overflow:auto;overscroll-behavior:contain}
+.epp-comment-item{background:#173641;border:1px solid #42605b;padding:8px;border-radius:8px;min-width:0}
+.epp-comment-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12px}.epp-comment-meta strong{color:#f0ca74;overflow-wrap:anywhere}.epp-comment-meta time{color:#b8d0ce;font-size:11px;margin-left:auto}
+.epp-comment-meta button{min-height:28px;padding:3px 7px;color:#ffe1e1;border-color:#a66b6b;background:#4f2931}
+.epp-comment-item p{white-space:pre-wrap;overflow-wrap:anywhere;margin:5px 0 0;font-size:13px;color:#edf6f2}.epp-comment-status{font-size:12px;color:#e2d4a8;margin:0}
+@media(max-width:520px){.epp-match-footer{gap:5px;padding:7px}.stadium-dashboard .epp-match-promo .epp-match-footer button{padding:5px 7px;font-size:11px;min-height:34px}.epp-last-comment{font-size:11px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;line-height:1.15}.epp-comment-dialog{padding:10px}}
