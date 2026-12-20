@@ -44,6 +44,7 @@ const loadUserActivity=()=>import('./UserActivity');
 const UserActivity=lazy(loadUserActivity);
 import PushSettings, { disableDevicePush, unsubscribeLocalPush } from './PushSettings';
 import { NotificationBell, NotificationCenter, NotificationPreferences, notificationRoutes } from './Notifications';
+import {AdminWeekSummary,PlayerWeekTasks} from './LeagueOperations';
 const loadNotificationManagement = () => import('./NotificationManagement');
 const NotificationManagement = lazy(loadNotificationManagement);
 const loadRatings = () => import('./Ratings');
@@ -52,7 +53,7 @@ const Ratings = lazy(loadRatings);
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.61';
+const APP_VERSION = '2.62';
 
 // Warm code only, never mount hidden pages or start their data subscriptions.
 const pageLoaders = {
@@ -678,7 +679,7 @@ export default function App() {
       refreshing=true;
       try {const data=await fetchHomeData();if(!cancelled)applyHomeData(data);}catch{}finally{refreshing=false;}
     }
-    const timer=setInterval(refreshQuietly,20000);
+    const timer=setInterval(refreshQuietly,45000);
     // A newly opened weekly poll should appear even while the home screen is already open.
     let pollRefreshTimer;
     const pollChannel=supabase.channel('epp-home-poll-'+session.user.id)
@@ -994,6 +995,7 @@ export default function App() {
           onPollChanged={()=>void refreshHome()}/>}
         <MatchDayFeature key={session.user.id} matches={matches} polls={visiblePolls} session={session} playerId={account.player?.is_active&&!account.player?.is_guest?account.player.id:null} isAdmin={account.isAdmin} active={section==='Ana Sayfa'} onDetails={()=>navigate('Maçlar')} onVote={()=>navigate('Değerlendirme')}>
 
+          <PlayerWeekTasks key={'tasks-'+session.user.id} leagueId={LEAGUE_ID} onNavigate={navigate} />
           <section className="panel home-next-match">
             <HomeIcon name="ball" className="home-card-icon"/>
             <div className="home-card-content">
@@ -1035,6 +1037,7 @@ export default function App() {
       return <section className="panel">
         <div className="panelhead"><h2>Yönetim işlemleri</h2></div>
         <p className="muted">{account.isMainAdmin ? 'Ana yönetici' : 'Yardımcı yönetici'} · Çevrimiçi: {onlineCount ?? '—'} · V{APP_VERSION}</p>
+        <AdminWeekSummary leagueId={LEAGUE_ID} onNavigate={navigate}/>
         <div className="grid epp-management-grid">
           {account.isBrandOwner&&<button type="button" className="tile epp-management-card" onClick={()=>navigate('Marka Ayarları')}><span className="epp-management-card-copy"><strong>Marka Ayarları</strong><span className="epp-management-card-description">Yalnızca kurucuya özel</span></span></button>}
           {managementSections.map(item => (

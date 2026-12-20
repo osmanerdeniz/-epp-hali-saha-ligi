@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { supabase, readViewSnapshot, writeViewSnapshot, viewSnapshotGeneration } from './supabase';
 import SkillStars from './SkillStars';
 import RankingPodium from './RankingPodium';
+import SeasonReport from './SeasonReport';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
@@ -10,7 +11,8 @@ const rankingTypes = [
   { id: 'performance', name: 'Performans' },
   { id: 'consistency', name: 'İstikrar' },
   { id: 'goals', name: 'Gol Krallığı' },
-  { id: 'assists', name: 'Asist Krallığı' }
+  { id: 'assists', name: 'Asist Krallığı' },
+  { id: 'report', name: 'Sezon Raporu' }
 ];
 
 function checkResult(result) {
@@ -350,6 +352,7 @@ export default function Rankings({ session }) {
   );
 
   function renderRanking() {
+    if(rankingType==='report' && selectedPeriod)return <SeasonReport leagueId={LEAGUE_ID} periodId={selectedPeriod}/>;
     if (loading) {
       return <p>Sıralamalar yükleniyor…</p>;
     }
@@ -656,7 +659,7 @@ export default function Rankings({ session }) {
 
       {renderRanking()}
 
-      {selectedPeriod && (
+      {selectedPeriod && rankingType!=='report' && (
         <section className="panel">
           <div className="panelhead">
             <h3>Sezon oyuncu istatistikleri</h3>

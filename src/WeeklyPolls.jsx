@@ -1,4 +1,5 @@
 import PollGuestInvites from './PollGuestInvites';
+import WaitlistPanel from './WaitlistPanel';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from './supabase';
@@ -875,6 +876,7 @@ export default function WeeklyPolls({
                 </p>
               )}
 
+              {(isAdmin||canPlayerRespond)&&<WaitlistPanel key={'waitlist-'+poll.id} pollId={poll.id} isAdmin={isAdmin} remaining={remaining} onChanged={reloadPoll}/>}
               <button
                 type="button"
                 onClick={reloadPoll}

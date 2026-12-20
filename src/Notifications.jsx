@@ -4,14 +4,14 @@ export const notificationRoutes=Object.freeze(Object.assign(Object.create(null),
  participation:'Katılım',matches:'Maçlar',ratings:'Değerlendirme',notifications:'Bildirimler'
 }));
 const categories=[
- ['poll_open','Katılım anketi','Anket açıldığında veya misafir daveti geldiğinde','📋'],
+ ['poll_open','Katılım anketi','Anket açıldığında, misafir veya yedek liste daveti geldiğinde','📋'],
  ['poll_reminder','Katılım hatırlatması','24 saat sonra, cevabın yoksa veya kararsızsan','⏳'],
  ['roster_full','Kadro tamamlandı','Kontenjan dolduğunda, maç için hayır demediysen','✅'],
  ['teams','Takımlar açıklandı','Saha dizilişleri kaydedildiğinde, katılacaksan','👕'],
  ['match_reminder','Maç hatırlatması','Maçtan 2 saat önce, katılacaksan','⚽'],
  ['schedule_change','Saha / saat değişikliği','Maç tarihi, saati veya saha değiştiğinde, katılacaksan','🗓️'],
  ['result','Maç sonucu','Skor açıklandığında','📊'],
- ['rating','Performans değerlendirmesi','Oynadığın maç puanlamaya açıldığında','⭐'],
+ ['rating','Performans değerlendirmesi','Oynadığın maç puanlamaya açıldığında veya eksik değerlendirmen hatırlatıldığında','⭐'],
  ['mvp','Maçın adamı','Oylama sonucu kesinleştiğinde','🏆'],
  ['cancelled','Maç / anket iptali','İptal edildiğinde','❌'],
  ['announcement','Yönetici duyurusu','Sana yönelik lig duyurularında','📢']

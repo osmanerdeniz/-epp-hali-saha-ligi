@@ -52,7 +52,7 @@ function useLiveMatchData(match,session,active,resultMode,pollId){
    finally{clearTimeout(deadline);running=false;controller=null;}
   }
   void load();
-  const timer=setInterval(()=>{if(!document.hidden)void load();},15000);
+  const timer=setInterval(()=>{if(!document.hidden)void load();},resultMode?45000:30000);
   const onFocus=()=>{if(!document.hidden)void load();};
   document.addEventListener('visibilitychange',onFocus);
   return()=>{alive=false;clearInterval(timer);controller?.abort();document.removeEventListener('visibilitychange',onFocus);};

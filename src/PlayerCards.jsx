@@ -1,4 +1,5 @@
 import {useBrand} from './Brand';
+import {ratingConfidence} from './opsRules';
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 import SkillStars from './SkillStars';
@@ -200,7 +201,7 @@ export default function PlayerCards({ data, players, preferences = [], feet = []
           <div>{miniPositions.map(([code,label,full])=><span key={code}><small>{label}</small><b aria-label={full+' başlangıç mevki puanı'}>{score(initialPositionScores.find(p=>p.code===code)?.fit)}</b></span>)}</div>
         </div>
         <div className="epp-awards epp-awards-pending" aria-label="Ödül alanı — henüz yıldız verilmedi"><span aria-hidden="true">☆</span><span aria-hidden="true">☆</span><span aria-hidden="true">☆</span><small>Yıldız ödülleri yakında</small></div>
-        {!skill?.is_ready && <p className="epp-pending">{skill?.vote_count ?? 0}/{data.minimum} değerlendirme</p>}
+        <div className="epp-rating-confidence"><span>{skill?.vote_count ?? 0} başlangıç değerlendirmesi · {ratingConfidence(skill?.vote_count).label}</span><progress max={15} value={Math.min(15,Number(skill?.vote_count)||0)} aria-label="15 değerlendirme güvenilirlik hedefi"/></div>
         <div className="epp-category-list epp-category-comparison">
           <div className="epp-category-heading"><span>Yetenek</span><span/><small>Güncel</small><small>Başlangıç</small></div>
           {skillCategories.map(({key,label}) => <div key={key}><span>{label}</span>

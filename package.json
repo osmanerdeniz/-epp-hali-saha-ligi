@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/generate-pwa-icons.mjs && vite build",
+    "build": "npm test && node scripts/generate-pwa-icons.mjs && vite build",
     "preview": "vite preview",
-    "predev": "node scripts/generate-pwa-icons.mjs"
+    "predev": "node scripts/generate-pwa-icons.mjs",
+    "test": "node --test tests/opsRules.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",

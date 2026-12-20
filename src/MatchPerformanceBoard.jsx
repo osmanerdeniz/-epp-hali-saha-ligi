@@ -39,17 +39,9 @@ async function loadBoard(matchId) {
   ])).map(checked);
   const ids=[...new Set((members||[]).filter(m=>m.attendance_status==='attended').map(m=>m.player_id))];
   const people=ids.length ? checked(await supabase.from('players').select('id,first_name,last_name,is_guest').in('id',ids))||[] : [];
-  const votes=[];
-  const limit=500;
-  // Page explicitly, so no score depends on the API's default maximum row count.
-  for(let from=0;;from+=limit){
-    const page=checked(await supabase.from('player_ratings')
-      .select(['id','rater_player_id','rated_player_id','rating',...criteria].join(','))
-      .eq('match_id',matchId).order('id').range(from,from+limit-1))||[];
-    votes.push(...page);
-    if(page.length<limit)break;
-  }
-  return {members:members||[],formation,people,scores:summarizeMatchVotes(votes,members||[],people)};
+  const summary=checked(await supabase.rpc('epp_match_rating_summary',{p_match_id:matchId}))||[];
+  const scores=new Map(summary.map(row=>[row.player_id,{score:Number(row.average_rating)*10,count:Number(row.vote_count)}]));
+  return {members:members||[],formation,people,scores};
 }
 export function matchEventCounts(rows,key) {
   const counts=new Map();
@@ -134,7 +126,7 @@ export default function MatchPerformanceBoard({match,session,matchStats,onClose}
       finally{running=false;}
     }
     void load();
-    const timer=setInterval(load,15000);
+    const timer=setInterval(load,45000);
     document.addEventListener('visibilitychange',load);
     return()=>{alive=false;clearInterval(timer);document.removeEventListener('visibilitychange',load);};
   },[match.id,session?.user?.id,refresh]);
