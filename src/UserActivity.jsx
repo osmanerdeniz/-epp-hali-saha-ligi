@@ -1,7 +1,6 @@
 import React,{useEffect,useState,useRef} from 'react';
 import {supabase} from './supabase';
 import ActivityHistory from './ActivityHistory';
-import NotificationMatrix from './NotificationMatrix';
 
 const filters=[
  {id:'all',label:'Tümü',field:'days_7'},
@@ -94,11 +93,10 @@ function MeasuredActivity({leagueId}){
 export default function UserActivity({leagueId}){
  const [view,setView]=useState('measured');
  return <>
-  <div className="epp-activity-view-tabs epp-activity-view-tabs-three" aria-label="Kullanım verisi türü">
+  <div className="epp-activity-view-tabs" aria-label="Kullanım verisi türü">
    <button type="button" className={view==='measured'?'primary':''} aria-pressed={view==='measured'} onClick={()=>setView('measured')}>Ölçülen kullanım</button>
    <button type="button" className={view==='history'?'primary':''} aria-pressed={view==='history'} onClick={()=>setView('history')}>Geçmiş (tahmini)</button>
-   <button type="button" className={view==='matrix'?'primary':''} aria-pressed={view==='matrix'} onClick={()=>setView('matrix')}>Bildirim Matrisi</button>
   </div>
-  {view==='measured'?<MeasuredActivity leagueId={leagueId}/>:view==='history'?<ActivityHistory leagueId={leagueId}/>:<NotificationMatrix leagueId={leagueId}/>}
+  {view==='measured'?<MeasuredActivity leagueId={leagueId}/>:<ActivityHistory leagueId={leagueId}/>}
  </>;
 }

@@ -43,14 +43,16 @@ import {ActivityNotice,ActivityPrivacyInfo} from './ActivityTracking';
 const loadUserActivity=()=>import('./UserActivity');
 const UserActivity=lazy(loadUserActivity);
 import PushSettings, { disableDevicePush, unsubscribeLocalPush } from './PushSettings';
-import { NotificationBell, NotificationCenter, NotificationPreferences, NotificationAdmin, notificationRoutes } from './Notifications';
+import { NotificationBell, NotificationCenter, NotificationPreferences, notificationRoutes } from './Notifications';
+const loadNotificationManagement = () => import('./NotificationManagement');
+const NotificationManagement = lazy(loadNotificationManagement);
 const loadRatings = () => import('./Ratings');
 const Ratings = lazy(loadRatings);
 
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.60';
+const APP_VERSION = '2.61';
 
 // Warm code only, never mount hidden pages or start their data subscriptions.
 const pageLoaders = {
@@ -60,7 +62,7 @@ const pageLoaders = {
   'admin:players': loadPlayers, 'admin:profiles': loadPlayerProfiles,
   'admin:venues': loadVenues, 'admin:matches': loadMatches,
   'admin:polls': loadWeeklyPolls, 'admin:ratings': loadRatings,
-  'admin:league': loadLeagueSettings, 'admin:fees': loadMatchFeeManagement, 'admin:activity': loadUserActivity
+  'admin:league': loadLeagueSettings, 'admin:fees': loadMatchFeeManagement, 'admin:activity': loadUserActivity, 'admin:notifications': loadNotificationManagement
 };
 function warmPage(page) { pageLoaders[page]?.().catch(() => {}); }
 
@@ -108,7 +110,7 @@ const managementSections = [
   { id: 'admin:fees', title: 'Maç Ücretlendirilmesi', description: 'Maça özel su ve kaleci ücretleri, ücret yayını ve ödeme takibi' },
   { id: 'admin:polls', title: 'Anket Yönetimi', description: 'Katılım cevapları, anket düzenleme ve iptal' },
   { id: 'admin:ratings', title: 'Puanlama Yönetimi', description: 'Değerlendirmeler ve başlangıç puanları' },
-  { id: 'admin:notifications', title: 'Bildirim Yönetimi', description: 'Duyuru gönderme ve gönderim durumları' },
+  { id: 'admin:notifications', title: 'Bildirim Yönetimi', description: 'Duyurular, gönderim durumları ve bildirim matrisi' },
   { id: 'admin:league', title: 'Lig, Sezon ve Yetkiler', description: 'Lig kuralları, sezonlar, ücret ayarları ve yönetici yetkileri' }
 ];
 
@@ -1057,7 +1059,7 @@ export default function App() {
       case 'admin:polls': content = <WeeklyPolls {...managementProps} onManageMatches={() => navigate('admin:matches')} onManagePlayers={() => navigate('admin:players')} />; break;
       case 'admin:ratings': content = <Ratings {...managementProps} />; break;
       case 'admin:activity': content = <UserActivity key={session.user.id} leagueId={LEAGUE_ID} />; break;
-      case 'admin:notifications': content = <NotificationAdmin key={session.user.id} session={session} leagueId={LEAGUE_ID} />; break;
+      case 'admin:notifications': content = <NotificationManagement key={session.user.id} session={session} leagueId={LEAGUE_ID} />; break;
       case 'admin:league': content = <LeagueSettings {...managementProps} />; break;
       default: content = null;
     }

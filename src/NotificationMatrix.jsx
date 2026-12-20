@@ -58,7 +58,7 @@ export default function NotificationMatrix({leagueId}){
  const shownActive=shownRegistered.filter(row=>row.active_subscription===true).length;
  const pct=registered.length?Math.round(active.length*100/registered.length):0;
  return <section className="panel epp-user-activity epp-notification-matrix">
-  <div className="panelhead epp-activity-head"><h2>Bildirim tercihleri</h2><button type="button" disabled={loading} onClick={()=>setReload(n=>n+1)}>{loading?'Yükleniyor…':'Yenile'}</button></div>
+  <div className="panelhead epp-activity-head"><h2>Bildirim matrisi</h2><button type="button" disabled={loading} onClick={()=>setReload(n=>n+1)}>{loading?'Yükleniyor…':'Yenile'}</button></div>
   {loading&&!data&&<p role="status">Bildirim matrisi hazırlanıyor…</p>}
   {error&&<p role="alert" className="notice">Bildirim matrisi yüklenemedi. Yetkini veya bağlantını kontrol et.</p>}
   {data&&<>
