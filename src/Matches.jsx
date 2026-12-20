@@ -782,7 +782,7 @@ export default function Matches({
   const matchNumbers = new Map([...matches].sort((a,b)=>matchDateKey(a).localeCompare(matchDateKey(b)) || a.id.localeCompare(b.id)).map((match,index)=>[match.id,index+1]));
   const orderedMatches = currentMatch ? [currentMatch,...matches.filter(match=>match.id!==currentMatch.id)] : matches;
   const renderMatchCard = match => (
-          <article className={'epp-match-list-item'+(expandedMatch===match.id?' is-expanded':'')} key={match.id}>
+          <article className={'epp-match-list-item'+(expandedMatch===match.id?' is-expanded':'')} key={match.id} onClick={event=>{if(event.target===event.currentTarget&&!loading)void showDetails(match);}}>
             <button type="button" className="epp-match-list-row" aria-haspopup="dialog" aria-expanded={expandedMatch===match.id} disabled={loading} onClick={()=>showDetails(match)}>
               <strong className="epp-match-list-number">{matchNumbers.get(match.id)}. Maç</strong>
               <span className="epp-match-list-date">{match.match_date?.split('-').reverse().join('.') || '—'} <small>{match.start_time?.slice(0,5)}</small></span>

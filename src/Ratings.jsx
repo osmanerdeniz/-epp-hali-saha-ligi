@@ -126,6 +126,9 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false,
   const [minimumVotes, setMinimumVotes] = useState(15);
   const [loading, setLoading] = useState(false);
   const [matchLoading, setMatchLoading] = useState(false);
+  const [matchDataId,setMatchDataId]=useState('');
+  const [matchError,setMatchError]=useState('');
+  const [matchRetry,setMatchRetry]=useState(0);
   const [message, setMessage] = useState('');
 
   async function fetchData() {
@@ -141,11 +144,11 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false,
       supabase
         .from('matches')
         .select(
-          'id, match_date, status, team_a_name, team_b_name, score_a, score_b'
+          'id, match_date, start_time, status, team_a_name, team_b_name, score_a, score_b'
         )
         .eq('league_id', LEAGUE_ID)
-        .eq('status', 'completed')
-        .order('match_date', { ascending: false }),
+        .order('match_date', { ascending: false })
+        .order('start_time', { ascending: false }),
 
       isAdmin ? supabase.rpc('get_initial_rating_groups', {
         p_league_id: LEAGUE_ID
@@ -175,10 +178,12 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false,
       .eq('rater_player_id', currentRater.id)) : [];
 
     const onboarding = leagueData?.initial_ratings_locked_at ? checkResult(await supabase.rpc('epp_new_initial_view',{p_league:LEAGUE_ID})) : {is_new:false,rows:[]};
+    const matchDateKey=match=>(match.match_date||'')+'T'+(match.start_time||'');
+    const numberedMatches=[...(matchData||[])].sort((a,b)=>matchDateKey(a).localeCompare(matchDateKey(b))||a.id.localeCompare(b.id)).map((match,index)=>({...match,match_number:index+1}));
     return {
       onboarding,
       players: playerData || [],
-      matches: matchData || [],
+      matches: numberedMatches.filter(match=>match.status==='completed').reverse(),
       initialVotes: initialData || [],
       summaries: summaryData || [],
       minimumVotes:
@@ -282,6 +287,8 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false,
 
     setMatchMembers([]);
     setMatchVotes([]);
+    setMatchDataId('');
+    setMatchError('');
     setSelectedMatchPlayer('');
     setPerformanceRating({ ...emptyRatings });
     setMatchLoading(false);
@@ -299,10 +306,11 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false,
         if (!cancelled) {
           setMatchMembers(data.members);
           setMatchVotes(data.votes);
+          setMatchDataId(selectedMatch);
         }
       } catch (error) {
         if (!cancelled) {
-          setMessage(error.message);
+          setMatchError(error.message);
         }
       } finally {
         if (!cancelled) {
@@ -316,7 +324,7 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false,
     return () => {
       cancelled = true;
     };
-  }, [selectedMatch, session?.user?.id]);
+  }, [selectedMatch, session?.user?.id, matchRetry]);
 
   const myPlayer = players.find(
     player =>
@@ -484,6 +492,7 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false,
       !selectedMatch ||
       !selectedMatchPlayer ||
       !canRateMatch ||
+      matchDataId!==selectedMatch ||
       !initialLocked ||
       loading ||
       matchLoading
@@ -542,10 +551,6 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false,
       setLoading(false);
     }
   }
-
-  useEffect(()=>{
-    if(mode==='performance' && !selectedMatch && matches.length===1 && !loading) setSelectedMatch(matches[0].id);
-  },[mode,selectedMatch,matches,loading]);
 
   function changeMode(nextMode) {
     setMode(nextMode);
@@ -784,25 +789,25 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false,
               </p>
               {!initialLocked && <div className="notice">Performans puanlaması başlangıç oylaması kapatıldıktan sonra açılır. Maçın Oyuncusu seçimi bağımsızdır.</div>}
 
-              <div className="rating-match-list" role="group" aria-label="Tamamlanan maçlar">
+              <div className="panelhead"><h3>Maçlar</h3><strong className="rating-match-total">{matches.length} maç</strong></div>
+              <div className="epp-match-list epp-rating-match-list" role="group" aria-label="Tamamlanan maçlar">
                 {matches.length===0 ? <p className="muted">Henüz tamamlanmış maç bulunmuyor.</p> : matches.map(match=>{
                   const selected=selectedMatch===match.id;
-                  return <button key={match.id} type="button"
-                    className={selected?'rating-match-choice selected':'rating-match-choice'}
-                    disabled={loading} aria-pressed={selected}
-                    onClick={()=>{if(!selected){setSelectedMatch(match.id);setMessage('');}}}>
-                    <span className="rating-match-date">{match.match_date?.split('-').reverse().join('.')||'Tarih yok'}</span>
-                    <span className="rating-match-line"><span>{match.team_a_name||'A Takımı'}</span><strong>{match.score_a??'—'} : {match.score_b??'—'}</strong><span>{match.team_b_name||'B Takımı'}</span></span>
-                    <span className="rating-match-state">{selected?'✓ Seçili':'Değerlendir →'}</span>
-                  </button>;
-                })}
-              </div>
-
-              {selectedMatch && <MvpVote key={selectedMatch+':'+session.user.id} match={matches.find(m=>m.id===selectedMatch)} session={session}/>}
-              {matchLoading ? (
-                <p>Maç bilgileri yükleniyor…</p>
-              ) : selectedMatch && (
-                <>
+                  const toggle=()=>{if(loading)return;setSelectedMatch(selected?'':match.id);setMessage('');};
+                  return <article key={match.id} className={'epp-match-list-item'+(selected?' is-expanded':'')} onClick={event=>{if(event.target===event.currentTarget)toggle();}}>
+                    <button type="button" className="epp-match-list-row" disabled={loading} aria-expanded={selected} onClick={toggle}>
+                      <strong className="epp-match-list-number">{match.match_number}. Maç</strong>
+                      <span className="epp-match-list-date">{match.match_date?.split('-').reverse().join('.')||'—'} <small>{match.start_time?.slice(0,5)}</small></span>
+                      <span className="epp-match-list-status status-completed">Tamamlandı</span>
+                      <span className="epp-match-list-score">{match.score_a!=null&&match.score_b!=null?match.score_a+' : '+match.score_b:'—'}</span>
+                      <span className="epp-match-list-chevron" aria-hidden="true">{selected?'▴':'▾'}</span>
+                    </button>
+                    {selected&&<div className="epp-match-list-details rating-match-details">
+                      <p className="rating-match-teams"><strong>{match.team_a_name||'A Takımı'}</strong> {match.score_a??'—'} : {match.score_b??'—'} <strong>{match.team_b_name||'B Takımı'}</strong></p>
+                      <MvpVote key={match.id+':'+session.user.id} match={match} session={session}/>
+                      {matchLoading||matchDataId!==match.id ? (
+                        matchError&&!matchLoading?<div className="notice" role="alert">Maç bilgileri yüklenemedi: {matchError} <button type="button" onClick={()=>{setMatchError('');setMatchRetry(v=>v+1);}}>Tekrar dene</button></div>:<p>Maç bilgileri yükleniyor…</p>
+                      ) : <>
                   {!canRateMatch ? (
                     <div className="notice">
                       Bu maça katıldığın
@@ -852,8 +857,11 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false,
                     </>
                   )}
 
-                </>
-              )}
+                      </>}
+                    </div>}
+                  </article>;
+                })}
+              </div>
             </section>
           )}
         </>
