@@ -1,7 +1,7 @@
 import {useBrand} from './Brand';
 import {ratingConfidence} from './opsRules';
 import React, { useEffect, useRef, useState } from 'react';
-import { supabase } from './supabase';
+import {usePlayerPhoto} from './playerPhotoState';
 import SkillStars from './SkillStars';
 import PlayerPhoto from './PlayerPhoto';
 import { preferredPositionLabels, preferredFootLabels } from './PreferredPosition';
@@ -13,10 +13,10 @@ const score = value => value == null ? '—' : (Number(value) * 10).toLocaleStri
 
 const miniPositions = [['DF','DFS','Defans'],['FV','HÜC','Hücum'],['OS','ORT','Orta saha'],['KL','KLC','Kaleci']];
 
-function MiniPhoto({ playerId, userId, revision }) {
+function MiniPhoto({ playerId, userId }) {
   const element = useRef(null);
   const [visible, setVisible] = useState(false);
-  const [url, setUrl] = useState('');
+  const url=usePlayerPhoto(playerId,userId,visible);
   useEffect(() => {
     if (visible || !element.current) return;
     if (typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
@@ -26,15 +26,6 @@ function MiniPhoto({ playerId, userId, revision }) {
     observer.observe(element.current);
     return () => observer.disconnect();
   }, [visible]);
-  useEffect(() => {
-    setUrl('');
-    if (!visible || !userId) return;
-    let active = true, objectUrl;
-    supabase.storage.from('epp-player-photos').download(playerId + '.jpg').then(({data,error}) => {
-      if (!error && data && active) { objectUrl = URL.createObjectURL(data); setUrl(objectUrl); }
-    }).catch(() => {});
-    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [visible, playerId, userId, revision]);
   return <span className="epp-mini-photo" ref={element} aria-hidden="true">
     {url ? <img src={url} alt="" decoding="async" /> : <svg viewBox="0 0 100 110"><circle cx="50" cy="30" r="20" fill="#b6c9b4"/><path d="M31 55L9 67 1 90 18 99 25 86 25 110 75 110 75 86 82 99 99 90 91 67 69 55Q50 70 31 55Z" fill="#b32c3b"/><path d="M39 62V110M61 62V110" stroke="#193a29" strokeWidth="11"/></svg>}
   </span>;
@@ -46,17 +37,15 @@ export default function PlayerCards({ data, players, preferences = [], feet = []
   const [comparisonOpen, setComparisonOpen] = useState(false);
   const [compareA, setCompareA] = useState('');
   const [compareB, setCompareB] = useState('');
-  const [photoRevisions, setPhotoRevisions] = useState({});
   const dialogRef = useRef(null);
   const rowRef = useRef(null);
-  useEffect(() => { setSelectedPlayer(null); setPhotoRevisions({}); }, [session?.user?.id, periodId]);
+  useEffect(() => { setSelectedPlayer(null); }, [session?.user?.id, periodId]);
   useEffect(() => { setComparisonOpen(false); setCompareA(''); setCompareB(''); }, [session?.user?.id]);
   useEffect(() => {
     if (selectedPlayer && data && dialogRef.current && !dialogRef.current.open) dialogRef.current.showModal();
   }, [selectedPlayer, data]);
-  function closeCard(playerId) {
+  function closeCard() {
     setSelectedPlayer(null);
-    setPhotoRevisions(previous => ({ ...previous, [playerId]: (previous[playerId] || 0) + 1 }));
     rowRef.current?.focus({preventScroll:true});
   }
   const regular = players.filter(p => !p.is_guest);
@@ -122,7 +111,7 @@ export default function PlayerCards({ data, players, preferences = [], feet = []
           <table style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead><tr>
               <th scope="col" style={{ width: '40%', textAlign: 'left', padding: 5 }}>Ölçüt</th>
-              {[a,b].map(v => <th key={v.player.id} scope="col" style={{ width: '30%', padding: 5, overflowWrap: 'anywhere' }}><span style={{display:'flex',justifyContent:'center',marginBottom:4}}><MiniPhoto playerId={v.player.id} userId={session?.user?.id} revision={photoRevisions[v.player.id] || 0}/></span>{name(v.player)}</th>)}
+              {[a,b].map(v => <th key={v.player.id} scope="col" style={{ width: '30%', padding: 5, overflowWrap: 'anywhere' }}><span style={{display:'flex',justifyContent:'center',marginBottom:4}}><MiniPhoto playerId={v.player.id} userId={session?.user?.id}/></span>{name(v.player)}</th>)}
             </tr></thead>
             <tbody>{comparisonRows.map(([label,getValue,format]) => <tr key={label} style={{ borderTop: '1px solid #8a945644' }}>
               <th scope="row" style={{ textAlign: 'left', fontWeight: 500, padding: '6px 3px', overflowWrap: 'anywhere' }}>{label}</th>
@@ -167,11 +156,11 @@ export default function PlayerCards({ data, players, preferences = [], feet = []
                 <small>{label}</small><b>{score(positionScores.find(p => p.code === code)?.fit)}</b>
               </span>)}
             </span>
-            <MiniPhoto playerId={player.id} userId={session?.user?.id} revision={photoRevisions[player.id] || 0}/>
+            <MiniPhoto playerId={player.id} userId={session?.user?.id}/>
           </span>
           <span aria-hidden="true">›</span>
         </button>
-        {expanded && <dialog className="epp-profile-dialog" ref={dialogRef} aria-label={fullName + ' profil kartı'} onClose={() => closeCard(player.id)}>
+        {expanded && <dialog className="epp-profile-dialog" ref={dialogRef} aria-label={fullName + ' profil kartı'} onClose={closeCard}>
           <div className="epp-profile-dialog-close"><button type="button" autoFocus onClick={() => dialogRef.current?.close()}>Kapat ✕</button></div>
           <article className="epp-card">
         <div className="epp-card-top">
