@@ -26,7 +26,7 @@ export function PlayerWeekTasks({leagueId,onNavigate}){
  const tasks=playerActions(data?.member);
  if(error)return <section className="epp-ops-panel"><span>Haftalık görevler yüklenemedi.</span> <button type="button" onClick={refresh}>Yenile</button></section>;
  if(!tasks.length)return null;
- return <section className="epp-ops-panel"><h3>Yapılacaklar</h3><div className="epp-ops-task-list">{tasks.map(([key,label,route])=><button type="button" key={key} onClick={()=>onNavigate(route)}>{label}<span aria-hidden="true"> →</span></button>)}</div></section>;
+ return <section className="epp-ops-panel"><h3>Yapılacaklar</h3><div className="epp-ops-task-list">{tasks.map(([key,label,route])=><button type="button" key={key} onClick={()=>onNavigate(route,key)}>{label}<span aria-hidden="true"> →</span></button>)}</div></section>;
 }
 export function AdminWeekSummary({leagueId,onNavigate}){
  const {data,error,refresh}=useWeekActions(leagueId);

@@ -53,7 +53,7 @@ const Ratings = lazy(loadRatings);
 const LEAGUE_ID =
   '58864905-5ba1-4a6c-83fb-5204b7879718';
 
-const APP_VERSION = '2.63';
+const APP_VERSION = '2.64';
 
 // Warm code only, never mount hidden pages or start their data subscriptions.
 const pageLoaders = {
@@ -174,6 +174,7 @@ const emptyAccount = {
 
 export default function App() {
   const {brand}=useBrand();
+  const [ratingEntryMode,setRatingEntryMode]=useState('performance');
   const [section, setSection] =
     useState(initialSection);
   useEffect(()=>{
@@ -801,7 +802,8 @@ export default function App() {
     return () => window.clearTimeout(id);
   }, [section]);
 
-  function navigate(nextSection,fromHistory=false) {
+  function navigate(nextSection,fromHistory=false,ratingMode='performance') {
+    if(nextSection==='Değerlendirme')setRatingEntryMode(ratingMode);
     if(nextSection!==pageRef.current&&!fromHistory){
       // Navigation initiated from an open dialog replaces its temporary entry.
       writePageHistory(nextSection,Boolean(window.history.state?.eppPage?.modal));
@@ -995,7 +997,7 @@ export default function App() {
           onPollChanged={()=>void refreshHome()}/>}
         <MatchDayFeature key={session.user.id} matches={matches} polls={visiblePolls} session={session} playerId={account.player?.is_active&&!account.player?.is_guest?account.player.id:null} isAdmin={account.isAdmin} active={section==='Ana Sayfa'} onDetails={()=>navigate('Maçlar')} onVote={()=>navigate('Değerlendirme')}>
 
-          <PlayerWeekTasks key={'tasks-'+session.user.id} leagueId={LEAGUE_ID} onNavigate={navigate} />
+          <PlayerWeekTasks key={'tasks-'+session.user.id} leagueId={LEAGUE_ID} onNavigate={(route,key)=>navigate(route,false,key==='new_initial'?'initial':'performance')} />
           <section className="panel home-next-match">
             <HomeIcon name="ball" className="home-card-icon"/>
             <div className="home-card-content">
@@ -1060,7 +1062,7 @@ export default function App() {
       case 'admin:matches': content = <Matches {...managementProps} />; break;
       case 'admin:fees': content = <MatchFeeManagement {...managementProps} />; break;
       case 'admin:polls': content = <WeeklyPolls {...managementProps} onManageMatches={() => navigate('admin:matches')} onManagePlayers={() => navigate('admin:players')} />; break;
-      case 'admin:ratings': content = <Ratings {...managementProps} />; break;
+      case 'admin:ratings': content = <Ratings {...managementProps} initialMode="initial" />; break;
       case 'admin:activity': content = <UserActivity key={session.user.id} leagueId={LEAGUE_ID} />; break;
       case 'admin:notifications': content = <NotificationManagement key={session.user.id} session={session} leagueId={LEAGUE_ID} />; break;
       case 'admin:league': content = <LeagueSettings {...managementProps} />; break;
@@ -1157,7 +1159,7 @@ export default function App() {
         );
 
       case 'Değerlendirme':
-        return <Ratings {...sharedProps} />;
+        return <Ratings {...sharedProps} initialMode={ratingEntryMode} />;
 
       default:
         return renderHome();

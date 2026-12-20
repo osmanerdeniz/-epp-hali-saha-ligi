@@ -99,8 +99,9 @@ function InitialPlayerPicker({ players, ratedIds, selected, onSelect, disabled }
   );
 }
 
-export default function Ratings({ session, isAdmin = false, isMainAdmin = false }) {
-  const [mode, setMode] = useState('initial');
+export default function Ratings({ session, isAdmin = false, isMainAdmin = false, initialMode = 'performance' }) {
+  const [mode, setMode] = useState(initialMode);
+  useEffect(()=>setMode(initialMode),[initialMode]);
   const [players, setPlayers] = useState([]);
   const [matches, setMatches] = useState([]);
   const [initialVotes, setInitialVotes] = useState([]);
@@ -546,6 +547,10 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
     }
   }
 
+  useEffect(()=>{
+    if(mode==='performance' && !selectedMatch && matches.length===1 && !loading) setSelectedMatch(matches[0].id);
+  },[mode,selectedMatch,matches,loading]);
+
   function changeMode(nextMode) {
     setMode(nextMode);
     setMessage('');
@@ -568,28 +573,9 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
         <h2>Oyuncu değerlendirmeleri</h2>
       </div>
 
-      <div className="actions">
-        <button
-          type="button"
-          disabled={loading}
-          className={
-            mode === 'initial' ? 'primary' : ''
-          }
-          onClick={() => changeMode('initial')}
-        >
-          Yetenek değerlendirmesi
-        </button>
-
-        <button
-          type="button"
-          disabled={loading}
-          className={
-            mode === 'performance' ? 'primary' : ''
-          }
-          onClick={() => changeMode('performance')}
-        >
-          Maç performansı
-        </button>
+      <div className="rating-mode-tabs" role="group" aria-label="Değerlendirme türü">
+        <button type="button" disabled={loading} className={mode==='performance'?'primary':''} aria-pressed={mode==='performance'} onClick={()=>changeMode('performance')}>Maç Performansı</button>
+        <button type="button" disabled={loading} className={mode==='initial'?'primary':''} aria-pressed={mode==='initial'} onClick={()=>changeMode('initial')}>Yetenek Puanı</button>
       </div>
 
       {message && (
@@ -802,38 +788,19 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
               </p>
               {!initialLocked && <div className="notice">Performans puanlaması başlangıç oylaması kapatıldıktan sonra açılır. Maçın Oyuncusu seçimi bağımsızdır.</div>}
 
-              <label>
-                Maç seçimi
-
-                <select
-                  value={selectedMatch}
-                  disabled={loading}
-                  onChange={e =>
-                    setSelectedMatch(e.target.value)
-                  }
-                >
-                  <option value="">
-                    Maç seç
-                  </option>
-
-                  {matches.map(match => (
-                    <option
-                      key={match.id}
-                      value={match.id}
-                    >
-                      {match.match_date}
-                      {' — '}
-                      {match.team_a_name}
-                      {' '}
-                      {match.score_a ?? '-'}
-                      {':'}
-                      {match.score_b ?? '-'}
-                      {' '}
-                      {match.team_b_name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="rating-match-list" role="group" aria-label="Tamamlanan maçlar">
+                {matches.length===0 ? <p className="muted">Henüz tamamlanmış maç bulunmuyor.</p> : matches.map(match=>{
+                  const selected=selectedMatch===match.id;
+                  return <button key={match.id} type="button"
+                    className={selected?'rating-match-choice selected':'rating-match-choice'}
+                    disabled={loading} aria-pressed={selected}
+                    onClick={()=>{if(!selected){setSelectedMatch(match.id);setMessage('');}}}>
+                    <span className="rating-match-date">{match.match_date?.split('-').reverse().join('.')||'Tarih yok'}</span>
+                    <span className="rating-match-line"><span>{match.team_a_name||'A Takımı'}</span><strong>{match.score_a??'—'} : {match.score_b??'—'}</strong><span>{match.team_b_name||'B Takımı'}</span></span>
+                    <span className="rating-match-state">{selected?'✓ Seçili':'Değerlendir →'}</span>
+                  </button>;
+                })}
+              </div>
 
               {selectedMatch && <MvpVote key={selectedMatch+':'+session.user.id} match={matches.find(m=>m.id===selectedMatch)} session={session}/>}
               {matchLoading ? (
