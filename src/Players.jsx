@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
+import GuestStatusManager from './GuestStatusManager';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
@@ -26,7 +27,7 @@ export default function Players({ session, isAdmin = false }) {
   async function loadPlayers() {
     const { data, error } = await supabase
       .from('players')
-      .select('id, first_name, last_name, is_active, is_guest, auth_user_id, account_deleted_at').is('rented_keeper_slot',null)
+      .select('id, first_name, last_name, is_active, is_guest, auth_user_id, account_deleted_at, invite_only').is('rented_keeper_slot',null)
       .eq('league_id', LEAGUE_ID)
       .order('first_name');
 
@@ -49,7 +50,7 @@ export default function Players({ session, isAdmin = false }) {
       try {
         const { data, error } = await supabase
           .from('players')
-          .select('id, first_name, last_name, is_active, is_guest, auth_user_id, account_deleted_at').is('rented_keeper_slot',null)
+          .select('id, first_name, last_name, is_active, is_guest, auth_user_id, account_deleted_at, invite_only').is('rented_keeper_slot',null)
           .eq('league_id', LEAGUE_ID)
           .order('first_name');
 
@@ -383,7 +384,7 @@ export default function Players({ session, isAdmin = false }) {
               disabled={loading || Boolean(editingPlayer?.auth_user_id && !editingPlayer.is_guest)}
               onChange={e => setIsGuest(e.target.checked)}
             />
-            Misafir oyuncu
+            Hesapsız misafir oyuncu
           </label>
           {editingPlayer?.auth_user_id && !editingPlayer.is_guest ? (
             <p className="muted">Hesabı eşleştirilmiş oyuncu misafire dönüştürülemez.</p>
@@ -420,6 +421,8 @@ export default function Players({ session, isAdmin = false }) {
           {message}
         </div>
       )}
+
+      {isAdmin && <GuestStatusManager key={session?.user?.id} leagueId={LEAGUE_ID} players={players} onSaved={loadPlayers}/>}
 
       <section className="panel">
         <h3>Sezona özel forma numaraları</h3>
@@ -492,8 +495,8 @@ export default function Players({ session, isAdmin = false }) {
 
               <p>
                 {player.is_guest
-                  ? 'Misafir oyuncu'
-                  : 'Normal oyuncu'}
+                  ? 'Hesapsız misafir oyuncu'
+                  : player.invite_only ? 'Misafir (davetli)' : 'Asıl oyuncu'}
               </p>
 
               <p>

@@ -1,3 +1,4 @@
+import PollGuestInvites from './PollGuestInvites';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from './supabase';
@@ -134,7 +135,7 @@ export default function WeeklyPolls({
     ] = results.map(checkResult);
 
     return {
-      polls: pollData || [],
+      polls: (pollData || []).filter(p=>isAdmin || ['closed','cancelled'].includes(p.status) || !(playerData||[]).some(player=>player.auth_user_id===userRef.current && (p.invite_only_player_ids||[]).includes(player.id) && !(p.invited_player_ids||[]).includes(player.id))),
       players: playerData || [],
       matches: matchData || [],
       periods: periodData || [],
@@ -372,6 +373,7 @@ export default function WeeklyPolls({
       !player.is_guest
   );
 
+  const canPlayerRespond = Boolean(myPlayer && (!(poll?.invite_only_player_ids||[]).includes(myPlayer.id) || (poll?.invited_player_ids||[]).includes(myPlayer.id)));
   const myResponse = responses.find(
     item => item.player_id === myPlayer?.id
   );
@@ -438,7 +440,7 @@ export default function WeeklyPolls({
   }
   const rentedCount = accepted.filter(r => players.some(p => p.id === r.player_id && p.rented_keeper_slot != null)).length;
   const canManageKeepers = Boolean(canManageResponses && linkedMatch);
-  const manualPlayers = players.filter(player => player.is_active && player.rented_keeper_slot == null)
+  const manualPlayers = players.filter(player => player.is_active && player.rented_keeper_slot == null && (!(poll?.invite_only_player_ids||[]).includes(player.id)||(poll?.invited_player_ids||[]).includes(player.id)))
     .sort((a,b) => (a.first_name + ' ' + a.last_name).localeCompare(b.first_name + ' ' + b.last_name,'tr'));
   const manualCurrent = responses.find(item => item.player_id === manualPlayer);
   const manualIsGuest = Boolean(players.find(p=>p.id===manualPlayer)?.is_guest);
@@ -485,7 +487,7 @@ export default function WeeklyPolls({
   async function respond(response) {
     if (
       !session ||
-      !myPlayer ||
+      !canPlayerRespond ||
       !poll ||
       !isOpen ||
       loading
@@ -791,13 +793,15 @@ export default function WeeklyPolls({
                    <div className="actions">
                      <button type="button" className="primary" disabled={loading || accepted.length < minimumMatch || reducedApproved} onClick={confirmReducedMatch}>{accepted.length} kişiyle maçı onayla</button>
                      <button type="button" disabled={loading || !canExtend} onClick={extendPoll}>Anketi maçtan 1 saat öncesine kadar uzat</button>
-                     {onManagePlayers && <button type="button" onClick={onManagePlayers}>Misafir oyuncu kaydı</button>}
+                     {onManagePlayers && <button type="button" onClick={onManagePlayers}>Oyuncu Yönetimi</button>}
                      {onManageMatches && <button type="button" onClick={onManageMatches}>Kadro, ücret veya erteleme</button>}
                      <button type="button" className="danger" disabled={loading} onClick={() => {startEditing();setAdminForm(previous=>({...previous,status:'cancelled',cancellation_reason:'insufficient_players'}));}}>Yetersiz katılımla anketi iptal et</button>
                    </div>
                    <small>Anket iptali ve maç kaydı ayrı işlemlerdir. Maçın durumunu Maç Yönetimi bölümünden de kontrol edin.</small>
                  </section>
                )}
+
+               {isAdmin && <PollGuestInvites key={poll.id} poll={poll} players={players} remaining={remaining} canInvite={canManageResponses&&isOpen&&remaining>0} loading={loading} onInvited={async()=>{await refresh();await refreshDetails(poll.id);}}/>}
 
                {canManageKeepers && (
                  <section className="panel">
@@ -824,7 +828,7 @@ export default function WeeklyPolls({
                 </div>
               )}
 
-              {myPlayer && isOpen ? (
+              {canPlayerRespond && isOpen ? (
                 <section className="panel">
                   <h3>Katılım durumunu bildir</h3>
 
@@ -867,7 +871,7 @@ export default function WeeklyPolls({
                 <p className="muted">
                   {!myPlayer
                     ? 'Cevap vermek için aktif oyuncu hesabı gereklidir.'
-                    : 'Bu anket şu anda cevap vermeye açık değil.'}
+                    : !canPlayerRespond ? 'Bu oyuncu için henüz davet gönderilmedi.' : 'Bu anket şu anda cevap vermeye açık değil.'}
                 </p>
               )}
 

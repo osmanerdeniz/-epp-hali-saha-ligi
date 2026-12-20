@@ -2104,3 +2104,11 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-ranking-number{font-variant-numeric:tabular-nums;font-weight:750}
 .epp-ranking-medal{margin-inline-start:4px}
 @media(max-width:400px){.epp-activity-list-head,.epp-activity-row{grid-template-columns:22px minmax(0,1.4fr) minmax(62px,.8fr) minmax(40px,.5fr);gap:4px}}
+
+/* V2.58 — bulk poll guest assignment and invitation selection */
+.epp-guest-list{display:grid;gap:3px;margin:9px 0;max-height:min(56dvh,520px);overflow:auto;overscroll-behavior:contain}
+.epp-guest-row{display:grid!important;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:7px;padding:5px 6px;border:1px solid #6c9878;border-radius:7px;background:#173e2e;margin:0!important;font-size:13px}
+.epp-guest-row select{width:auto;max-width:112px;min-height:34px;padding:4px 6px;font-size:12px;margin:0}
+.epp-guest-row input[type=checkbox]{width:22px;height:22px;margin:4px}
+.epp-guest-rank{color:#f6dc99;font-variant-numeric:tabular-nums;text-align:center;font-weight:750}
+.epp-guest-name{min-width:0;overflow-wrap:anywhere}.epp-guest-name small{display:block;color:#c7e1cd;font-size:10px}
