@@ -6,6 +6,7 @@ export function ratingConfidence(value){
 export function playerActions(data){
  return [
   ['poll','Katılım cevabını kesinleştir','Katılım'],
+  ['new_initial','Yeni oyuncu yetenek değerlendirmelerini tamamla','Değerlendirme'],
   ['rating','Maç performansını değerlendir','Değerlendirme'],
   ['mvp','Maçın oyuncusuna oy ver','Değerlendirme'],
   ['push','Telefon bildirimlerini etkinleştir','Giriş'],

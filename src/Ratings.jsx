@@ -119,6 +119,7 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
 
   const [performanceRating, setPerformanceRating] = useState({ ...emptyRatings });
   const [initialLocked, setInitialLocked] = useState(false);
+  const [newInitial, setNewInitial] = useState({is_new:false,rows:[]});
 
   const [minimumVotes, setMinimumVotes] = useState(15);
   const [loading, setLoading] = useState(false);
@@ -171,7 +172,9 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
       .eq('league_id', LEAGUE_ID)
       .eq('rater_player_id', currentRater.id)) : [];
 
+    const onboarding = leagueData?.initial_ratings_locked_at ? checkResult(await supabase.rpc('epp_new_initial_view',{p_league:LEAGUE_ID})) : {is_new:false,rows:[]};
     return {
+      onboarding,
       players: playerData || [],
       matches: matchData || [],
       initialVotes: initialData || [],
@@ -189,6 +192,7 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
     setSummaries(data.summaries);
     setMinimumVotes(data.minimumVotes);
     setInitialLocked(data.initialLocked);
+    setNewInitial(data.onboarding||{is_new:false,rows:[]});
   }
 
   async function refresh() {
@@ -202,6 +206,7 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
     setMatches([]);
     setInitialVotes([]);
     setInitialLocked(false);
+    setNewInitial({is_new:false,rows:[]});
     setSummaries([]);
     setMatchMembers([]);
     setMatchVotes([]);
@@ -322,18 +327,20 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
     vote => vote.rater_player_id === myPlayer?.id
   );
 
-  const ratedInitialIds = new Set(myInitialVotes.map(vote => vote.rated_player_id));
+  const onboardingById=new Map((newInitial.rows||[]).map(row=>[row.player_id,row]));
+  const ratedInitialIds = new Set([...myInitialVotes.map(vote => vote.rated_player_id),...(newInitial.rows||[]).filter(row=>row.rated).map(row=>row.player_id)]);
 
   const eligiblePlayers = players.filter(
     player =>
       player.id !== myPlayer?.id &&
       player.is_active &&
-      !player.is_guest
+      !player.is_guest &&
+      (!initialLocked || onboardingById.get(player.id)?.eligible || (onboardingById.get(player.id)?.is_new && ratedInitialIds.has(player.id)))
   );
 
   const availablePlayers = eligiblePlayers.filter(
     player =>
-      !ratedInitialIds.has(player.id)
+      !ratedInitialIds.has(player.id) && (!initialLocked || onboardingById.get(player.id)?.eligible)
   );
 
   const myMatchAttendance = matchMembers.find(
@@ -390,6 +397,7 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
     ? performanceScored.reduce((sum, category) => sum + Number(performanceRating[category.key]), 0) / performanceScored.length
     : null;
   const unreadyCount = summaries.filter(summary => !summary.is_ready).length;
+  const summaryTarget=playerId=>onboardingById.get(playerId)?.is_new?15:minimumVotes;
 
   async function closeInitialPhase() {
     if (!session || !isMainAdmin || initialLocked || loading || !summaries.length) return;
@@ -414,7 +422,6 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
       !session ||
       !myPlayer ||
       !selectedPlayer ||
-      initialLocked ||
       loading
     ) return;
 
@@ -442,20 +449,15 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
         'Değerlendirme kaydedildikten sonra değiştirilemez. Onaylıyor musun?'
       )) return;
 
-      checkResult(
-        await supabase
-          .from('player_initial_ratings')
-          .insert({
-            league_id: LEAGUE_ID,
-            rater_player_id: myPlayer.id,
-            rated_player_id: selectedPlayer,
-            rating: Number(average.toFixed(2)),
-            ...Object.fromEntries(categories.map(category => [
-              category.key,
-              ratings[category.key] === 'skip' ? null : Number(ratings[category.key])
-            ]))
-          })
-      );
+      const values=Object.fromEntries(categories.map(category=>[category.key,ratings[category.key]==='skip'?null:Number(ratings[category.key])]));
+      let result=null;
+      if (initialLocked) {
+        result=checkResult(await supabase.rpc('epp_submit_new_initial',{p_league:LEAGUE_ID,p_target:selectedPlayer,p_scores:values}));
+      } else {
+        checkResult(await supabase.from('player_initial_ratings').insert({
+          league_id:LEAGUE_ID,rater_player_id:myPlayer.id,rated_player_id:selectedPlayer,rating:Number(average.toFixed(2)),...values
+        }));
+      }
 
       setInitialVotes(previous => [...previous, {
         rater_player_id: myPlayer.id, rated_player_id: selectedPlayer
@@ -465,10 +467,9 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
 
       await refresh();
 
-      setMessage(
-        'Yetenek değerlendirmen başarıyla kaydedildi.'
-      );
+      setMessage(result?.counts===false?'Değerlendirme kaydedildi. Bu oyuncunun sabit başlangıç puanı değişmedi.':result?.locked?'Değerlendirme kaydedildi. 15 oy tamamlandı; yeni oyuncunun başlangıç puanı sabitlendi.':'Yetenek değerlendirmen başarıyla kaydedildi.');
     } catch (error) {
+      if(initialLocked){try{await refresh();}catch{}}
       setMessage(
         `Değerlendirme kaydedilemedi: ${error.message}`
       );
@@ -605,7 +606,7 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
           {unreadyCount > 0 && <p className="muted">Kapatmak için tüm aktif oyuncular minimum değerlendirme sayısına ulaşmalıdır.</p>}
         </section>
       )}
-      {initialLocked && <p className="notice">Başlangıç oylaması kapalı. Başlangıç puanları sabittir.</p>}
+      {initialLocked && mode==='initial' && <p className="notice">Genel başlangıç oylaması kapalı. Yeni oyuncuların bireysel oylaması 15 değerlendirmeye kadar açıktır. Sabitlenmiş başlangıç puanları değişmez.</p>}
       {isAdmin && mode === 'initial' && <AdminRatingDetails key={session?.user?.id} players={players} session={session}/>}
 
       {loading && players.length === 0 ? (
@@ -643,24 +644,23 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
 
                 <article className="tile">
                   <span>Minimum değerlendirme</span>
-                  <b>{minimumVotes}</b>
+                  <b>{initialLocked?15:minimumVotes}</b>
                 </article>
               </div>
 
               <section className="panel">
-                <h3>Yetenek değerlendirmesi</h3>
+                <h3>{initialLocked?'Yeni oyuncu yetenek değerlendirmesi':'Yetenek değerlendirmesi'}</h3>
 
                 <p className="muted">
                   Genel yetenek puanı 11 saha oyuncusu kriterinin eşit ağırlıklı ortalamasıdır. Her başlığa 1–10 puan ver.
                   Kurtarış yalnızca kaleci gücüne etki eder, genel ortalamaya katılmaz. Oyuncuyu kalede görmediysen Değerlendiremiyorum seç.
                 </p>
 
-                {initialLocked ? (
-                  <div className="notice">Başlangıç oylaması tamamlandı.</div>
-                ) : eligiblePlayers.length === 0 ? (
+                {initialLocked&&newInitial.is_new&&<p className="muted">Mevcut oyunculara da değerlendirme verebilirsin. Sabit puanı olan oyunculara verdiğin oylar ayrı kayıt edilir ve puanlarını değiştirmez.</p>}
+                {initialLocked&&availablePlayers.some(p=>onboardingById.get(p.id)?.counts)&&<div className="epp-ops-task-list" style={{marginBottom:12}}>{availablePlayers.filter(p=>onboardingById.get(p.id)?.counts).map(p=><button type="button" key={p.id} onClick={()=>{setSelectedPlayer(p.id);setRatings({...emptyRatings});}}><span>{playerName(p)}</span><span>{onboardingById.get(p.id).vote_count}/15 →</span></button>)}</div>}
+                {eligiblePlayers.length === 0 ? (
                   <div className="empty">
-                    Değerlendirebileceğin başka oyuncu
-                    bulunmuyor.
+                    {initialLocked?'Şu anda değerlendirmeye açık yeni oyuncu bulunmuyor.':'Değerlendirebileceğin başka oyuncu bulunmuyor.'}
                   </div>
                 ) : (
                   <form onSubmit={saveInitialRating}>
@@ -716,7 +716,7 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
                         disabled={
                           loading ||
                           !selectedPlayer ||
-                          ratedInitialIds.has(selectedPlayer) ||
+                          !availablePlayers.some(p=>p.id===selectedPlayer) ||
                           !allCategoriesFilled
                         }
                       >
@@ -751,16 +751,16 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false 
                       <p>
                         {summary.vote_count}
                         {' / '}
-                        {minimumVotes}
-                        {' değerlendirme'}
+                        {summaryTarget(summary.player_id)}
+                        {' değerlendirme'} {onboardingById.get(summary.player_id)?.is_new && (onboardingById.get(summary.player_id).locked?'· Sabitlendi':'· Ön değerlendirme')}
                       </p>
 
                       <progress
                         value={Math.min(
                           Number(summary.vote_count),
-                          minimumVotes
+                          summaryTarget(summary.player_id)
                         )}
-                        max={minimumVotes}
+                        max={summaryTarget(summary.player_id)}
                       />
 
                       {summary.is_ready ? (
