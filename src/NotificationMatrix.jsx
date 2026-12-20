@@ -4,7 +4,7 @@ import {notificationCategories} from './Notifications';
 
 const shortLabels={
  poll_open:'Katılım anketi',poll_reminder:'Katılım hatırlatma',roster_full:'Kadro tamamlandı',
- teams:'Takımlar',match_reminder:'Maç hatırlatma',result:'Maç sonucu',
+ teams:'Takımlar',match_reminder:'Maç hatırlatma',schedule_change:'Saha / saat',result:'Maç sonucu',
  rating:'Performans',mvp:'Maçın oyuncusu',cancelled:'İptal',announcement:'Duyuru'
 };
 const columns=notificationCategories.map(([kind,label])=>({kind,label,short:shortLabels[kind]||label}));
@@ -62,7 +62,7 @@ export default function NotificationMatrix({leagueId}){
   {loading&&!data&&<p role="status">Bildirim matrisi hazırlanıyor…</p>}
   {error&&<p role="alert" className="notice">Bildirim matrisi yüklenemedi. Yetkini veya bağlantını kontrol et.</p>}
   {data&&<>
-   <p className="muted epp-activity-note">Aktif abonelik, sunucuda en az bir etkin cihaz kaydı olduğunu gösterir; telefonun anlık izin veya teslim durumu değildir. Tercihler kullanıcıya özeldir ve burada değiştirilemez.</p>
+   <p className="muted epp-activity-note">Aktif abonelik, sunucuda en az bir etkin cihaz kaydı olduğunu gösterir; telefonun anlık izin veya teslim durumu değildir. Tercihler kullanıcıya özeldir ve burada değiştirilemez. Açık olması her maç bildiriminin gideceği anlamına gelmez; sistem katılım cevabını ve misafir davetini ayrıca kontrol eder.</p>
    <div className="epp-activity-metrics epp-matrix-metrics">
     <div className="epp-activity-metric"><strong>{active.length}/{registered.length}</strong><span>Aktif abonelik · %{pct}</span></div>
     <div className="epp-activity-metric"><strong>{registered.length-active.length}</strong><span>Aktif abonelik kaydı yok</span></div>

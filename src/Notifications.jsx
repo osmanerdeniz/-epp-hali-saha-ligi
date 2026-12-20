@@ -4,11 +4,12 @@ export const notificationRoutes=Object.freeze(Object.assign(Object.create(null),
  participation:'Katılım',matches:'Maçlar',ratings:'Değerlendirme',notifications:'Bildirimler'
 }));
 const categories=[
- ['poll_open','Katılım anketi','Anket açıldığında','📋'],
- ['poll_reminder','Katılım hatırlatması','24 saat sonra, cevap vermediysen','⏳'],
- ['roster_full','Kadro tamamlandı','Kontenjan dolduğunda','✅'],
- ['teams','Takımlar açıklandı','Saha dizilişleri kaydedildiğinde','👕'],
+ ['poll_open','Katılım anketi','Anket açıldığında veya misafir daveti geldiğinde','📋'],
+ ['poll_reminder','Katılım hatırlatması','24 saat sonra, cevabın yoksa veya kararsızsan','⏳'],
+ ['roster_full','Kadro tamamlandı','Kontenjan dolduğunda, maç için hayır demediysen','✅'],
+ ['teams','Takımlar açıklandı','Saha dizilişleri kaydedildiğinde, katılacaksan','👕'],
  ['match_reminder','Maç hatırlatması','Maçtan 2 saat önce, katılacaksan','⚽'],
+ ['schedule_change','Saha / saat değişikliği','Maç tarihi, saati veya saha değiştiğinde, katılacaksan','🗓️'],
  ['result','Maç sonucu','Skor açıklandığında','📊'],
  ['rating','Performans değerlendirmesi','Oynadığın maç puanlamaya açıldığında','⭐'],
  ['mvp','Maçın adamı','Oylama sonucu kesinleştiğinde','🏆'],
@@ -98,7 +99,7 @@ export function NotificationPreferences({session,leagueId}){
   catch(e){setMessage(userMessage(e));}finally{setBusy(false);}
  }
  return <section className="panel epp-notification-panel">
-  <h2>Bildirim tercihleri</h2><p className="muted">Telefonuna hangi bildirimlerin gelmesini istediğini seç. Uygulama içindeki bildirim merkezinden tüm gelişmeleri görebilirsin. Varsayılan olarak tüm türler açıktır; dilediğini kapatabilirsin. Tercihler tüm cihazlarında geçerlidir; telefon izni her cihazda ayrıca açılır. Lig yöneticileri tercihlerini ve aktif abonelik durumunu görüntüleyebilir ancak değiştiremez.</p>
+  <h2>Bildirim tercihleri</h2><p className="muted">Telefonuna hangi bildirimlerin gelmesini istediğini seç. Bildirimler her maçta katılım cevabına ve davet durumuna göre otomatik süzülür. Gelemiyorum seçersen yalnızca maç sonucu, maçın oyuncusu, iptal ve duyurular gelir. Uygulama içindeki bildirim merkezinde sana yönelik gelişmeleri görebilirsin. Varsayılan olarak tüm türler açıktır; dilediğini kapatabilirsin. Tercihler tüm cihazlarında geçerlidir; telefon izni her cihazda ayrıca açılır. Lig yöneticileri tercihlerini ve aktif abonelik durumunu görüntüleyebilir ancak değiştiremez.</p>
   <div className="epp-notification-actions"><button type="button" disabled={!ready||busy} onClick={()=>save(Object.fromEntries(categories.map(([k])=>[k,true])))}>Tümünü aç</button><button type="button" disabled={!ready||busy} onClick={()=>save(Object.fromEntries(categories.map(([k])=>[k,false])))}>Tümünü kapat</button></div>
   <div className="epp-notification-preferences">{categories.map(([kind,title,description,icon])=><label key={kind} className="epp-notification-pref"><span aria-hidden="true">{icon}</span><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" checked={Boolean(prefs[kind])} disabled={!ready||busy} onChange={e=>save({[kind]:e.target.checked})}/></label>)}</div>
   {message&&<p role="status">{message}</p>}
