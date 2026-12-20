@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 import SkillStars from './SkillStars';
 import { Portrait } from './RankingPodium';
@@ -113,6 +113,7 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false,
   const [selectedMatch, setSelectedMatch] = useState('');
   const [selectedMatchPlayer, setSelectedMatchPlayer] =
     useState('');
+  const performanceFormRef=useRef(null);
 
   const [ratings, setRatings] = useState({
     ...emptyRatings
@@ -351,21 +352,16 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false,
   const canRateMatch =
     myMatchAttendance?.attendance_status === 'attended';
 
-  const availableMatchPlayers = matchMembers.filter(
-    member =>
-      member.player_id !== myPlayer?.id &&
-      member.attendance_status === 'attended' &&
-      players.some(
-        player =>
-          player.id === member.player_id &&
-          !player.is_guest
-      ) &&
-      !matchVotes.some(
-        vote =>
-          vote.rater_player_id === myPlayer?.id &&
-          vote.rated_player_id === member.player_id
-      )
-  );
+  const eligibleMatchPlayers = matchMembers.filter(member=>
+    member.player_id!==myPlayer?.id &&
+    member.attendance_status==='attended' &&
+    players.some(player=>player.id===member.player_id&&!player.is_guest)
+  ).sort((a,b)=>String(a.team||'').localeCompare(String(b.team||''),'tr')||playerName(players.find(p=>p.id===a.player_id)).localeCompare(playerName(players.find(p=>p.id===b.player_id)),'tr'));
+  const ratedMatchByPlayer=new Map(matchVotes.filter(vote=>vote.rater_player_id===myPlayer?.id).map(vote=>[vote.rated_player_id,vote]));
+  const availableMatchPlayers=eligibleMatchPlayers.filter(member=>!ratedMatchByPlayer.has(member.player_id));
+  useEffect(()=>{
+    if(selectedMatchPlayer)performanceFormRef.current?.scrollIntoView({behavior:'smooth',block:'nearest'});
+  },[selectedMatchPlayer]);
 
   function findPlayer(id) {
     return players.find(player => player.id === id);
@@ -815,52 +811,31 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false,
                     </div>
                   ) : !initialLocked ? (
                     <p className="muted">Performans puanlaması henüz açık değil.</p>
-                  ) : availableMatchPlayers.length === 0 ? (
-                    <div className="empty">
-                      Değerlendirebileceğin başka
-                      oyuncu bulunmuyor.
-                    </div>
+                  ) : eligibleMatchPlayers.length===0 ? (
+                    <div className="empty">Değerlendirebileceğin başka oyuncu bulunmuyor.</div>
                   ) : (
-                    <form onSubmit={savePerformanceRating}>
+                    <>
+                    <h3>Maç oyuncuları</h3>
+                    <p className="muted">{eligibleMatchPlayers.length-availableMatchPlayers.length}/{eligibleMatchPlayers.length} oyuncu puanlandı</p>
+                    <div className="rating-performance-list" role="group" aria-label="Maça katılan oyuncular">
+                      {eligibleMatchPlayers.map((member,index)=>{
+                        const rated=ratedMatchByPlayer.get(member.player_id);
+                        const selected=selectedMatchPlayer===member.player_id&&!rated;
+                        return <button type="button" key={member.player_id} disabled={Boolean(rated)||loading}
+                          aria-pressed={selected} className={'rating-performance-player'+(rated?' rated':selected?' selected':'')}
+                          onClick={()=>{if(!selected){setSelectedMatchPlayer(member.player_id);setPerformanceRating({...emptyRatings});setMessage('');}}}>
+                          <span className="rating-performance-name"><strong>{index+1}. {playerName(findPlayer(member.player_id))}</strong><small>{member.team?member.team+' Takımı':''}</small></span>
+                          <span className="rating-performance-status">{rated?'✓ Puanlandı · '+(Number(rated.rating)*10).toLocaleString('tr-TR',{maximumFractionDigits:2})+'/100':selected?'✓ Seçili':'Puanla →'}</span>
+                        </button>;
+                      })}
+                    </div>
+                    {availableMatchPlayers.length===0?<p className="notice">Tüm uygun oyuncuları değerlendirdin.</p>:!selectedMatchPlayer?<p className="muted">Puanlamak için listeden bir oyuncuya dokun.</p>:availableMatchPlayers.some(member=>member.player_id===selectedMatchPlayer)&&(
+                    <form ref={performanceFormRef} onSubmit={savePerformanceRating} className="rating-performance-form">
                       <fieldset disabled={loading}>
-                        <RatingPlayerPreview player={availableMatchPlayers.some(member=>member.player_id===selectedMatchPlayer)?findPlayer(selectedMatchPlayer):null} session={session}>
-                        <label>
-                          Oyuncu seçimi
-
-                          <select
-                            value={selectedMatchPlayer}
-                            onChange={e => {
-                              setSelectedMatchPlayer(
-                                e.target.value
-                              );
-                              setPerformanceRating({ ...emptyRatings });
-                            }}
-                            required
-                          >
-                            <option value="">
-                              Oyuncu seç
-                            </option>
-
-                            {availableMatchPlayers.map(
-                              member => (
-                                <option
-                                  key={member.player_id}
-                                  value={member.player_id}
-                                >
-                                  {playerName(
-                                    findPlayer(
-                                      member.player_id
-                                    )
-                                  )}
-                                  {' — '}
-                                  {member.team} Takımı
-                                </option>
-                              )
-                            )}
-                          </select>
-                        </label>
+                        <RatingPlayerPreview player={findPlayer(selectedMatchPlayer)} session={session}>
+                          <h3>{playerName(findPlayer(selectedMatchPlayer))} — Maç performansı</h3>
+                          <p className="muted">Kriterleri doldur ve değerlendirmeyi kaydet.</p>
                         </RatingPlayerPreview>
-
                         {categories.map(category => (
                           <RatingSelect key={category.key} label={category.label} optional={category.optional}
                             value={performanceRating[category.key]}
@@ -868,52 +843,15 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false,
                           />
                         ))}
                         {performanceAverage !== null && <p className="notice">Performans ortalaması: <strong>{(performanceAverage * 10).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}/100</strong></p>}
-
-                        <button
-                          type="submit"
-                          className="primary"
-                          disabled={
-                            loading ||
-                            !selectedMatchPlayer ||
-                            !performanceFilled
-                          }
-                        >
-                          {loading
-                            ? 'Kaydediliyor…'
-                            : 'Performans puanını kaydet'}
+                        <button type="submit" className="primary" disabled={loading||!selectedMatchPlayer||!performanceFilled}>
+                          {loading?'Kaydediliyor…':'Performans puanını kaydet'}
                         </button>
                       </fieldset>
                     </form>
+                    )}
+                    </>
                   )}
 
-                  <h3>Yaptığın değerlendirmeler</h3>
-
-                  {matchVotes
-                    .filter(
-                      vote =>
-                        vote.rater_player_id ===
-                        myPlayer.id
-                    )
-                    .map(vote => (
-                      <article
-                        className="tile"
-                        key={vote.id}
-                      >
-                        <strong>
-                          {playerName(
-                            findPlayer(
-                              vote.rated_player_id
-                            )
-                          )}
-                        </strong>
-
-                        <p>
-                          Performans puanı:
-                          {' '}
-                          {(Number(vote.rating) * 10).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}/100
-                        </p>
-                      </article>
-                    ))}
                 </>
               )}
             </section>
