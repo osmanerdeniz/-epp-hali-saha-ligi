@@ -11,6 +11,7 @@ const filters=[
  {id:'season',label:'Sezon',field:'days_season'},
  {id:'never',label:'Hiç giriş yapmamış',field:'days_7'},
  {id:'unlinked',label:'Hesabı eşleşmemiş',field:'days_7'},
+ {id:'deletable',label:'Silinebilir',field:'days_7'},
  {id:'unknown',label:'Kullanım kaydı yok',field:'days_7'}
 ];
 const dayLabel=value=>value?value.split('-').reverse().join('.'):'—';
@@ -29,6 +30,20 @@ function status(row,coverage){
 function MeasuredActivity({leagueId}){
  const [data,setData]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[retry,setRetry]=useState(0),[filter,setFilter]=useState('all'),[search,setSearch]=useState('');
  const req=useRef(0);
+ const [deleting,setDeleting]=useState(''),[deleteMessage,setDeleteMessage]=useState('');
+ async function deleteUnused(row){
+  if(deleting||row.can_delete!==true)return;
+  if(!window.confirm(row.name+' kalıcı olarak silinsin mi? Kullanılmamış kayıt davetleri de iptal edilir. İşlem geri alınamaz.'))return;
+  setDeleting(row.player_id);setDeleteMessage('');
+  try{
+   const {data:deleted,error:err}=await supabase.rpc('epp_delete_unused_player',{p_league_id:leagueId,p_player_id:row.player_id});
+   if(err||deleted!==true)throw err||new Error('Oyuncu silinemedi.');
+   req.current++;
+   setData(previous=>previous?{...previous,players:previous.players.filter(p=>p.player_id!==row.player_id)}:previous);
+   setDeleteMessage('Kayıtsız oyuncu silindi.');setRetry(n=>n+1);
+  }catch(err){setDeleteMessage('Silme işlemi yapılamadı: '+(err.message||'Kayıtlar yeniden kontrol edilmeli.'));setRetry(n=>n+1);}
+  finally{setDeleting('');}
+ }
  const [now,setNow]=useState(()=>Date.now());
  const [clockOffset,setClockOffset]=useState(0);
  useEffect(()=>{
@@ -60,6 +75,7 @@ function MeasuredActivity({leagueId}){
   if(filter==='all')return true;
   if(filter==='never')return row.registered&&!row.signed_in;
   if(filter==='unlinked')return !row.registered;
+  if(filter==='deletable')return row.can_delete===true;
   if(filter==='unknown')return row.registered&&row.signed_in&&!row.last_day;
   return row.registered&&Number(row[field])>0;
  }).sort((a,b)=>(b.registered?1:0)-(a.registered?1:0)||Number(b[field]||0)-Number(a[field]||0)||String(b.last_day||'').localeCompare(String(a.last_day||''))||a.name.localeCompare(b.name,'tr'));
@@ -79,6 +95,7 @@ function MeasuredActivity({leagueId}){
   <div className="panelhead epp-activity-head"><h2>Kullanım özeti</h2><button type="button" disabled={loading} onClick={()=>setRetry(n=>n+1)}>{loading?'Yükleniyor…':'Yenile'}</button></div>
   {loading&&!data&&<p role="status">Kullanım bilgileri yükleniyor…</p>}
   {error&&<p role="alert" className="notice">{error}</p>}
+  {deleteMessage&&<p role="status" className="notice">{deleteMessage}</p>}
   {data&&<>
    <p className="muted epp-activity-note">Takip başlangıcı: {dayLabel(data.tracking_since)}. Bu görünüm yalnızca ölçülen kullanımı gösterir. Günlük sayımlar İstanbul saatine göredir. Son kullanım süresi, paylaşmayı seçen oyuncularda son aktif etkileşimden hesaplanır; eski veya yalnızca gün bilgisi olan kayıtlarda gün/tarih gösterilir.</p>
    <div className="epp-activity-metrics">{metrics.map(([label,count])=><div className="epp-activity-metric" key={label}><strong>{count}</strong><span>{label}</span></div>)}</div>
@@ -92,12 +109,13 @@ function MeasuredActivity({leagueId}){
     <div className="epp-activity-list-head" role="row"><span role="columnheader" className="epp-activity-rank">#</span><span role="columnheader">Oyuncu</span><span role="columnheader">Son kullanım</span><span role="columnheader">{fieldLabel}</span></div>
     {shown.map(row=>{const [label,color]=status(row,coverage);const elapsed=elapsedUsage(row.last_used_at,now+clockOffset);return <div className="epp-activity-row" role="row" key={row.player_id}>
      <span role="cell" className="epp-activity-rank">{row.displayRank}</span>
-     <div role="cell" className="epp-activity-name"><strong>{row.name}</strong><small className={'epp-activity-status '+color}>{label}</small></div>
+     <div role="cell" className="epp-activity-name"><strong>{row.name}</strong><small className={'epp-activity-status '+color}>{label}</small>{row.can_delete===true&&<button type="button" className="danger epp-unused-delete" disabled={Boolean(deleting)||loading} onClick={()=>deleteUnused(row)}>{deleting===row.player_id?'Siliniyor…':'Sil'}</button>}{!row.registered&&row.can_delete===false&&<small className="muted">Lig/profil kaydı var · Silinemez</small>}</div>
      <span role="cell" className="epp-activity-date" title={elapsed?new Date(row.last_used_at).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'}):row.last_day?'Saat bilgisi yok':undefined} aria-label={elapsed?elapsed+' önce':undefined}>{elapsed??(row.last_day===data.today?'Bugün':dayLabel(row.last_day))}</span>
      <strong role="cell" className="epp-activity-days">{row.registered&&denominator>0?Number(row[field]||0)+'/'+denominator:'—'}</strong>
     </div>;})}
    </div>
-   {!shown.length&&<p className="muted" role="status">Bu filtreye uyan oyuncu yok.</p>}
+   {!shown.length&&<p className="muted" role="status">{filter==='deletable'?'Silme koşullarını sağlayan oyuncu yok.':'Bu filtreye uyan oyuncu yok.'}</p>}
+   {(filter==='unlinked'||filter==='deletable')&&<p className="muted epp-activity-note">Yalnızca hesabı hiç eşleşmemiş, puanı ve diğer lig/profil kayıtları olmayan oyuncular kalıcı olarak silinebilir. Geçmişi olanlar oyuncu yönetiminden pasife alınabilir.</p>}
    <p className="muted epp-activity-note">{shown.length} oyuncu · Aktif gün sayısı (ziyaret sayısı değil).</p>
   </>}
  </section>;

@@ -17,12 +17,24 @@ export default function Players({ session, isAdmin = false }) {
   const [jerseyLoadedPeriod, setJerseyLoadedPeriod] = useState('');
   const occupiedNumbers = new Map(jerseys.map(j => [Number(j.jersey_number), j.player_id]));
   const [players, setPlayers] = useState([]);
+  const [deletablePlayers,setDeletablePlayers]=useState([]);
+  const [eligibilityReady,setEligibilityReady]=useState(false);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [isGuest, setIsGuest] = useState(false);
   const [editingPlayer, setEditingPlayer] = useState(null);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
+
+  useEffect(()=>{
+    let live=true;
+    setDeletablePlayers([]);setEligibilityReady(false);
+    if(!session||!isAdmin||!supabase)return;
+    supabase.rpc('epp_deletable_players',{p_league_id:LEAGUE_ID}).then(({data,error})=>{
+      if(live&&!error&&Array.isArray(data)){setDeletablePlayers(data);setEligibilityReady(true);}
+    }).catch(()=>{});
+    return()=>{live=false;};
+  },[session?.user?.id,isAdmin,players]);
 
   async function loadPlayers() {
     const { data, error } = await supabase
@@ -279,21 +291,17 @@ export default function Players({ session, isAdmin = false }) {
       }
 
       const confirmed = window.confirm(
-        `${player.first_name} ${player.last_name} kalıcı olarak silinsin mi?`
+        `${player.first_name} ${player.last_name} kalıcı olarak silinsin mi? Kullanılmamış kayıt davetleri de iptal edilir. İşlem geri alınamaz.`
       );
 
       if (!confirmed) return;
 
-      const { data, error } = await supabase
-        .from('players')
-        .delete()
-        .eq('id', player.id)
-        .eq('league_id', LEAGUE_ID)
-        .select('id')
-        .single();
+      const { data, error } = await supabase.rpc('epp_delete_unused_player',{
+        p_league_id:LEAGUE_ID,p_player_id:player.id
+      });
 
       if (error) throw error;
-      if (!data) throw new Error('Oyuncu silinemedi.');
+      if (data!==true) throw new Error('Oyuncu silinemedi.');
 
       if (editingPlayer?.id === player.id) {
         resetForm();
@@ -525,14 +533,15 @@ export default function Players({ session, isAdmin = false }) {
                       : 'Aktif yap'}
                   </button>
 
-                  <button
+                  {deletablePlayers.includes(player.id)&&<button
                     type="button"
                     className="danger"
                     onClick={() => deletePlayer(player)}
                     disabled={loading}
                   >
                     Sil
-                  </button>
+                  </button>}
+                  {eligibilityReady&&!player.auth_user_id&&!deletablePlayers.includes(player.id)&&<small className="muted">Lig veya profil kaydı var; silinemez.</small>}
                 </div>
               )}
             </article>

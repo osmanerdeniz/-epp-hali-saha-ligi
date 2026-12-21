@@ -2144,3 +2144,5 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 @media(max-width:520px){.epp-match-detail-dialog .epp-match-promo .epp-match-footer button{padding:5px 7px;font-size:11px;min-height:34px;}}
 
 .epp-activity-choice-notice{flex-wrap:wrap}.epp-activity-choice-notice>span{flex-basis:100%}.epp-activity-choice-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.epp-activity-choice-notice .epp-activity-choice-actions{margin-top:0}.epp-activity-choice-actions button{font-size:12px;min-height:36px}
+
+.epp-activity-name .epp-unused-delete{align-self:flex-start;min-height:30px;padding:3px 10px;font-size:11px;margin-top:3px;width:auto}
