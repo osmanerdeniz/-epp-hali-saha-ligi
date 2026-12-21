@@ -131,6 +131,20 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false,
   const [matchRetry,setMatchRetry]=useState(0);
   const [message, setMessage] = useState('');
 
+  useEffect(() => {
+    const raw = newInitial.extra_until;
+    const until = Date.parse(raw || '');
+    if (!newInitial.extra_open || !Number.isFinite(until)) return;
+    const expire = () => setNewInitial(previous => previous.extra_until === raw ? {...previous,extra_open:false} : previous);
+    const remaining = until - Date.now();
+    if (remaining <= 0) { expire(); return; }
+    const timer = setTimeout(expire, remaining + 100);
+    const onVisible = () => { if (Date.now() >= until) expire(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('focus', onVisible); };
+  }, [newInitial.extra_open,newInitial.extra_until]);
+
   async function fetchData() {
     const results = await Promise.all([
       supabase
@@ -337,20 +351,25 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false,
     vote => vote.rater_player_id === myPlayer?.id
   );
 
+  const extraOpen=Boolean(newInitial.extra_open && Date.parse(newInitial.extra_until)>Date.now());
   const onboardingById=new Map((newInitial.rows||[]).map(row=>[row.player_id,row]));
   const ratedInitialIds = new Set([...myInitialVotes.map(vote => vote.rated_player_id),...(newInitial.rows||[]).filter(row=>row.rated).map(row=>row.player_id)]);
 
+  const rowEligible = playerId => {
+    const row = onboardingById.get(playerId);
+    return Boolean(row?.eligible && (!row.extra || extraOpen));
+  };
   const eligiblePlayers = players.filter(
     player =>
       player.id !== myPlayer?.id &&
       player.is_active &&
       !player.is_guest &&
-      (!initialLocked || onboardingById.get(player.id)?.eligible || (onboardingById.get(player.id)?.is_new && ratedInitialIds.has(player.id)))
+      (!initialLocked || rowEligible(player.id) || (onboardingById.get(player.id)?.is_new && ratedInitialIds.has(player.id)))
   );
 
   const availablePlayers = eligiblePlayers.filter(
     player =>
-      !ratedInitialIds.has(player.id) && (!initialLocked || onboardingById.get(player.id)?.eligible)
+      !ratedInitialIds.has(player.id) && (!initialLocked || rowEligible(player.id))
   );
 
   const myMatchAttendance = matchMembers.find(
@@ -472,7 +491,7 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false,
 
       await refresh();
 
-      setMessage(result?.counts===false?'Değerlendirme kaydedildi. Bu oyuncunun sabit başlangıç puanı değişmedi.':result?.locked?'Değerlendirme kaydedildi. 15 oy tamamlandı; yeni oyuncunun başlangıç puanı sabitlendi.':'Yetenek değerlendirmen başarıyla kaydedildi.');
+      setMessage(result?.extra?'Eksik değerlendirmen kaydedildi ve başlangıç puanına dahil edildi.':result?.counts===false?'Değerlendirme kaydedildi. Bu oyuncunun sabit başlangıç puanı değişmedi.':result?.locked?'Değerlendirme kaydedildi. 15 oy tamamlandı; yeni oyuncunun başlangıç puanı sabitlendi.':'Yetenek değerlendirmen başarıyla kaydedildi.');
     } catch (error) {
       if(initialLocked){try{await refresh();}catch{}}
       setMessage(
@@ -593,7 +612,7 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false,
           {unreadyCount > 0 && <p className="muted">Kapatmak için tüm aktif oyuncular minimum değerlendirme sayısına ulaşmalıdır.</p>}
         </section>
       )}
-      {initialLocked && mode==='initial' && <p className="notice">Genel başlangıç oylaması kapalı. Yeni oyuncuların bireysel oylaması 15 değerlendirmeye kadar açıktır. Sabitlenmiş başlangıç puanları değişmez.</p>}
+      {initialLocked && mode==='initial' && (extraOpen ? <div className="notice" role="status"><strong>48 saatlik ek değerlendirme süresi</strong><p>Son tarih: {new Date(newInitial.extra_until).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',dateStyle:'medium',timeStyle:'short'})} (Türkiye saati)</p><p>Yalnızca eksik başlangıç değerlendirmelerini tamamlayabilirsin. Önceden verdiğin puanlar değiştirilemez; ek değerlendirmeler başlangıç puanına dahil edilir.</p></div> : <p className="notice">Genel başlangıç oylaması kapalı. Yeni oyuncuların bireysel oylaması 15 değerlendirmeye kadar açıktır. Sabitlenmiş başlangıç puanları değişmez.</p>)}
       {isAdmin && mode === 'initial' && <AdminRatingDetails key={session?.user?.id} players={players} session={session}/>}
 
       {loading && players.length === 0 ? (
@@ -630,13 +649,13 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false,
                 </article>
 
                 <article className="tile">
-                  <span>Minimum değerlendirme</span>
-                  <b>{initialLocked?15:minimumVotes}</b>
+                  <span>{extraOpen?'Eksik başlangıç oyu':'Minimum değerlendirme'}</span>
+                  <b>{extraOpen?availablePlayers.filter(p=>onboardingById.get(p.id)?.extra).length:initialLocked?15:minimumVotes}</b>
                 </article>
               </div>
 
               <section className="panel">
-                <h3>{initialLocked?'Yeni oyuncu yetenek değerlendirmesi':'Yetenek değerlendirmesi'}</h3>
+                <h3>{extraOpen?'Eksik başlangıç yetenek değerlendirmesi':initialLocked?'Yeni oyuncu yetenek değerlendirmesi':'Yetenek değerlendirmesi'}</h3>
 
                 <p className="muted">
                   Genel yetenek puanı 11 saha oyuncusu kriterinin eşit ağırlıklı ortalamasıdır. Her başlığa 1–10 puan ver.
@@ -647,7 +666,7 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false,
                 {initialLocked&&availablePlayers.some(p=>onboardingById.get(p.id)?.counts)&&<div className="epp-ops-task-list" style={{marginBottom:12}}>{availablePlayers.filter(p=>onboardingById.get(p.id)?.counts).map(p=><button type="button" key={p.id} onClick={()=>{setSelectedPlayer(p.id);setRatings({...emptyRatings});}}><span>{playerName(p)}</span><span>{onboardingById.get(p.id).vote_count}/15 →</span></button>)}</div>}
                 {eligiblePlayers.length === 0 ? (
                   <div className="empty">
-                    {initialLocked?'Şu anda değerlendirmeye açık yeni oyuncu bulunmuyor.':'Değerlendirebileceğin başka oyuncu bulunmuyor.'}
+                    {extraOpen?'Ek süre içinde değerlendirmeye uygun başka oyuncu bulunmuyor.':initialLocked?'Şu anda değerlendirmeye açık yeni oyuncu bulunmuyor.':'Değerlendirebileceğin başka oyuncu bulunmuyor.'}
                   </div>
                 ) : (
                   <form onSubmit={saveInitialRating}>
