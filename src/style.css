@@ -2142,3 +2142,5 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-match-detail-dialog .epp-match-footer{grid-template-columns:auto minmax(0,1fr);}
 .epp-match-detail-dialog .epp-match-promo .epp-match-footer button{min-height:36px;padding:6px 10px;border:1px solid #71928e;background:#173a3e;color:#fff;font-size:12px;white-space:nowrap;margin:0;}
 @media(max-width:520px){.epp-match-detail-dialog .epp-match-promo .epp-match-footer button{padding:5px 7px;font-size:11px;min-height:34px;}}
+
+.epp-activity-choice-notice{flex-wrap:wrap}.epp-activity-choice-notice>span{flex-basis:100%}.epp-activity-choice-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.epp-activity-choice-notice .epp-activity-choice-actions{margin-top:0}.epp-activity-choice-actions button{font-size:12px;min-height:36px}

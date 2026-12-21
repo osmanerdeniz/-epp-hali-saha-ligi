@@ -1,6 +1,7 @@
 import React,{useEffect,useState,useRef} from 'react';
 import {supabase} from './supabase';
 import ActivityHistory from './ActivityHistory';
+import {elapsedUsage} from './usageTime.mjs';
 
 const filters=[
  {id:'all',label:'Tümü',field:'days_7'},
@@ -28,11 +29,23 @@ function status(row,coverage){
 function MeasuredActivity({leagueId}){
  const [data,setData]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[retry,setRetry]=useState(0),[filter,setFilter]=useState('all'),[search,setSearch]=useState('');
  const req=useRef(0);
+ const [now,setNow]=useState(()=>Date.now());
+ const [clockOffset,setClockOffset]=useState(0);
+ useEffect(()=>{
+  const tick=()=>setNow(Date.now());
+  const refreshVisible=()=>{if(!document.hidden){tick();setRetry(n=>n+1);}};
+  const seconds=setInterval(tick,30000);
+  const minutes=setInterval(refreshVisible,60000);
+  document.addEventListener('visibilitychange',refreshVisible);
+  return()=>{clearInterval(seconds);clearInterval(minutes);document.removeEventListener('visibilitychange',refreshVisible);};
+ },[]);
  useEffect(()=>{
   const id=++req.current;setLoading(true);setError('');
   supabase.rpc('epp_user_activity_report',{p_league_id:leagueId}).then(({data:result,error})=>{
    if(id!==req.current)return;
    if(error||!Array.isArray(result?.players))throw error||new Error('Rapor okunamadı.');
+   const received=Date.now(),serverTime=Date.parse(result.reported_at);
+   setNow(received);setClockOffset(Number.isFinite(serverTime)?serverTime-received:0);
    setData(result);
   }).catch(()=>{if(id===req.current){setData(null);setError('Kullanıcı aktivitesi yüklenemedi. Yetkini veya bağlantını kontrol et.');}})
   .finally(()=>{if(id===req.current)setLoading(false);});
@@ -67,7 +80,7 @@ function MeasuredActivity({leagueId}){
   {loading&&!data&&<p role="status">Kullanım bilgileri yükleniyor…</p>}
   {error&&<p role="alert" className="notice">{error}</p>}
   {data&&<>
-   <p className="muted epp-activity-note">Takip başlangıcı: {dayLabel(data.tracking_since)}. Bu görünüm yalnızca ölçülen kullanımı gösterir. Veriler İstanbul saatine göre günlük tutulur.</p>
+   <p className="muted epp-activity-note">Takip başlangıcı: {dayLabel(data.tracking_since)}. Bu görünüm yalnızca ölçülen kullanımı gösterir. Günlük sayımlar İstanbul saatine göredir. Son kullanım süresi, paylaşmayı seçen oyuncularda son aktif etkileşimden hesaplanır; eski veya yalnızca gün bilgisi olan kayıtlarda gün/tarih gösterilir.</p>
    <div className="epp-activity-metrics">{metrics.map(([label,count])=><div className="epp-activity-metric" key={label}><strong>{count}</strong><span>{label}</span></div>)}</div>
    {coverage<7&&<p className="muted epp-activity-note">İlk {coverage} günün kaydı mevcut; 7 günlük görünüm zamanla tamamlanacaktır.</p>}
    <div className="epp-activity-filters">
@@ -77,10 +90,10 @@ function MeasuredActivity({leagueId}){
    {filter==='season'&&seasonAvailable&&<p className="muted epp-activity-note">Sezon verisi: {dayLabel(seasonFrom)} – {dayLabel(data.today)}.</p>}
    <div className="epp-activity-list" role="table" aria-label="Oyuncu kullanım sıklığı">
     <div className="epp-activity-list-head" role="row"><span role="columnheader" className="epp-activity-rank">#</span><span role="columnheader">Oyuncu</span><span role="columnheader">Son kullanım</span><span role="columnheader">{fieldLabel}</span></div>
-    {shown.map(row=>{const [label,color]=status(row,coverage);return <div className="epp-activity-row" role="row" key={row.player_id}>
+    {shown.map(row=>{const [label,color]=status(row,coverage);const elapsed=elapsedUsage(row.last_used_at,now+clockOffset);return <div className="epp-activity-row" role="row" key={row.player_id}>
      <span role="cell" className="epp-activity-rank">{row.displayRank}</span>
      <div role="cell" className="epp-activity-name"><strong>{row.name}</strong><small className={'epp-activity-status '+color}>{label}</small></div>
-     <span role="cell" className="epp-activity-date">{row.last_day===data.today?'Bugün':dayLabel(row.last_day)}</span>
+     <span role="cell" className="epp-activity-date" title={elapsed?new Date(row.last_used_at).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'}):row.last_day?'Saat bilgisi yok':undefined} aria-label={elapsed?elapsed+' önce':undefined}>{elapsed??(row.last_day===data.today?'Bugün':dayLabel(row.last_day))}</span>
      <strong role="cell" className="epp-activity-days">{row.registered&&denominator>0?Number(row[field]||0)+'/'+denominator:'—'}</strong>
     </div>;})}
    </div>
