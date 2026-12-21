@@ -3,7 +3,7 @@ import { supabase, readViewSnapshot, writeViewSnapshot, viewSnapshotGeneration }
 import PlayerCards from './PlayerCards';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
-const CACHE_KEY = 'profile-page-v3';
+const CACHE_KEY = 'profile-page-v4-active';
 const inFlight = new Map();
 
 function checked(result) {
@@ -36,7 +36,7 @@ function loadProfileSnapshot(userId, isAdmin, seasonHint) {
     // dependent requests, but validate it against the actual season list.
     const hinted = seasonHint ? loadSeasonData(seasonHint).then(value => ({ value }), error => ({ error })) : null;
     const [list, seasons, positions, feet, skills, categories, league] = (await Promise.all([
-      supabase.from('players').select('id,first_name,last_name,is_active,is_guest,auth_user_id').is('rented_keeper_slot', null).eq('league_id', LEAGUE_ID).order('first_name').order('last_name'),
+      supabase.from('players').select('id,first_name,last_name,is_active,is_guest,auth_user_id').is('rented_keeper_slot', null).eq('league_id', LEAGUE_ID).eq('is_active',true).order('first_name').order('last_name'),
       supabase.from('league_periods').select('id,name,status').eq('league_id', LEAGUE_ID).order('created_at'),
       supabase.from('player_preferred_positions').select('player_id,position'),
       supabase.from('player_preferred_feet').select('player_id,foot'),

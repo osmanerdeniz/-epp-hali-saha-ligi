@@ -3,6 +3,7 @@ import { supabase, readViewSnapshot, writeViewSnapshot, viewSnapshotGeneration }
 import SkillStars from './SkillStars';
 import RankingPodium from './RankingPodium';
 import SeasonReport from './SeasonReport';
+import {activePlayers,activePlayerIds,onlyActiveRows} from './activeRoster.mjs';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
@@ -134,10 +135,10 @@ export default function Rankings({ session }) {
     async function initialize() {
       const userId = session.user.id;
       const generation = viewSnapshotGeneration();
-      const cached = readViewSnapshot(userId, 'rankings-base');
+      const cached = readViewSnapshot(userId, 'rankings-base-v2-active');
       function applyBase([periodData, playerData, skillData, leagueData]) {
         setPeriods(periodData);
-        setPlayers(playerData);
+        setPlayers(activePlayers(playerData));
         setSkillRatings(skillData);
         setMinimumVotes(leagueData.minimum_rating_votes ?? 15);
         const currentPeriod = periodData.find(period => period.status === 'active') || periodData.find(period => period.status === 'planned') || periodData[0];
@@ -159,7 +160,8 @@ export default function Rankings({ session }) {
             .select(
               'id, first_name, last_name, is_active, is_guest'
             )
-            .eq('league_id', LEAGUE_ID),
+            .eq('league_id', LEAGUE_ID)
+            .eq('is_active',true),
 
           supabase.rpc('get_initial_rating_groups', {
             p_league_id: LEAGUE_ID
@@ -176,7 +178,7 @@ export default function Rankings({ session }) {
 
         const value = results.map(checkResult);
         applyBase(value);
-        writeViewSnapshot(userId, 'rankings-base', value, generation);
+        writeViewSnapshot(userId, 'rankings-base-v2-active', value, generation);
 
       } catch (error) {
         if (!cancelled) {
@@ -275,9 +277,13 @@ export default function Rankings({ session }) {
     };
   }, [session?.user?.id, selectedPeriod]);
 
+  const activeIds = activePlayerIds(players);
+  const activePerformance = onlyActiveRows(performance,activeIds);
+  const activeConsistency = onlyActiveRows(consistency,activeIds);
+  const activeSeasonStats = onlyActiveRows(seasonStats,activeIds);
   function findPlayer(playerId) {
     return players.find(
-      player => player.id === playerId
+      player => player.is_active && player.id === playerId
     );
   }
 
@@ -326,7 +332,7 @@ export default function Rankings({ session }) {
     })
     .filter(Boolean);
 
-  const regularSeasonStats = seasonStats.filter(
+  const regularSeasonStats = activeSeasonStats.filter(
     row => {
       const player = findPlayer(row.player_id);
       return player && !player.is_guest;
@@ -352,7 +358,6 @@ export default function Rankings({ session }) {
   );
 
   function renderRanking() {
-    if(rankingType==='report' && selectedPeriod)return <SeasonReport leagueId={LEAGUE_ID} periodId={selectedPeriod}/>;
     if (loading) {
       return <p>Sıralamalar yükleniyor…</p>;
     }
@@ -374,6 +379,8 @@ export default function Rankings({ session }) {
     ) {
       return <p>Sezon istatistikleri yükleniyor…</p>;
     }
+
+    if(rankingType==='report' && selectedPeriod)return <SeasonReport leagueId={LEAGUE_ID} periodId={selectedPeriod} activeIds={activeIds}/>;
 
     if (rankingType === 'skill') {
       return (
@@ -466,7 +473,7 @@ export default function Rankings({ session }) {
 
           <RankingTable
             rows={sortByScore(
-              performance,
+              activePerformance,
               'average_rating'
             )}
             scoreKey="average_rating"
@@ -490,7 +497,7 @@ export default function Rankings({ session }) {
     }
 
     if (rankingType === 'consistency') {
-      const rows = [...consistency].sort(
+      const rows = [...activeConsistency].sort(
         (a, b) =>
           Number(b.consistency_points) -
           Number(a.consistency_points) ||
@@ -688,7 +695,7 @@ export default function Rankings({ session }) {
 
               {seasonLoading ? (
                 <p>İstatistikler yükleniyor…</p>
-              ) : seasonStats.length === 0 ? (
+              ) : activeSeasonStats.length === 0 ? (
                 <div className="empty">
                   Henüz istatistik bulunmuyor.
                 </div>
@@ -711,7 +718,7 @@ export default function Rankings({ session }) {
 
                     <tbody>
                       {sortByScore(
-                        seasonStats,
+                        activeSeasonStats,
                         'matches_played'
                       ).map((player,index) => (
                         <tr key={player.player_id}>

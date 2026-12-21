@@ -1,6 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {supabase} from './supabase';
 import {skillCategories as categories} from './skillCategories';
+import {activeRegularPlayers} from './activeRoster.mjs';
 const LEAGUE_ID='58864905-5ba1-4a6c-83fb-5204b7879718';
 const fmt=value=>value==null?'—':Number(value).toLocaleString('tr-TR',{maximumFractionDigits:2});
 export default function AdminRatingDetails({players,session}){
@@ -12,12 +13,13 @@ export default function AdminRatingDetails({players,session}){
  .then(([baseline,extra])=>{if(!active)return;if(baseline.error||extra.error)setMessage((baseline.error||extra.error).message);else {setVotes(baseline.data||[]);setFeedback(extra.data||[]);}setBusy(false);})
  .catch(error=>{if(active){setMessage(error.message);setBusy(false);}});
  return()=>{active=false;};},[target,session?.user?.id,revision]);
+ useEffect(()=>{if(target&&!activeRegularPlayers(players).some(p=>p.id===target))setTarget('');},[players,target]);
  const voterName=v=>{const p=players.find(p=>p.id===v.rater_player_id);return p?`${p.first_name} ${p.last_name}`:'Oyuncu kaydı bulunamadı';};
  const namedVotes=[...votes].sort((a,b)=>voterName(a).localeCompare(voterName(b),'tr')||a.id.localeCompare(b.id));
  const average=key=>{const scores=votes.filter(v=>v[key]!=null).map(v=>Number(v[key]));return scores.length?scores.reduce((a,b)=>a+b,0)/scores.length:null;};
- const selectedPlayers=players.filter(p=>!p.is_guest).sort((a,b)=>(a.first_name+' '+a.last_name).localeCompare(b.first_name+' '+b.last_name,'tr'));
+ const selectedPlayers=activeRegularPlayers(players).sort((a,b)=>(a.first_name+' '+a.last_name).localeCompare(b.first_name+' '+b.last_name,'tr'));
  return <section className="panel"><h3>Yönetici — verilen yetenek puanları</h3><p className="muted">Bir oyuncunun aldığı başlangıç değerlendirmelerini, minimum oy sayısına ulaşmasını beklemeden incele. Her oyun üzerinde değerlendiren oyuncunun adı gösterilir. Bu ekran yalnızca yöneticilere açık ve inceleme amaçlıdır.</p>
- <label>Değerlendirilen oyuncu<select value={target} onChange={e=>setTarget(e.target.value)}><option value="">Oyuncu seç</option>{selectedPlayers.map(p=><option key={p.id} value={p.id}>{p.first_name} {p.last_name}{p.is_active?'':' (Pasif)'}</option>)}</select></label>
+ <label>Değerlendirilen oyuncu<select value={target} onChange={e=>setTarget(e.target.value)}><option value="">Oyuncu seç</option>{selectedPlayers.map(p=><option key={p.id} value={p.id}>{p.first_name} {p.last_name}</option>)}</select></label>
  {target&&<button type="button" disabled={busy} onClick={()=>setRevision(n=>n+1)}>Puanları yenile</button>}
  {message&&<p className="notice" role="alert">{message}</p>}
  {busy?<p>Puanlar yükleniyor…</p>:target&&!message&&<><p><strong>{votes.length} değerlendirme</strong> · Genel ortalama: {average('rating')==null?'—':fmt(average('rating')*10)+'/100'}</p>

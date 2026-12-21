@@ -210,11 +210,12 @@ export default function AuthPanel({
   async function fetchInviteHistory() {
     const [history, names] = await Promise.all([
       supabase.rpc('get_player_registration_invites', { p_league_id: LEAGUE_ID }),
-      supabase.from('players').select('id,first_name,last_name').eq('league_id', LEAGUE_ID)
+      supabase.from('players').select('id,first_name,last_name').eq('league_id', LEAGUE_ID).eq('is_active',true)
     ]);
+    const activeNames=Object.fromEntries((checkResult(names) || []).map(p => [p.id,p.first_name+' '+p.last_name]));
     return {
-      history: checkResult(history) || [],
-      names: Object.fromEntries((checkResult(names) || []).map(p => [p.id, p.first_name + ' ' + p.last_name]))
+      history:(checkResult(history)||[]).filter(invite=>Object.hasOwn(activeNames,invite.player_id)),
+      names:activeNames
     };
   }
 

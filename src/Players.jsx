@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 import GuestStatusManager from './GuestStatusManager';
+import {activePlayers} from './activeRoster.mjs';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
@@ -17,6 +18,7 @@ export default function Players({ session, isAdmin = false }) {
   const [jerseyLoadedPeriod, setJerseyLoadedPeriod] = useState('');
   const occupiedNumbers = new Map(jerseys.map(j => [Number(j.jersey_number), j.player_id]));
   const [players, setPlayers] = useState([]);
+  const [showArchive,setShowArchive]=useState(false);
   const [deletablePlayers,setDeletablePlayers]=useState([]);
   const [eligibilityReady,setEligibilityReady]=useState(false);
   const [firstName, setFirstName] = useState('');
@@ -49,6 +51,7 @@ export default function Players({ session, isAdmin = false }) {
 
   useEffect(() => {
     setPlayers([]);
+    setShowArchive(false);
     setMessage('');
     resetForm();
 
@@ -122,7 +125,7 @@ export default function Players({ session, isAdmin = false }) {
 
   async function saveJersey(event) {
     event.preventDefault();
-    if (!session || !isAdmin || jerseyLoading || !periodId || !jerseyPlayer || jerseyLoadedPeriod !== periodId) return;
+    if (!session || !isAdmin || jerseyLoading || !periodId || !jerseyPlayer || jerseyLoadedPeriod !== periodId || !players.some(p=>p.id===jerseyPlayer&&p.is_active)) return;
     const number = Number(jerseyNumber);
     if (!Number.isInteger(number) || number < 1 || number > 99) {
       setJerseyMessage('Forma numarası 1–99 arasında olmalıdır.'); return;
@@ -316,13 +319,11 @@ export default function Players({ session, isAdmin = false }) {
     }
   }
 
-  const activeCount = players.filter(
-    player => player.is_active
-  ).length;
-
-  const guestCount = players.filter(
-    player => player.is_guest
-  ).length;
+  const activeRoster = activePlayers(players);
+  const archivedRoster = players.filter(player=>!player.is_active);
+  const visiblePlayers = isAdmin&&showArchive ? archivedRoster : activeRoster;
+  const activeCount = activeRoster.length;
+  const guestCount = activeRoster.filter(player=>player.is_guest).length;
 
   if (!session) {
     return (
@@ -338,7 +339,7 @@ export default function Players({ session, isAdmin = false }) {
       <div className="panelhead">
         <h2>Oyuncu havuzu</h2>
         <span className="count">
-          {players.length} oyuncu
+          {activeCount} aktif oyuncu
         </span>
       </div>
 
@@ -449,7 +450,7 @@ export default function Players({ session, isAdmin = false }) {
                 setJerseyNumber(String(jerseys.find(j => j.player_id === e.target.value)?.jersey_number ?? ''));
               }}>
                 <option value="">Oyuncu seç</option>
-                {players.map(p => <option key={p.id} value={p.id}>{p.first_name} {p.last_name}</option>)}
+                {activeRoster.map(p => <option key={p.id} value={p.id}>{p.first_name} {p.last_name}</option>)}
               </select>
             </label>
             <fieldset className="jersey-picker">
@@ -488,14 +489,17 @@ export default function Players({ session, isAdmin = false }) {
 
 
       <div className="player-list">
-        <h3>Kayıtlı oyuncular</h3>
+        <div className="panelhead">
+          <h3>{isAdmin&&showArchive?'Pasif oyuncu arşivi':'Aktif oyuncular'}</h3>
+          {isAdmin&&(archivedRoster.length>0||showArchive)&&<button type="button" aria-expanded={showArchive} onClick={()=>setShowArchive(v=>!v)}>{showArchive?'Aktif listeye dön':'Pasif arşiv ('+archivedRoster.length+')'}</button>}
+        </div>
 
         {loading && players.length === 0 ? (
           <p>Oyuncular yükleniyor…</p>
-        ) : players.length === 0 ? (
-          <p>Henüz oyuncu kaydı yok.</p>
+        ) : visiblePlayers.length === 0 ? (
+          <p>{showArchive?'Pasif oyuncu bulunmuyor.':'Aktif oyuncu bulunmuyor.'}</p>
         ) : (
-          players.map(player => (
+          visiblePlayers.map(player => (
             <article className="tile" key={player.id}>
               <strong>
                 {player.first_name} {player.last_name}

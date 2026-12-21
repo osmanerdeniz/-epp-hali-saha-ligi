@@ -1,4 +1,5 @@
 import {useBrand} from './Brand';
+import {activeRegularPlayers} from './activeRoster.mjs';
 import {ratingConfidence} from './opsRules';
 import React, { useEffect, useRef, useState } from 'react';
 import {usePlayerPhoto} from './playerPhotoState';
@@ -48,7 +49,7 @@ export default function PlayerCards({ data, players, preferences = [], feet = []
     setSelectedPlayer(null);
     rowRef.current?.focus({preventScroll:true});
   }
-  const regular = players.filter(p => !p.is_guest);
+  const regular = activeRegularPlayers(players);
   const find = (rows, id) => rows.find(r => r.player_id === id);
   function comparisonData(id) {
     const player = regular.find(p => p.id === id);

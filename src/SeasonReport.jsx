@@ -1,9 +1,10 @@
 import React,{useEffect,useState} from 'react';
 import {supabase} from './supabase';
 import {seasonLeaders,idealTeam} from './opsRules';
+import {onlyActiveRows} from './activeRoster.mjs';
 const number=v=>v==null?'—':Number(v).toLocaleString('tr-TR',{maximumFractionDigits:2});
 const score=v=>v==null?'—':number(Number(v)*10)+'/100';
-export default function SeasonReport({leagueId,periodId}){
+export default function SeasonReport({leagueId,periodId,activeIds}){
  const [data,setData]=useState(null),[error,setError]=useState(''),[reload,setReload]=useState(0);
  useEffect(()=>{
   let active=true;setData(null);setError('');
@@ -12,7 +13,7 @@ export default function SeasonReport({leagueId,periodId}){
  },[leagueId,periodId,reload]);
  if(error)return <section className="epp-ops-panel"><p>Sezon raporu yüklenemedi: {error}</p><button type="button" onClick={()=>setReload(v=>v+1)}>Tekrar dene</button></section>;
  if(!data)return <section className="epp-ops-panel">Sezon raporu hazırlanıyor…</section>;
- const players=data.players||[],season=data.season||{},me=players.find(p=>p.own);
+ const players=onlyActiveRows(data.players||[],activeIds),season=data.season||{},me=players.find(p=>p.own);
  const improvements=players.filter(p=>p.played>0&&p.votes>0&&p.initial!=null&&p.current!=null).map(p=>({...p,improvement:Number(p.current)-Number(p.initial)}));
  const awards=[['Gol kralı','goals',players],['Asist kralı','assists',players],['Maçın oyuncusu ödülleri','mvp_wins',players],['İstikrar lideri','consistency',players],['En çok gelişim','improvement',improvements]];
  return <section className="epp-ops-panel">
