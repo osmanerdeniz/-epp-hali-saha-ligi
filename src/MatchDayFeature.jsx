@@ -5,6 +5,7 @@ import MatchPromo,{Crest} from './MatchPromo';
 import { MvpResult, useMvp } from './MatchMvp';
 import MatchPerformanceBoard from './MatchPerformanceBoard';
 import MatchComments from './MatchComments';
+import {selectMatchdayDisplay} from './matchdayDisplay.mjs';
 
 function checked(r){if(r.error)throw r.error;return r.data;}
 const matchKey=m=>m?m.match_date+'T'+(m.start_time||'00:00'):'';
@@ -12,6 +13,7 @@ function dateString(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/I
 function weekStart(day){const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10);}
 function useLiveMatchData(match,session,active,resultMode,pollId){
  const id=match?.id,userId=session?.user?.id;
+ const requestedPollId=pollId||null;
  const cacheKey='home-completed-match:'+id;
  const readCached=()=>resultMode&&id?readViewSnapshot(userId,cacheKey):null;
  const [state,setState]=useState(readCached);
@@ -44,11 +46,11 @@ function useLiveMatchData(match,session,active,resultMode,pollId){
      names=Object.fromEntries((people||[]).map(p=>[p.id,[p.first_name,p.last_name].filter(Boolean).join(' ')]));
     }
     if(alive){
-     const snapshot={id,members:members||[],extra,third,names};
+     const snapshot={id,pollId:requestedPollId,members:members||[],extra,third,names};
      setState(snapshot);
      if(resultMode)writeViewSnapshot(userId,cacheKey,snapshot,generation);
     }
-   }catch(error){if(alive)setState(previous=>previous?.id===id&&!previous.error?previous:{id,error:error?.message||'Maç bilgileri alınamadı.'});}
+   }catch(error){if(alive)setState(previous=>previous?.id===id&&(resultMode||previous.pollId===requestedPollId)&&!previous.error?previous:{id,pollId:requestedPollId,error:error?.message||'Maç bilgileri alınamadı.'});}
    finally{clearTimeout(deadline);running=false;controller=null;}
   }
   void load();
@@ -57,7 +59,7 @@ function useLiveMatchData(match,session,active,resultMode,pollId){
   document.addEventListener('visibilitychange',onFocus);
   return()=>{alive=false;clearInterval(timer);controller?.abort();document.removeEventListener('visibilitychange',onFocus);};
  },[id,session?.user?.id,active,resultMode,pollId]);
- return state?.id===id?state:null;
+ return state&&state.id===id&&(resultMode||state.pollId===requestedPollId)?state:null;
 }
 function MatchResult({match,data,session,playerId,isAdmin,active,onDetails}){
   const {brand}=useBrand();
@@ -108,21 +110,16 @@ export default function MatchDayFeature({matches,polls,session,playerId,isAdmin,
  const next=[...matches].filter(m=>m.status==='planned'&&m.match_date>=today&&weekStart(m.match_date)===week&&(!last||matchKey(m)>matchKey(last))).sort((a,b)=>matchKey(a).localeCompare(matchKey(b)))[0];
  const poll=polls.find(p=>p.match_id===next?.id);
  const roster=useLiveMatchData(next,session,active,false,poll?.id);
- const a=roster?.members?.filter(m=>m.team==='A')||[],b=roster?.members?.filter(m=>m.team==='B')||[];
- const accepted=roster?.third||[];
- const ids=new Set([ ...a,...b].map(m=>m.player_id));
- const fullTeams=a.length>=7&&b.length>=7&&a.length===b.length;
- const validPoll=!poll||(['open','closed'].includes(poll.status)&&Date.parse(poll.opens_at)<=Date.now()&&accepted.length===ids.size&&accepted.every(r=>ids.has(r.player_id)));
- const ready=Boolean(next&&roster&&!roster.error&&fullTeams&&validPoll);
- // Keep the latest result on home until this week's promotion is ready.
- // Every completed result is independently available in that match's detail view.
- const lastResult=last&&!ready&&<CompletedMatchFeature key={last.id} match={last} session={session} playerId={playerId} isAdmin={isAdmin} active={active} onDetails={onDetails} onVote={onVote}/>;
+ const display=selectMatchdayDisplay({next,last,roster,poll});
+ // An unknown roster is not an unpublished promo. Wait for the current match
+ // before rendering the previous result, so an old card cannot flash on launch.
+ const lastResult=display==='result'&&<CompletedMatchFeature key={last.id} match={last} session={session} playerId={playerId} isAdmin={isAdmin} active={active} onDetails={onDetails} onVote={onVote}/>;
  let promotion=null;
- if(ready){
-  const signature=[...a,...b].map(m=>m.player_id+':'+m.team).sort().join('|')+JSON.stringify(roster.extra||null);
+ if(display==='promo'){
+  const signature=roster.members.filter(m=>m.team==='A'||m.team==='B').map(m=>m.player_id+':'+m.team).sort().join('|')+JSON.stringify(roster.extra||null);
   promotion=<MatchPromo key={next.id+':'+session.user.id+':'+signature} match={next} session={session} playerId={playerId} isAdmin={isAdmin} active={active&&!pausePromo} onDetails={onDetails}/>;
- }else if(!last&&next){
-  promotion=<section className="epp-match-promo"><div className="epp-promo-top"><span><img src={brand.logoUrl} alt=""/> {brand.mark} MATCHDAY</span><span>YENİ MAÇ</span></div><div className="epp-result-message">{!roster?'Yeni maç bilgileri yükleniyor…':'Yeni maç tanıtımı, kadrolar hazır olduğunda yayımlanacak.'}</div><MatchComments key={next.id} match={next} session={session} playerId={playerId} isAdmin={isAdmin} active={active} onDetails={onDetails}/></section>;
+ }else if(display==='pending'||display==='upcoming'){
+  promotion=<section className="epp-match-promo"><div className="epp-promo-top"><span><img src={brand.logoUrl} alt=""/> {brand.mark} MATCHDAY</span><span>YENİ MAÇ</span></div><div className="epp-result-message" role="status">{display==='pending'?(roster?.error?'Yeni maç bilgileri alınamadı, yeniden deneniyor…':'Yeni maç bilgileri yükleniyor…'):'Yeni maç tanıtımı, kadrolar hazır olduğunda yayımlanacak.'}</div>{display==='upcoming'&&<MatchComments key={next.id} match={next} session={session} playerId={playerId} isAdmin={isAdmin} active={active} onDetails={onDetails}/>}</section>;
  }
  return <>{promotion}{lastResult}{children}</>;
 }
