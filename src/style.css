@@ -2135,3 +2135,10 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-comment-meta button{min-height:28px;padding:3px 7px;color:#ffe1e1;border-color:#a66b6b;background:#4f2931}
 .epp-comment-item p{white-space:pre-wrap;overflow-wrap:anywhere;margin:5px 0 0;font-size:13px;color:#edf6f2}.epp-comment-status{font-size:12px;color:#e2d4a8;margin:0}
 @media(max-width:520px){.epp-match-footer{gap:5px;padding:7px}.stadium-dashboard .epp-match-promo .epp-match-footer button{padding:5px 7px;font-size:11px;min-height:34px}.epp-last-comment{font-size:11px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;line-height:1.15}.epp-comment-dialog{padding:10px}}
+
+
+/* V2.69 — reuse the matchday result layout inside the completed match dialog. */
+.epp-match-detail-dialog .epp-match-promo .epp-promo-duel h3{margin:0;font-size:clamp(14px,2.9vw,28px);font-weight:900;line-height:1.1;overflow-wrap:anywhere;color:#fff;text-transform:uppercase;}
+.epp-match-detail-dialog .epp-match-footer{grid-template-columns:auto minmax(0,1fr);}
+.epp-match-detail-dialog .epp-match-promo .epp-match-footer button{min-height:36px;padding:6px 10px;border:1px solid #71928e;background:#173a3e;color:#fff;font-size:12px;white-space:nowrap;margin:0;}
+@media(max-width:520px){.epp-match-detail-dialog .epp-match-promo .epp-match-footer button{padding:5px 7px;font-size:11px;min-height:34px;}}

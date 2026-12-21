@@ -69,7 +69,7 @@ function MatchResult({match,data,session,playerId,isAdmin,active,onDetails}){
   const rows=key==='goal_count'?data?.extra:data?.third;
   return (rows||[]).filter(r=>ids.has(r.player_id)&&Number(r[key])>0).sort((a,b)=>Number(b[key])-Number(a[key])||(data.names[a.player_id]||'').localeCompare(data.names[b.player_id]||'','tr')).map(r=><div className="epp-result-stat" key={r.player_id}><span className="epp-result-stat-name"><span className="epp-result-stat-icon" role="img" aria-label={key==='goal_count'?'Gol':'Asist'} title={key==='goal_count'?'Gol':'Asist'}>{key==='goal_count'?'⚽':'👟'}</span>{data.names[r.player_id]||'Oyuncu'}</span><strong>{r[key]}</strong></div>);
  }
- return <section className="epp-match-promo epp-match-result" aria-label="Son maç sonucu">
+ return <section className="epp-match-promo epp-match-result" aria-label="Maç sonucu">
   <div className="epp-promo-top"><span><img src={brand.logoUrl} alt=""/> {brand.mark} MATCHDAY</span><button type="button" className="epp-performance-trigger" aria-haspopup="dialog" onClick={()=>setShowRatings(true)}>Oyuncu puanlarını göster</button></div>
   <div className="epp-promo-screen epp-result-screen"><div className="epp-promo-lights" aria-hidden="true"/><div className="epp-promo-scene">
    <img className="epp-result-logo" src={brand.logoUrl} alt={brand.app_name}/>
@@ -93,6 +93,14 @@ function MatchResult({match,data,session,playerId,isAdmin,active,onDetails}){
   <MatchComments match={match} session={session} playerId={playerId} isAdmin={isAdmin} active={active} onDetails={onDetails}/>
  </section>;
 }
+export function CompletedMatchFeature({match,session,playerId,isAdmin,active=true,onDetails,onVote,matchData}){
+ const liveData=useLiveMatchData(match,session,active&&!matchData,true);
+ const mvp=useMvp(match?.id,session,active,true);
+ return <>
+  <MatchResult match={match} data={matchData||liveData} session={session} playerId={playerId} isAdmin={isAdmin} active={active} onDetails={onDetails}/>
+  <MvpResult match={match} session={session} data={mvp.data} error={mvp.error} settled={mvp.settled} onVote={onVote}/>
+ </>;
+}
 export default function MatchDayFeature({matches,polls,session,playerId,isAdmin,active,pausePromo=false,onDetails,onVote,children}){
   const {brand}=useBrand();
  const today=dateString(), week=weekStart(today);
@@ -100,18 +108,15 @@ export default function MatchDayFeature({matches,polls,session,playerId,isAdmin,
  const next=[...matches].filter(m=>m.status==='planned'&&m.match_date>=today&&weekStart(m.match_date)===week&&(!last||matchKey(m)>matchKey(last))).sort((a,b)=>matchKey(a).localeCompare(matchKey(b)))[0];
  const poll=polls.find(p=>p.match_id===next?.id);
  const roster=useLiveMatchData(next,session,active,false,poll?.id);
- const result=useLiveMatchData(last,session,active,true);
- const mvp=useMvp(last?.id,session,active,true);
  const a=roster?.members?.filter(m=>m.team==='A')||[],b=roster?.members?.filter(m=>m.team==='B')||[];
  const accepted=roster?.third||[];
  const ids=new Set([ ...a,...b].map(m=>m.player_id));
  const fullTeams=a.length>=7&&b.length>=7&&a.length===b.length;
  const validPoll=!poll||(['open','closed'].includes(poll.status)&&Date.parse(poll.opens_at)<=Date.now()&&accepted.length===ids.size&&accepted.every(r=>ids.has(r.player_id)));
  const ready=Boolean(next&&roster&&!roster.error&&fullTeams&&validPoll);
- const lastResult=last&&<React.Fragment key={last.id}><MatchResult match={last} data={result} session={session} playerId={playerId} isAdmin={isAdmin} active={active} onDetails={onDetails}/><MvpResult match={last} session={session} data={mvp.data} error={mvp.error} settled={mvp.settled} onVote={onVote}/></React.Fragment>;
- // Match result and lower cards are immediately usable. The MVP card has
- // its own permanent slot. Keep the component positions stable when a promo
- // becomes available, instead of replacing the entire dashboard branch.
+ // Keep the latest result on home until this week's promotion is ready.
+ // Every completed result is independently available in that match's detail view.
+ const lastResult=last&&!ready&&<CompletedMatchFeature key={last.id} match={last} session={session} playerId={playerId} isAdmin={isAdmin} active={active} onDetails={onDetails} onVote={onVote}/>;
  let promotion=null;
  if(ready){
   const signature=[...a,...b].map(m=>m.player_id+':'+m.team).sort().join('|')+JSON.stringify(roster.extra||null);

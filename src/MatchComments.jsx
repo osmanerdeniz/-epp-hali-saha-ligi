@@ -69,7 +69,7 @@ export default function MatchComments({match,session,playerId,isAdmin=false,acti
    <span className="epp-last-comment" title={latest?authorName(latest)+': '+latest.body:undefined}>
     {latest?<><strong>{authorName(latest)}:</strong> {latest.body}</>:loadError?'Yorumlar alınamadı':rows?'Henüz yorum yok':'Yorumlar yükleniyor…'}
    </span>
-   <button type="button" className="epp-match-details-trigger" onClick={onDetails}>Maç detayları</button>
+   {onDetails&&<button type="button" className="epp-match-details-trigger" onClick={onDetails}>Maç detayları</button>}
   </div>
   {open&&createPortal(<dialog className="epp-comment-dialog" ref={dialog} aria-label="Maç yorumları" onCancel={e=>{e.preventDefault();close();}}>
     <header className="epp-comment-dialog-head"><div><h3>Maç yorumları</h3><small>{match.team_a_name||'A Takımı'} – {match.team_b_name||'B Takımı'}</small></div><button type="button" onClick={close} disabled={busy} aria-label="Yorumları kapat">Kapat ✕</button></header>

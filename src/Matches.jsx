@@ -4,6 +4,7 @@ import { supabase, readViewSnapshot, writeViewSnapshot, viewSnapshotGeneration }
 import MatchWeather from './MatchWeather';
 import MatchFee from './MatchFee';
 import MatchFormation from './MatchFormation';
+import { CompletedMatchFeature } from './MatchDayFeature';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
@@ -93,7 +94,10 @@ export default function Matches({
   session,
   isAdmin = false,
   isMainAdmin = false,
-  canEditTeams = isAdmin
+  canEditTeams = isAdmin,
+  playerId = null,
+  canModerateComments = isAdmin,
+  onVote
 }) {
   const formRef = useRef(null);
   const [matches, setMatches] = useState([]);
@@ -792,6 +796,11 @@ export default function Matches({
             </button>
             {expandedMatch===match.id && <MatchDetailDialog title={matchNumbers.get(match.id)+'. Maç · '+match.match_date?.split('-').reverse().join('.')} loading={loading} onClose={closeDetails}>
             {message && <div className="notice" role="status">{message}</div>}
+            {match.status==='completed'&&match.score_a!=null&&match.score_b!=null&&matchDetails&&(
+              <CompletedMatchFeature key={match.id} match={match} session={session} playerId={playerId} isAdmin={canModerateComments} onVote={onVote}
+                matchData={{id:match.id,members:matchDetails.members,extra:matchDetails.goals,third:matchDetails.assists,
+                  names:Object.fromEntries(players.map(p=>[p.id,[p.first_name,p.last_name].filter(Boolean).join(' ')]))}}/>
+            )}
             <h3>
               {match.venues?.name || 'Saha belirtilmedi'}
             </h3>
@@ -811,7 +820,7 @@ export default function Matches({
               }
             </p>
 
-            <strong>
+            {!(match.status==='completed'&&match.score_a!=null&&match.score_b!=null&&matchDetails)&&<strong>
               {match.team_a_name}
               {' '}
               {match.score_a ?? '-'}
@@ -819,7 +828,7 @@ export default function Matches({
               {match.score_b ?? '-'}
               {' '}
               {match.team_b_name}
-            </strong>
+            </strong>}
 
             {match.description && (
               <p>{match.description}</p>
