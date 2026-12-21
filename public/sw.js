@@ -1,9 +1,51 @@
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
-// No authenticated data or API responses are cached.
+// No authenticated data, HTML or API responses are stored by this worker.
+const RECOVERY_HTML = `<!doctype html>
+<html lang="tr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10291f"><title>EPP · Bağlantı sorunu</title>
+<style>html{color-scheme:dark}body{box-sizing:border-box;margin:0;min-height:100vh;background:#10291f;color:#fff;font:17px system-ui,-apple-system,sans-serif;padding:24px;display:grid;place-items:center}main{width:min(100%,420px)}h1{font-size:28px;margin:0 0 12px}p{line-height:1.5;color:#dbe9e1}button{font:inherit;font-weight:700;background:#d2edd2;color:#10291f;border:0;border-radius:10px;padding:14px 22px;width:100%;margin:12px 0;cursor:pointer}small{display:block;color:#b9d2c1;line-height:1.45}</style></head>
+<body><main role="status"><h1>Bağlantı kurulamadı</h1><p>Lig uygulamasına şu anda ulaşılamıyor. İnternet bağlantın açık olsa bile geçici bir bağlantı sorunu yaşanabilir.</p><button id="retry" type="button">Tekrar dene</button><small>Bağlantı geri geldiğinde uygulama yeniden açılmayı deneyecek. İstersen Wi-Fi ve mobil veri arasında geçiş yapabilirsin.</small><noscript><p>Tekrar açmak için sayfayı yenile.</p></noscript></main>
+<script>
+(function(){
+  let retrying=false;
+  const retry=()=>{if(!retrying){retrying=true;location.reload();}};
+  document.getElementById('retry').addEventListener('click',retry);
+  window.addEventListener('online',retry,{once:true});
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.addEventListener('controllerchange',retry,{once:true});
+    navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{});
+  }
+  // A temporary radio/network failure can occur even with the phone online.
+  // Retry once after a short delay; guard against an endless reload loop.
+  try{
+    const key='epp-navigation-retry-at', now=Date.now();
+    if(navigator.onLine!==false&&now-Number(sessionStorage.getItem(key)||0)>60000){
+      sessionStorage.setItem(key,String(now));
+      setTimeout(retry,4000);
+    }
+  }catch{}
+})();
+</script></body></html>`;
+const transientStatus = new Set([502,503,504]);
+async function fetchNavigation(request) {
+  // Mobile networks can fail during the first request after resuming the app.
+  for(let attempt=0;attempt<2;attempt++){
+    const controller=new AbortController();
+    const deadline=setTimeout(()=>controller.abort(),8000);
+    try{
+      const response=await fetch(request,{signal:controller.signal,...(attempt===1?{cache:'reload'}:{})});
+      if(!transientStatus.has(response.status))return response;
+    }catch{}
+    finally{clearTimeout(deadline);}
+    if(attempt===0)await new Promise(resolve=>setTimeout(resolve,500));
+  }
+  return new Response(RECOVERY_HTML,{status:503,headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store'}});
+}
 self.addEventListener('fetch', event => {
- if(event.request.mode!=='navigate'||new URL(event.request.url).origin!==self.location.origin)return;
- event.respondWith(fetch(event.request).catch(()=>new Response('<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lig yönetimi</title><body style="font:18px system-ui;background:#10291f;color:white;padding:24px"><h1>Lig yönetimi</h1><p>Bağlantı yok. İnternet bağlantını kontrol edip tekrar aç.</p></body></html>',{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store'}})));
+  if(event.request.mode!=='navigate'||event.request.method!=='GET'||new URL(event.request.url).origin!==self.location.origin)return;
+  event.respondWith(fetchNavigation(event.request));
 });
 function notificationURL(value) {
   try {

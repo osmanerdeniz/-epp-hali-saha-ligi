@@ -11,5 +11,19 @@ ReactDOM.createRoot(document.getElementById('root')).render(
 );
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(console.warn));
+  let registration, updating=false, lastCheck=0;
+  async function refreshWorker(force=false) {
+    if(updating||navigator.onLine===false||document.hidden||(!force&&Date.now()-lastCheck<60000))return;
+    updating=true;lastCheck=Date.now();
+    try{
+      if(!registration)registration=await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});
+      else await registration.update();
+    }catch(error){console.warn('Service worker update:',error);}
+    finally{updating=false;}
+  }
+  const start=()=>void refreshWorker(true);
+  if(document.readyState==='complete')start();
+  else window.addEventListener('load',start,{once:true});
+  window.addEventListener('online',start);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshWorker();});
 }
