@@ -1,5 +1,6 @@
 import React,{useState,useEffect} from 'react';
 import {usePlayerPhoto} from './playerPhotoState';
+import {RankMovement} from './RankingMovement';
 
 export function Portrait({playerId,userId,name}){
  const url=usePlayerPhoto(playerId,userId);
@@ -10,7 +11,7 @@ export function Portrait({playerId,userId,name}){
  </div>;
 }
 function Crown(){return <svg className="epp-podium-crown" viewBox="0 0 40 28" aria-hidden="true"><path fill="currentColor" d="m3 5 9 7 8-10 8 10 9-7-5 18H8zM8 25h24v3H8z"/><circle cx="3" cy="4" r="3" fill="currentColor"/><circle cx="20" cy="3" r="3" fill="currentColor"/><circle cx="37" cy="4" r="3" fill="currentColor"/></svg>}
-export default function RankingPodium({rows,scoreKey,session}){
+export default function RankingPodium({rows,scoreKey,session,previousRanks=null}){
  if(!rows.length)return null;
  const goals=scoreKey==='goals',label=goals?'GOL':'ASİST';
  const podium=rows.slice(0,3);
@@ -26,7 +27,7 @@ export default function RankingPodium({rows,scoreKey,session}){
           {index===0&&row&&<Crown/>}
           <div className="epp-podium-photo-wrap">
             <Portrait key={row?.player_id||'empty'} playerId={row?.player_id} userId={session?.user?.id} name={name}/>
-            <span className="epp-podium-rank" aria-label={row?rank+'. sıra':undefined}>{row?rank:'—'}</span>
+            <span className="epp-podium-rank" aria-label={row?rank+'. sıra':undefined}>{row?rank:'—'}{row&&<RankMovement previousRanks={previousRanks} playerId={row.player_id} rank={rank}/>}</span>
           </div>
           <strong className="epp-podium-name">{row?name:'Henüz oyuncu yok'}</strong>
           <div className="epp-podium-stat"><b>{row?Number(row[scoreKey]).toLocaleString('tr-TR'):'—'}</b><small>{label}</small></div>
