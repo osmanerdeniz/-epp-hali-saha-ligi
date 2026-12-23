@@ -29,7 +29,7 @@ function useLiveMatchData(match,session,active,resultMode,pollId){
    const deadline=setTimeout(()=>controller?.abort(),10000);
    try{
     const requests=[
-     supabase.from('match_players').select('player_id,team,attendance_status').eq('match_id',id),
+     supabase.from('match_players').select('player_id,team,attendance_status,own_goal_count').eq('match_id',id),
      ...(resultMode?[
       supabase.from('match_goals').select('player_id,goal_count').eq('match_id',id),
       supabase.from('match_assists').select('player_id,assist_count').eq('match_id',id)
@@ -71,6 +71,10 @@ function MatchResult({match,data,session,playerId,isAdmin,active,onDetails}){
   const rows=key==='goal_count'?data?.extra:data?.third;
   return (rows||[]).filter(r=>ids.has(r.player_id)&&Number(r[key])>0).sort((a,b)=>Number(b[key])-Number(a[key])||(data.names[a.player_id]||'').localeCompare(data.names[b.player_id]||'','tr')).map(r=><div className="epp-result-stat" key={r.player_id}><span className="epp-result-stat-name"><span className="epp-result-stat-icon" role="img" aria-label={key==='goal_count'?'Gol':'Asist'} title={key==='goal_count'?'Gol':'Asist'}>{key==='goal_count'?'⚽':'👟'}</span>{data.names[r.player_id]||'Oyuncu'}</span><strong>{r[key]}</strong></div>);
  }
+ function ownGoalEntries(team){
+  const opposition=(data?.members||[]).filter(m=>m.team===(team==='A'?'B':'A')&&m.attendance_status==='attended'&&Number(m.own_goal_count)>0);
+  return opposition.sort((a,b)=>Number(b.own_goal_count)-Number(a.own_goal_count)||(data.names[a.player_id]||'').localeCompare(data.names[b.player_id]||'','tr')).map(m=><div className="epp-result-stat" key={'own-'+m.player_id}><span className="epp-result-stat-name"><span className="epp-result-stat-icon" role="img" aria-label="Kendi kalesine gol" title="Kendi kalesine gol">⚽</span>{data.names[m.player_id]||'Oyuncu'} (KK)</span><strong>{m.own_goal_count}</strong></div>);
+ }
  return <section className="epp-match-promo epp-match-result" aria-label="Maç sonucu">
   <div className="epp-promo-top"><span><img src={brand.logoUrl} alt=""/> {brand.mark} MATCHDAY</span><button type="button" className="epp-performance-trigger" aria-haspopup="dialog" onClick={()=>setShowRatings(true)}>Oyuncu puanlarını göster</button></div>
   <div className="epp-promo-screen epp-result-screen"><div className="epp-promo-lights" aria-hidden="true"/><div className="epp-promo-scene">
@@ -82,13 +86,14 @@ function MatchResult({match,data,session,playerId,isAdmin,active,onDetails}){
     <div className="epp-result-team-heading epp-result-side-b"><Crest team="B" name={b}/><h3>{b}</h3></div>
     {data?.error?<p className="epp-result-inline-message" role="status">Gol ve asist bilgileri alınamadı.</p>:!data?<p className="epp-result-inline-message">Gol ve asist bilgileri yükleniyor…</p>:
      ['A','B'].map(team=>{
-      const goals=entries(team,'goal_count'),assists=entries(team,'assist_count');
+      const goals=entries(team,'goal_count'),ownGoals=ownGoalEntries(team),assists=entries(team,'assist_count');
       return <div className={'epp-result-inline-stats epp-result-side-'+team.toLowerCase()} key={team}>
-       {goals.length>0&&<div className="epp-result-inline-category">{goals}</div>}
+       {(goals.length>0||ownGoals.length>0)&&<div className="epp-result-inline-category">{goals}{ownGoals}</div>}
        {assists.length>0&&<div className="epp-result-inline-category">{assists}</div>}
       </div>;
      })}
    </div>
+   {data?.members?.some(m=>Number(m.own_goal_count)>0)&&<small className="muted">KK: Kendi kalesine gol</small>}
    <div className="epp-promo-when">{date} · {match.venues?.name||'Saha'}</div>
   </div></div>
   {showRatings&&<MatchPerformanceBoard match={match} session={session} matchStats={data} onClose={()=>setShowRatings(false)}/>}
