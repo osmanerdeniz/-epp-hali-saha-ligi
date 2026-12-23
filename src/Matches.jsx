@@ -5,6 +5,7 @@ import MatchWeather from './MatchWeather';
 import MatchFee from './MatchFee';
 import MatchFormation from './MatchFormation';
 import { CompletedMatchFeature } from './MatchDayFeature';
+import { validateTeamGoalTotals } from './matchScoreValidation.mjs';
 
 const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
@@ -222,9 +223,9 @@ export default function Matches({
 
   function changeField(key, value) {
     if (key === 'status' && form.status === 'completed' && value !== 'completed') {
-      if (!window.confirm('Skor, gol ve asist bilgileri sıfırlanacak. Devam edilsin mi?')) return;
+      if (!window.confirm('Skor, gol, kendi kalesine gol ve asist bilgileri sıfırlanacak. Devam edilsin mi?')) return;
       setRoster(previous => Object.fromEntries(Object.entries(previous).map(
-        ([id, item]) => [id, { ...item, goals: 0, assists: 0, attendance_status: 'pending' }]
+        ([id, item]) => [id, { ...item, goals: 0, ownGoals: 0, assists: 0, attendance_status: 'pending' }]
       )));
       setForm(previous => ({ ...previous, status: value, score_a: '', score_b: '' }));
       return;
@@ -251,8 +252,8 @@ export default function Matches({
 
   function togglePlayer(playerId) {
     const existing = roster[playerId];
-    if (existing && (Number(existing.goals) > 0 || Number(existing.assists) > 0)) {
-      setMessage('Gol veya asist kaydı olan oyuncuyu çıkarmadan önce istatistiklerini düzeltin.');
+    if (existing && (Number(existing.goals) > 0 || Number(existing.ownGoals) > 0 || Number(existing.assists) > 0)) {
+      setMessage('Gol, kendi kalesine gol veya asist kaydı olan oyuncuyu çıkarmadan önce istatistiklerini düzeltin.');
       return;
     }
     setRoster(previous => {
@@ -273,6 +274,7 @@ export default function Matches({
           team: aCount <= bCount ? 'A' : 'B',
           attendance_status: 'pending',
           goals: 0,
+          ownGoals: 0,
           assists: 0
         };
       }
@@ -285,14 +287,14 @@ export default function Matches({
     const item = roster[playerId];
     if (!item) return;
     const clearStats = field === 'attendance_status' && value !== 'attended';
-    if (clearStats && (Number(item.goals) > 0 || Number(item.assists) > 0) &&
-        !window.confirm('Bu oyuncunun gol ve asist bilgileri sıfırlanacak. Devam edilsin mi?')) return;
+    if (clearStats && (Number(item.goals) > 0 || Number(item.ownGoals) > 0 || Number(item.assists) > 0) &&
+        !window.confirm('Bu oyuncunun gol, kendi kalesine gol ve asist bilgileri sıfırlanacak. Devam edilsin mi?')) return;
     setRoster(previous => ({
       ...previous,
       [playerId]: {
         ...previous[playerId],
         [field]: value,
-        ...(clearStats ? { goals: 0, assists: 0 } : {})
+        ...(clearStats ? { goals: 0, ownGoals: 0, assists: 0 } : {})
       }
     }));
   }
@@ -301,7 +303,7 @@ export default function Matches({
     const results = await Promise.all([
       supabase
         .from('match_players')
-        .select('player_id, team, attendance_status')
+        .select('player_id, team, attendance_status, own_goal_count')
         .eq('match_id', matchId),
 
       supabase
@@ -346,6 +348,7 @@ export default function Matches({
           team: member.team,
           attendance_status:
             member.attendance_status || 'pending',
+          ownGoals: member.own_goal_count || 0,
           goals: details.goals.find(
             item => item.player_id === member.player_id
           )?.goal_count || 0,
@@ -407,21 +410,24 @@ export default function Matches({
       if (
         !Number.isInteger(Number(item.goals)) ||
         Number(item.goals) < 0 ||
+        !Number.isInteger(Number(item.ownGoals)) ||
+        Number(item.ownGoals) < 0 ||
         !Number.isInteger(Number(item.assists)) ||
         Number(item.assists) < 0
       ) {
         throw new Error(
-          'Gol ve asist sayıları negatif olmayan tam sayı olmalıdır.'
+          'Gol, kendi kalesine gol ve asist sayıları negatif olmayan tam sayı olmalıdır.'
         );
       }
 
       if (
         (Number(item.goals) > 0 ||
+          Number(item.ownGoals) > 0 ||
           Number(item.assists) > 0) &&
         item.attendance_status !== 'attended'
       ) {
         throw new Error(
-          'Gol veya asist girilen oyuncunun katılım durumu Katıldı olmalıdır.'
+          'Gol, kendi kalesine gol veya asist girilen oyuncunun katılım durumu Katıldı olmalıdır.'
         );
       }
     }
@@ -430,11 +436,12 @@ export default function Matches({
       if (
         entries.some(([, item]) =>
           Number(item.goals) > 0 ||
+          Number(item.ownGoals) > 0 ||
           Number(item.assists) > 0
         )
       ) {
         throw new Error(
-          'Gol ve asistler tamamlanan maçlara kaydedilmelidir.'
+          'Gol, kendi kalesine gol ve asistler tamamlanan maçlara kaydedilmelidir.'
         );
       }
 
@@ -495,26 +502,7 @@ export default function Matches({
       );
     }
 
-    const goalsA = attendedA.reduce(
-      (sum, [, item]) => sum + Number(item.goals),
-      0
-    );
-
-    const goalsB = attendedB.reduce(
-      (sum, [, item]) => sum + Number(item.goals),
-      0
-    );
-
-    if (goalsA > scoreA || goalsB > scoreB) {
-      throw new Error(
-        'Oyuncuların gol toplamı takım skorunu aşamaz.'
-      );
-    }
-    const assistsA = attendedA.reduce((sum, [, item]) => sum + Number(item.assists), 0);
-    const assistsB = attendedB.reduce((sum, [, item]) => sum + Number(item.assists), 0);
-    if (assistsA > scoreA || assistsB > scoreB) {
-      throw new Error('Oyuncuların asist toplamı takım skorunu aşamaz.');
-    }
+    validateTeamGoalTotals(attendedA.map(([, item])=>item), attendedB.map(([, item])=>item), scoreA, scoreB);
   }
 
   async function saveMatch(event) {
@@ -543,6 +531,7 @@ export default function Matches({
         team: item.team,
         attendance_status: item.attendance_status,
         goals: Number(item.goals),
+        own_goals: Number(item.ownGoals),
         assists: Number(item.assists),
         goal_count: Number(item.goals),
         assist_count: Number(item.assists)
@@ -652,7 +641,7 @@ export default function Matches({
   }
 
   function memberSignature(details) {
-    return JSON.stringify(details.members.map(m => [m.player_id, m.team, m.attendance_status]).sort((a,b)=>a[0].localeCompare(b[0])));
+    return JSON.stringify(details.members.map(m => [m.player_id, m.team, m.attendance_status, m.own_goal_count]).sort((a,b)=>a[0].localeCompare(b[0])));
   }
 
   async function fetchPollCandidates(matchId) {
@@ -679,7 +668,7 @@ export default function Matches({
         supabase.from('matches').select('id,status').eq('league_id',LEAGUE_ID).eq('id',match.id).single().then(checkResult)
       ]);
       if (freshMatch.status !== 'planned') throw new Error('Yalnızca planlanmış maçların takımları düzenlenebilir.');
-      if (details.ratings.length || details.goals.length || details.assists.length) throw new Error('Bu maçın istatistikleri mevcut. Maç Yönetimi bölümünü kullanın.');
+      if (details.ratings.length || details.goals.length || details.assists.length || details.members.some(m => m.own_goal_count > 0)) throw new Error('Bu maçın istatistikleri mevcut. Maç Yönetimi bölümünü kullanın.');
       setMatchDetails(details);
       setTeamEditor({matchId:match.id,pollId:source.pollId,candidates:source.candidates,
         original:details.members,signature:memberSignature(details),
@@ -720,7 +709,7 @@ export default function Matches({
         supabase.from('matches').select('*').eq('league_id',LEAGUE_ID).eq('id',match.id).single().then(checkResult),
         fetchDetails(match.id),fetchPollCandidates(match.id)
       ]);
-      if (freshMatch.status!=='planned' || details.ratings.length || details.goals.length || details.assists.length)
+      if (freshMatch.status!=='planned' || details.ratings.length || details.goals.length || details.assists.length || details.members.some(m => m.own_goal_count > 0))
         throw new Error('Maç durumu veya istatistikleri değişti. Kadro düzenlenemedi.');
       if (source.pollId!==draft.pollId || memberSignature(details)!==draft.signature)
         throw new Error('Maç kadrosu veya bağlı anket değişti. Takım seçimini yeniden açın.');
@@ -740,7 +729,7 @@ export default function Matches({
         score_a:null,score_b:null,status:'planned'
       };
       checkResult(await supabase.rpc('save_match_atomic',{p_league_id:LEAGUE_ID,p_match_id:match.id,p_match:payload,
-        p_roster:[...members.values()].map(m=>({player_id:m.player_id,team:m.team,attendance_status:m.attendance_status,goals:0,assists:0,goal_count:0,assist_count:0}))}));
+        p_roster:[...members.values()].map(m=>({player_id:m.player_id,team:m.team,attendance_status:m.attendance_status,goals:0,own_goals:0,assists:0,goal_count:0,assist_count:0}))}));
       saved=true;
       setTeamEditor(null);
       setMatchDetails(await fetchDetails(match.id));
@@ -939,6 +928,7 @@ export default function Matches({
                                     member.player_id
                                 )?.goal_count || 0
                               }
+                              {member.own_goal_count > 0 && ` | Kendi kalesine gol: ${member.own_goal_count}`}
                               {' | Asist: '}
                               {
                                 matchDetails.assists.find(
@@ -1236,6 +1226,18 @@ export default function Matches({
                                 e.target.value
                               )
                             }
+                          />
+                        </label>
+
+                        <label>
+                          Kendi kalesine gol
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            disabled={item.attendance_status !== 'attended' || loading}
+                            value={item.ownGoals}
+                            onChange={e => updateRoster(player.id, 'ownGoals', e.target.value)}
                           />
                         </label>
 
