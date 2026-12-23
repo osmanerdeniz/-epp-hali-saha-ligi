@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { supabase, readViewSnapshot, writeViewSnapshot, viewSnapshotGeneration } from './supabase';
 import SkillStars from './SkillStars';
 import RankingPodium from './RankingPodium';
+import {RankMovement} from './RankingMovement';
 import SeasonReport from './SeasonReport';
 import {activePlayers,activePlayerIds,onlyActiveRows} from './activeRoster.mjs';
 
@@ -35,7 +36,7 @@ function fullName(player) {
   return `${player.first_name || ''} ${player.last_name || ''}`.trim();
 }
 
-function RankingTable({ columns, rows, scoreKey, allRows = rows }) {
+function RankingTable({ columns, rows, scoreKey, allRows = rows, previousRanks = null }) {
   if (rows.length === 0) {
     return (
       <div className="empty">
@@ -75,7 +76,7 @@ function RankingTable({ columns, rows, scoreKey, allRows = rows }) {
                 className={rank <= 3 ? 'ranking-top' : ''}
               >
                 <td>
-                  <span className="epp-ranking-number">{rank}</span>
+                  <span className="epp-ranking-number">{rank}</span><RankMovement previousRanks={previousRanks} playerId={row.player_id} rank={rank}/>
                   {rank <= 3 && <span className="epp-ranking-medal" aria-hidden="true">{['🥇','🥈','🥉'][rank - 1]}</span>}
                 </td>
 
@@ -106,6 +107,7 @@ export default function Rankings({ session }) {
   const [performance, setPerformance] = useState([]);
   const [consistency, setConsistency] = useState([]);
   const [seasonStats, setSeasonStats] = useState([]);
+  const [previousRankings, setPreviousRankings] = useState(null);
 
   const [minimumVotes, setMinimumVotes] = useState(15);
 
@@ -126,6 +128,7 @@ export default function Rankings({ session }) {
     setPerformance([]);
     setConsistency([]);
     setSeasonStats([]);
+    setPreviousRankings(null);
     setMessage('');
     setLoading(false);
     setSeasonLoading(false);
@@ -205,6 +208,7 @@ export default function Rankings({ session }) {
     setPerformance([]);
     setConsistency([]);
     setSeasonStats([]);
+    setPreviousRankings(null);
     setSeasonLoading(false);
 
     if (
@@ -215,65 +219,55 @@ export default function Rankings({ session }) {
       return;
     }
 
-    async function loadSeasonRankings() {
+    let running=false;
+    async function loadSeasonRankings(background=false) {
+      if(running || cancelled || (background && document.hidden)) return;
+      running=true;
       const userId = session.user.id;
-      const key = 'rankings-season:' + selectedPeriod;
+      const key = 'rankings-season-v3:' + selectedPeriod;
       const generation = viewSnapshotGeneration();
-      const cached = readViewSnapshot(userId, key);
-      const applySeason = ([performanceData, consistencyData, statisticsData]) => {
+      const cached = !background && readViewSnapshot(userId, key);
+      const applySeason = ([performanceData, consistencyData, statisticsData, previousData]) => {
         setPerformance(performanceData);
         setConsistency(consistencyData);
         setSeasonStats(statisticsData);
+        setPreviousRankings(previousData || null);
       };
       if (cached) applySeason(cached);
-      setSeasonLoading(!cached);
-      setMessage('');
+      if(!background) {setSeasonLoading(!cached);setMessage('');}
 
       try {
-        const params = {
-          p_league_id: LEAGUE_ID,
-          p_season_id: selectedPeriod
-        };
-
+        const params = {p_league_id:LEAGUE_ID,p_season_id:selectedPeriod};
         const results = await Promise.all([
-          supabase.rpc(
-            'get_season_performance_rankings',
-            params
-          ),
-
-          supabase.rpc(
-            'get_season_consistency_rankings',
-            params
-          ),
-
-          supabase.rpc(
-            'get_season_player_stats',
-            params
-          )
+          supabase.rpc('get_season_performance_rankings', params),
+          supabase.rpc('get_season_consistency_rankings', params),
+          supabase.rpc('get_season_player_stats', params),
+          supabase.rpc('get_previous_ranking_positions', params).then(result=>result.error?null:result.data,()=>null)
         ]);
-
         if (cancelled) return;
-
-        const value = results.map(checkResult);
+        const value = [...results.slice(0,3).map(checkResult),results[3]];
         applySeason(value);
+        setMessage('');
         writeViewSnapshot(userId, key, value, generation);
-
       } catch (error) {
-        if (!cancelled) {
-          setPerformance([]); setConsistency([]); setSeasonStats([]);
-          setMessage(
-            `Sezon istatistikleri yüklenemedi: ${error.message}`
-          );
+        if (!cancelled && !background) {
+          if(!cached) {setPerformance([]);setConsistency([]);setSeasonStats([]);setPreviousRankings(null);}
+          setMessage(`Sezon istatistikleri yüklenemedi: ${error.message}`);
         }
       } finally {
-        if (!cancelled) setSeasonLoading(false);
+        running=false;
+        if (!cancelled && !background) setSeasonLoading(false);
       }
     }
 
-    loadSeasonRankings();
-
+    void loadSeasonRankings();
+    const timer=setInterval(()=>void loadSeasonRankings(true),30000);
+    const onFocus=()=>void loadSeasonRankings(true);
+    document.addEventListener('visibilitychange',onFocus);
     return () => {
       cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange',onFocus);
     };
   }, [session?.user?.id, selectedPeriod]);
 
@@ -357,6 +351,21 @@ export default function Rankings({ session }) {
     period => period.id === selectedPeriod
   );
 
+  function previousRanks(category) {
+    if(!previousRankings)return null;
+    if(category==='skill')return previousRankings.skill_match_date && previousRankings.skill_reliable ? previousRankings.ranks?.skill || {} : null;
+    if(!previousRankings.has_prior_matches && !previousRankings.ranks?.[category])return null;
+    return previousRankings.ranks?.[category] || {};
+  }
+  function rankingComparison() {
+    if(rankingType==='report'||seasonLoading||loading)return null;
+    const oldRanks=previousRanks(rankingType);
+    if(!oldRanks)return <p className="muted epp-ranking-comparison">Önceki sıralama karşılaştırması henüz yok.</p>;
+    const date=rankingType==='skill'?previousRankings.skill_match_date:previousRankings.match_date;
+    return <p className="muted epp-ranking-comparison">Karşılaştırma: {date?.split('-').reverse().join('.')} maçı öncesi · ↑ Yükseliş · ↓ Düşüş · — Aynı · Yeni</p>;
+  }
+  const previousPlayedRanks=previousRankings?.has_prior_matches?Object.fromEntries(sortByScore(activeSeasonStats.map(row=>({...row,matches_played:previousRankings.played?.[row.player_id]??0})),'matches_played').map((row,index)=>[row.player_id,index+1])):null;
+
   function renderRanking() {
     if (loading) {
       return <p>Sıralamalar yükleniyor…</p>;
@@ -403,6 +412,7 @@ export default function Rankings({ session }) {
               'average_rating'
             )}
             scoreKey="average_rating"
+            previousRanks={previousRanks('skill')}
             columns={[
               {
                 key: 'average_rating',
@@ -477,6 +487,7 @@ export default function Rankings({ session }) {
               'average_rating'
             )}
             scoreKey="average_rating"
+            previousRanks={previousRanks('performance')}
             columns={[
               {
                 key: 'average_rating',
@@ -523,6 +534,7 @@ export default function Rankings({ session }) {
           <RankingTable
             rows={rows}
             scoreKey="consistency_points"
+            previousRanks={previousRanks('consistency')}
             columns={[
               {
                 key: 'consistency_points',
@@ -553,11 +565,12 @@ export default function Rankings({ session }) {
     if (rankingType === 'goals') {
       return (
         <>
-          <RankingPodium rows={goalRows} scoreKey="goals" session={session}/>
+          <RankingPodium rows={goalRows} scoreKey="goals" session={session} previousRanks={previousRanks('goals')}/>
           {(goalRows.length===0 || goalRows.length>3) && <RankingTable
             rows={goalRows.slice(3)}
             allRows={goalRows}
             scoreKey="goals"
+            previousRanks={previousRanks('goals')}
             columns={[
               {
                 key: 'goals',
@@ -576,11 +589,12 @@ export default function Rankings({ session }) {
     if (rankingType === 'assists') {
       return (
         <>
-          <RankingPodium rows={assistRows} scoreKey="assists" session={session}/>
+          <RankingPodium rows={assistRows} scoreKey="assists" session={session} previousRanks={previousRanks('assists')}/>
           {(assistRows.length===0 || assistRows.length>3) && <RankingTable
             rows={assistRows.slice(3)}
             allRows={assistRows}
             scoreKey="assists"
+            previousRanks={previousRanks('assists')}
             columns={[
               {
                 key: 'assists',
@@ -664,6 +678,7 @@ export default function Rankings({ session }) {
         </div>
       )}
 
+      {rankingComparison()}
       {renderRanking()}
 
       {selectedPeriod && rankingType!=='report' && (
@@ -722,7 +737,7 @@ export default function Rankings({ session }) {
                         'matches_played'
                       ).map((player,index) => (
                         <tr key={player.player_id}>
-                          <td className="epp-ranking-number">{index+1}</td>
+                          <td className="epp-ranking-number">{index+1}<RankMovement previousRanks={previousPlayedRanks} playerId={player.player_id} rank={index+1}/></td>
                           <td>
                             {fullName(player)}
                           </td>

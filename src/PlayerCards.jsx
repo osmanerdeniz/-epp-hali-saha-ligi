@@ -8,6 +8,7 @@ import PlayerPhoto from './PlayerPhoto';
 import { preferredPositionLabels, preferredFootLabels } from './PreferredPosition';
 import { skillCategories } from './skillCategories';
 import { getPositions, getPositionProgress } from './positionScores';
+import {ScoreMovement} from './RankingMovement';
 
 const score = value => value == null ? '—' : (Number(value) * 10).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -76,21 +77,21 @@ export default function PlayerCards({ data, players, preferences = [], feet = []
   const b = comparisonOpen ? comparisonData(compareB) : null;
   const name = player => player.first_name + ' ' + player.last_name;
   const comparisonRows = [
-    ['Genel yetenek', v => v.overall, score],
+    ['Genel yetenek', v => v.overall, score, v => v.initialOverall],
     ['Başlangıç yeteneği', v => v.initialOverall, score],
     ...miniPositions.flatMap(([code,,label]) => [
-      [label + ' (güncel)', v => v.positions.find(p => p.code === code)?.fit, score],
+      [label + ' (güncel)', v => v.positions.find(p => p.code === code)?.fit, score, v => v.initialPositions.find(p => p.code === code)?.fit],
       [label + ' (başlangıç)', v => v.initialPositions.find(p => p.code === code)?.fit, score]
     ]),
     ['Beyan edilen mevki', v => v.preferred, v => v],
     ['Kullanılan ayak', v => v.foot, v => v],
     ['Önerilen mevki', v => v.positions[0]?.name || '—', v => v],
-    ...skillCategories.map(({key,label}) => [label, v => v.ready ? v.current?.[key] : null, score]),
+    ...skillCategories.map(({key,label}) => [label, v => v.ready ? v.current?.[key] : null, score, v => v.ready ? v.initial?.[key] : null]),
     ...[['matches_played','Oynanan maç'],['goals','Gol'],['assists','Asist']].map(([key,label]) => [label, v => v.stats?.[key] ?? (periodId ? 0 : null), v => v ?? '—'])
   ];
   return <section className="panel epp-cards">
     <h3>Oyuncu Profil Kartı</h3>
-    <p className="muted epp-profile-explanation">{periodName || 'Sezon seçilmedi'} · Küçük kart genel yetenek puanını ve dört mevki puanını gösterir. Dört mevki puanı başlangıç ve güncel kriterler için aynı mevki katsayılarıyla ayrı hesaplanır (en fazla 100); en yüksek puan önerilen mevkiyi belirler. Beyan ile öneri farklı olabilir. Beyan tercihi, 12 ham kriteri ve genel yetenek puanını değiştirmez. Altın yıldızlar başlangıç yetenek seviyesini gösterir. Çubuklar güncel puanı gösterir; maç katkıları sezonun planlanan maç sayısına bölünür. Başarı ödülleri henüz etkin değil. Ayrıntılı kartı açmak için oyuncunun satırına dokun.</p>
+    <p className="muted epp-profile-explanation">{periodName || 'Sezon seçilmedi'} · Küçük kart genel yetenek puanını ve dört mevki puanını gösterir. Dört mevki puanı başlangıç ve güncel kriterler için aynı mevki katsayılarıyla ayrı hesaplanır (en fazla 100); en yüksek puan önerilen mevkiyi belirler. Beyan ile öneri farklı olabilir. Beyan tercihi, 12 ham kriteri ve genel yetenek puanını değiştirmez. Altın yıldızlar başlangıç yetenek seviyesini gösterir. Oklar başlangıca göre puan değişimini, çubuklar güncel puanı gösterir; maç katkıları sezonun planlanan maç sayısına bölünür. Başarı ödülleri henüz etkin değil. Ayrıntılı kartı açmak için oyuncunun satırına dokun.</p>
     {!regular.length && <p>Henüz normal oyuncu kaydı bulunmuyor.</p>}
     {regular.length >= 2 && <div className="epp-profile-comparison">
       <button type="button" className="primary" aria-expanded={comparisonOpen} onClick={() => setComparisonOpen(v => !v)}>
@@ -114,9 +115,9 @@ export default function PlayerCards({ data, players, preferences = [], feet = []
               <th scope="col" style={{ width: '40%', textAlign: 'left', padding: 5 }}>Ölçüt</th>
               {[a,b].map(v => <th key={v.player.id} scope="col" style={{ width: '30%', padding: 5, overflowWrap: 'anywhere' }}><span style={{display:'flex',justifyContent:'center',marginBottom:4}}><MiniPhoto playerId={v.player.id} userId={session?.user?.id}/></span>{name(v.player)}</th>)}
             </tr></thead>
-            <tbody>{comparisonRows.map(([label,getValue,format]) => <tr key={label} style={{ borderTop: '1px solid #8a945644' }}>
+            <tbody>{comparisonRows.map(([label,getValue,format,getInitial]) => <tr key={label} style={{ borderTop: '1px solid #8a945644' }}>
               <th scope="row" style={{ textAlign: 'left', fontWeight: 500, padding: '6px 3px', overflowWrap: 'anywhere' }}>{label}</th>
-              {[a,b].map(v => <td key={v.player.id} style={{ textAlign: 'center', padding: '6px 3px', overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums', fontWeight: label === 'Genel yetenek' ? 700 : 400 }}>{format(getValue(v))}</td>)}
+              {[a,b].map(v => <td key={v.player.id} style={{ textAlign: 'center', padding: '6px 3px', overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums', fontWeight: label === 'Genel yetenek' ? 700 : 400 }}>{format(getValue(v))}{getInitial&&<ScoreMovement initial={getInitial(v)} current={getValue(v)}/>}</td>)}
             </tr>)}</tbody>
           </table>
           <div className="actions" style={{ marginTop: 8 }}><button type="button" onClick={() => { setCompareA(compareB); setCompareB(compareA); }}>Yer değiştir</button><button type="button" onClick={() => { setCompareA(''); setCompareB(''); }}>Seçimi temizle</button></div>
@@ -136,7 +137,7 @@ export default function PlayerCards({ data, players, preferences = [], feet = []
       const preferredCode = preferences.find(p=>p.player_id===player.id)?.position;
       const expanded = selectedPlayer === player.id;
       const positionScores = skill?.is_ready ? getPositions(current,preferredCode) : [];
-      const initialPositionScores = expanded && skill?.is_ready ? getPositions(initial,preferredCode) : [];
+      const initialPositionScores = skill?.is_ready ? getPositions(initial,preferredCode) : [];
       const primary = positionScores[0];
       const preferred = preferredPositionLabels[preferredCode];
       const foot = preferredFootLabels[feet.find(p=>p.player_id===player.id)?.foot];
@@ -150,11 +151,11 @@ export default function PlayerCards({ data, players, preferences = [], feet = []
           <strong className="epp-profile-name" title={fullName}>{fullName}</strong>
           <span className="epp-mini-card">
             <span className="epp-mini-score" style={{ textAlign: 'center', paddingRight: 5, borderRight: '1px solid #d4ae5966', minWidth: 36 }}>
-              <small>GENEL</small><b style={{ color: '#ffdc82' }}>{skill?.is_ready ? score(currentOverall) : '—'}</b>
+              <small>GENEL</small><b style={{ color: '#ffdc82' }}>{skill?.is_ready ? score(currentOverall) : '—'}{skill?.is_ready&&<ScoreMovement initial={initialOverall} current={currentOverall}/>}</b>
             </span>
             <span className="epp-mini-scores">
               {miniPositions.map(([code,label]) => <span key={code} className={'epp-mini-score' + (primary?.code === code ? ' epp-mini-best' : '')}>
-                <small>{label}</small><b>{score(positionScores.find(p => p.code === code)?.fit)}</b>
+                <small>{label}</small><b>{score(positionScores.find(p => p.code === code)?.fit)}<ScoreMovement initial={initialPositionScores.find(p=>p.code===code)?.fit} current={positionScores.find(p=>p.code===code)?.fit}/></b>
               </span>)}
             </span>
             <MiniPhoto playerId={player.id} userId={session?.user?.id}/>
@@ -171,7 +172,7 @@ export default function PlayerCards({ data, players, preferences = [], feet = []
               {[['DF','DFS'],['FV','HÜC'],['OS','ORT'],['KL','KLC']].map(([code,label]) => (
                 <div key={code} className={primary?.code === code ? 'epp-position-best' : undefined}>
                   <dt>{label}</dt>
-                  <dd>{score(positionScores.find(p => p.code === code)?.fit)}</dd>
+                  <dd>{score(positionScores.find(p => p.code === code)?.fit)}<ScoreMovement initial={initialPositionScores.find(p=>p.code===code)?.fit} current={positionScores.find(p=>p.code===code)?.fit}/></dd>
                 </div>
               ))}
             </dl>
@@ -183,7 +184,7 @@ export default function PlayerCards({ data, players, preferences = [], feet = []
         <h4 className="epp-name-banner">{player.first_name} {player.last_name}</h4>
         <div className="epp-card-profile-preferences"><small className="epp-preferred-position">Beyan edilen mevki: <strong>{preferred || "Belirtilmedi"}</strong></small><small className="epp-preferred-position">Kullanılan ayak: <strong>{foot || "Belirtilmedi"}</strong></small></div>
         <div className="epp-overall-compare">
-          <div><small>Güncel</small><b>{skill?.is_ready ? score(currentOverall) : '—'}</b></div>
+          <div><small>Güncel</small><b>{skill?.is_ready ? score(currentOverall) : '—'}{skill?.is_ready&&<ScoreMovement initial={initialOverall} current={currentOverall}/>}</b></div>
           <div><small>Başlangıç</small><b>{skill?.is_ready ? score(initialOverall) : '—'}</b><SkillStars group={skill?.is_ready ? skill.rating_group : null}/></div>
         </div>
         <div className="epp-initial-position-grid" aria-label="Başlangıç mevki puanları">
@@ -196,7 +197,7 @@ export default function PlayerCards({ data, players, preferences = [], feet = []
           <div className="epp-category-heading"><span>Yetenek</span><span/><small>Güncel</small><small>Başlangıç</small></div>
           {skillCategories.map(({key,label}) => <div key={key}><span>{label}</span>
             <progress value={!skill?.is_ready || current?.[key] == null ? 0 : Number(current[key])*10} max="100" aria-label={label + ' güncel puan'}/>
-            <b>{skill?.is_ready ? score(current?.[key]) : '—'}</b>
+            <b>{skill?.is_ready ? score(current?.[key]) : '—'}{skill?.is_ready&&<ScoreMovement initial={initial?.[key]} current={current?.[key]}/>}</b>
             <b className="epp-initial-value">{skill?.is_ready ? score(initial?.[key]) : '—'}</b>
           </div>)}
         </div>

@@ -1,0 +1,14 @@
+.epp-rank-move{display:inline-flex;align-items:center;justify-content:center;margin-inline-start:4px;padding:1px 3px;border-radius:4px;font-weight:800;font-size:11px;line-height:1.25;white-space:nowrap;vertical-align:middle;font-variant-numeric:tabular-nums;}
+.epp-rank-move.epp-move-up{background:#15472e;color:#a7ffbf;}
+.epp-rank-move.epp-move-down{background:#5d202b;color:#ffc2c4;}
+.epp-rank-move.epp-move-new{background:#203c5b;color:#cde8ff;font-size:10px;}
+.epp-rank-move.epp-move-same{color:#bfc9c2;}
+.epp-ranking-podium .epp-podium-rank{display:flex;align-items:center;justify-content:center;white-space:nowrap;padding-inline:6px;gap:2px;}
+.epp-ranking-podium .epp-rank-move{margin-inline-start:1px;font-size:10px;}
+.epp-ranking-podium .epp-rank-move.epp-move-same{color:#1a3323;}
+.epp-score-move{display:inline-block;margin-inline-start:2px;font-weight:900;font-size:.9em;line-height:1;white-space:nowrap;}
+.epp-score-move.epp-move-up{color:#90f7ac;}
+.epp-score-move.epp-move-down{color:#ff9fa6;}
+.epp-card .epp-category-comparison>div{grid-template-columns:minmax(62px,1.05fr) minmax(16px,1fr) 52px 53px;}
+.epp-mini-score .epp-score-move{font-size:.82em;margin-inline-start:1px;}
+.epp-ranking-comparison{font-size:11px;line-height:1.45;margin:4px 0 10px;}
