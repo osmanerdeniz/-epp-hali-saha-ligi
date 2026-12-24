@@ -4,70 +4,81 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=readFileSync(new URL('../public/sw.js',import.meta.url),'utf8');
-function worker(network,{fastTimeout=false}={}){
-  const handlers=new Map(), calls=[];
+function worker({windows=[]}={}){
+  const handlers=new Map(), notifications=[], opened=[];
+  let claimed=0, skipped=0;
   vm.runInNewContext(source,{
-    self:{location:{origin:'https://epp.test'},addEventListener:(name,callback)=>handlers.set(name,callback)},
-    URL,Response,AbortController,clearTimeout,
-    setTimeout:(cb,ms)=>setTimeout(cb,ms===500||fastTimeout?1:ms),
-    fetch:(request,options)=>{calls.push({request,options});return network(request,options,calls.length);}
+    self:{
+      location:{origin:'https://epp.test'},
+      addEventListener:(name,callback)=>handlers.set(name,callback),
+      skipWaiting:()=>{skipped++;return Promise.resolve();},
+      clients:{
+        claim:()=>{claimed++;return Promise.resolve();},
+        matchAll:async()=>windows,
+        openWindow:async url=>{opened.push(url);}
+      },
+      registration:{showNotification:async(title,options)=>notifications.push({title,options})}
+    },
+    URL
   });
-  function dispatch(overrides={}){
-    let response;
-    handlers.get('fetch')({request:{mode:'navigate',method:'GET',url:'https://epp.test/?section=matches',...overrides},respondWith:value=>{response=value;}});
-    return response;
+  async function dispatch(name,event={}){
+    let pending;
+    handlers.get(name)({...event,waitUntil:value=>{pending=value;}});
+    await pending;
   }
-  return {dispatch,calls,handlers};
+  return {handlers,dispatch,notifications,opened,counts:()=>({claimed,skipped})};
 }
 
-test('successful navigation uses one network request',async()=>{
-  const live=new Response('EPP');
-  const w=worker(async()=>live);
-  assert.equal(await w.dispatch(),live);
-  assert.equal(w.calls.length,1);
+test('all requests use native browser networking; no fetch listener or cached fallback',()=>{
+  const w=worker();
+  assert.equal(w.handlers.has('fetch'),false);
+  assert.doesNotMatch(source,/respondWith|caches\.|AbortController|RECOVERY_HTML/);
 });
-test('first network failure retries and recovers',async()=>{
-  const w=worker(async(req,opts,n)=>{if(n===1)throw new TypeError('network');return new Response('EPP');});
-  assert.equal(await (await w.dispatch()).text(),'EPP');
-  assert.equal(w.calls.length,2);
-  assert.equal(w.calls[1].options.cache,'reload');
-  assert.match(w.calls[1].request.url,/section=matches/);
+test('new worker skips waiting and claims existing clients without unregistering',async()=>{
+  const w=worker();
+  await w.dispatch('install');
+  await w.dispatch('activate');
+  assert.deepEqual(w.counts(),{claimed:1,skipped:1});
+  assert.doesNotMatch(source,/unregister\(/);
 });
-test('temporary gateway error retries rather than showing a dead end',async()=>{
-  const w=worker(async(req,opts,n)=>n===1?new Response('',{status:503}):new Response('EPP'));
-  assert.equal(await (await w.dispatch()).text(),'EPP');
-  assert.equal(w.calls.length,2);
+test('push shows notification and preserves allowed deep link',async()=>{
+  const w=worker();
+  await w.dispatch('push',{data:{json:()=>({title:'EPP',body:'Yeni maç',url:'/?section=matches',tag:'match'})}});
+  assert.equal(w.notifications.length,1);
+  const {title,options}=w.notifications[0];
+  assert.equal(title,'EPP');
+  assert.equal(options.body,'Yeni maç');
+  assert.equal(options.tag,'match');
+  assert.equal(options.data.url,'/?section=matches');
 });
-test('unreachable network yields a recoverable uncached screen',async()=>{
-  const w=worker(async()=>{throw new TypeError('network');});
-  const result=await w.dispatch();
-  assert.equal(result.status,503);
-  assert.equal(result.headers.get('Cache-Control'),'no-store');
-  const html=await result.text();
-  assert.match(html,/Tekrar dene/);
-  assert.match(html,/addEventListener\('online',retry/);
-  assert.match(html,/sessionStorage\.setItem/);
-  assert.equal(w.calls.length,2);
+test('invalid push payload uses safe defaults',async()=>{
+  const w=worker();
+  await w.dispatch('push',{data:{json:()=>{throw new Error('bad JSON');}}});
+  assert.equal(w.notifications[0].title,'EPP Halı Saha Ligi');
+  assert.equal(w.notifications[0].options.data.url,'/?section=participation');
 });
-test('stalled requests time out and retry',async()=>{
-  const w=worker(async(req,{signal},n)=>{
-    if(n===2)return new Response('EPP');
-    await new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(new Error('timeout')),{once:true}));
-  },{fastTimeout:true});
-  assert.equal(await (await w.dispatch()).text(),'EPP');
-  assert.equal(w.calls.length,2);
+test('untrusted notification link and icon are rejected',async()=>{
+  const w=worker();
+  await w.dispatch('push',{data:{json:()=>({url:'https://other.test/?section=matches',icon:'https://other.test/icon.png'})}});
+  assert.equal(w.notifications[0].options.data.url,'/?section=participation');
+  assert.equal(w.notifications[0].options.icon,'/epp-icon-192.png');
 });
-test('permanent HTTP errors are returned without repeated requests',async()=>{
-  const w=worker(async()=>new Response('not found',{status:404}));
-  assert.equal((await w.dispatch()).status,404);
-  assert.equal(w.calls.length,1);
+test('notification opens correct section when no app window exists',async()=>{
+  const w=worker();
+  await w.dispatch('notificationclick',{notification:{close:()=>{},data:{url:'/?section=ratings'}}});
+  assert.deepEqual(w.opened,['https://epp.test/?section=ratings']);
 });
-test('non-navigation, cross-origin and POST requests are left alone; push listeners remain registered',()=>{
-  const w=worker(async()=>{throw new Error('must not intercept');});
-  assert.equal(w.dispatch({mode:'cors'}),undefined);
-  assert.equal(w.dispatch({url:'https://other.test/'}),undefined);
-  assert.equal(w.dispatch({method:'POST'}),undefined);
-  assert.equal(w.calls.length,0);
-  assert.ok(w.handlers.has('push'));
-  assert.ok(w.handlers.has('notificationclick'));
+test('notification reuses and focuses existing app window',async()=>{
+  const visited=[];let focused=0,closed=0;
+  const w=worker({windows:[{url:'https://epp.test/',navigate:async url=>{visited.push(url);return {focus:async()=>{focused++;}};}}]});
+  await w.dispatch('notificationclick',{notification:{close:()=>{closed++;},data:{url:'/?section=matches'}}});
+  assert.deepEqual(visited,['https://epp.test/?section=matches']);
+  assert.equal(focused,1);
+  assert.equal(closed,1);
+  assert.equal(w.opened.length,0);
+});
+test('failed in-app navigation falls back to opening the correct section',async()=>{
+  const w=worker({windows:[{url:'https://epp.test/',navigate:async()=>{throw new Error('unavailable');}}]});
+  await w.dispatch('notificationclick',{notification:{close:()=>{},data:{url:'/?section=notifications'}}});
+  assert.deepEqual(w.opened,['https://epp.test/?section=notifications']);
 });
