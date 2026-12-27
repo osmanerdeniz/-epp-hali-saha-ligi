@@ -82,3 +82,13 @@ test('failed in-app navigation falls back to opening the correct section',async(
   await w.dispatch('notificationclick',{notification:{close:()=>{},data:{url:'/?section=notifications'}}});
   assert.deepEqual(w.opened,['https://epp.test/?section=notifications']);
 });
+
+test('league-specific push link preserves valid league and route; malformed league is rejected',async()=>{
+ const w=worker(),league='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+ await w.dispatch('push',{data:{json:()=>({title:'Alpha',url:'/?league='+league+'&section=matches',icon:'/league-default.png'})}});
+ assert.equal(w.notifications[0].options.data.url,'/?league='+league+'&section=matches');
+ await w.dispatch('push',{data:{json:()=>({url:'/?league=invalid&section=matches'})}});
+ assert.equal(w.notifications[1].options.data.url,'/?section=participation');
+ await w.dispatch('notificationclick',{notification:{close:()=>{},data:{url:'/?league='+league+'&section=ratings'}}});
+ assert.deepEqual(w.opened,['https://epp.test/?league='+league+'&section=ratings']);
+});

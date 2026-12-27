@@ -1,10 +1,11 @@
+import {useLeagueId} from './LeagueScope';
 import React,{useEffect,useState} from 'react';
 import {supabase} from './supabase';
 import {skillCategories as categories} from './skillCategories';
 import {activeRegularPlayers} from './activeRoster.mjs';
-const LEAGUE_ID='58864905-5ba1-4a6c-83fb-5204b7879718';
 const fmt=value=>value==null?'—':Number(value).toLocaleString('tr-TR',{maximumFractionDigits:2});
 export default function AdminRatingDetails({players,session}){
+  const LEAGUE_ID = useLeagueId();
  const [target,setTarget]=useState(''),[votes,setVotes]=useState([]),[feedback,setFeedback]=useState([]),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[revision,setRevision]=useState(0);
  useEffect(()=>{let active=true;setVotes([]);setFeedback([]);setMessage('');setBusy(false);if(!target||!session?.user?.id)return;
  setBusy(true);

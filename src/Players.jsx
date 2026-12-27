@@ -1,11 +1,12 @@
+import {useLeagueId} from './LeagueScope';
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 import GuestStatusManager from './GuestStatusManager';
 import {activePlayers} from './activeRoster.mjs';
 
-const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
 export default function Players({ session, isAdmin = false }) {
+  const LEAGUE_ID = useLeagueId();
   const formRef = useRef(null);
   const [periods, setPeriods] = useState([]);
   const [periodId, setPeriodId] = useState('');

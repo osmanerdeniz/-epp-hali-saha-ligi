@@ -1,4 +1,5 @@
-import {useBrand} from './Brand';
+import {useBrand,DEFAULT_BRAND} from './Brand';
+import {LEGACY_LEAGUE_ID} from './LeagueScope';
 import React,{useEffect,useRef,useState} from 'react';
 
 const SNOOZE='epp-install-reminder-v1', INSTALLED='epp-installed-v1';
@@ -25,7 +26,8 @@ export function InstallLink(){
 }
 
 export default function InstallPrompt(){
-  const {brand}=useBrand();
+  const {brand:leagueBrand}=useBrand();
+  const brand=leagueBrand.league_id===LEGACY_LEAGUE_ID?leagueBrand:{...DEFAULT_BRAND,logoUrl:'/epp-logo.svg'};
  const [open,setOpen]=useState(false),[guide,setGuide]=useState(false),[busy,setBusy]=useState(false),[ready,setReady]=useState(Boolean(installEvent)),[notice,setNotice]=useState('');
  const dialog=useRef(null);
  const dismiss=()=>{write(SNOOZE,String(Date.now()+WEEK));setOpen(false)};

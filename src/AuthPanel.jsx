@@ -1,8 +1,8 @@
+import {useLeagueId} from './LeagueScope';
 import React, { useEffect, useState, useRef } from 'react';
 import { supabase } from './supabase';
 import AccountProfile from './AccountProfile';
 
-const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
 async function hashCode(value) {
   const bytes = new TextEncoder().encode(value);
@@ -52,8 +52,10 @@ export default function AuthPanel({
   onSignOut,
   onProfileChanged,
   showAdminTools = true,
-  profilePlayer = null
+  profilePlayer = null,
+  multiLeague = false
 }) {
+  const LEAGUE_ID = useLeagueId();
   const [mode, setMode] = useState(getInitialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -406,9 +408,9 @@ export default function AuthPanel({
 
       const codeHash = await hashCode(code);
 
-      checkResult(
+      const claimedLeague=checkResult(
         await supabase.rpc(
-          'claim_player_registration_invite',
+          multiLeague?'claim_player_registration_invite_v2':'claim_player_registration_invite',
           {
             p_code_hash: codeHash
           }
@@ -425,10 +427,12 @@ export default function AuthPanel({
       );
 
       try {
-        await refreshAccount();
-
-        if (onProfileChanged) {
-          await onProfileChanged();
+        if(multiLeague&&onProfileChanged){
+          const switched=await onProfileChanged(claimedLeague);
+          if(switched===false)throw new Error('Davet ligi listede doğrulanamadı.');
+        }else{
+          await refreshAccount();
+          if(onProfileChanged)await onProfileChanged();
         }
       } catch (refreshError) {
         setError(
@@ -769,9 +773,9 @@ export default function AuthPanel({
           )}
         </article>
 
-        {!checkingAdmin && !myPlayer && (
+        {!checkingAdmin && (!myPlayer || (multiLeague&&!showAdminTools)) && (
           <section className="panel">
-            <h3>Oyuncu hesabını eşleştir</h3>
+            <h3>{multiLeague?'Başka lige katıl / davet kodu':'Oyuncu hesabını eşleştir'}</h3>
 
             <form
               onSubmit={event => {

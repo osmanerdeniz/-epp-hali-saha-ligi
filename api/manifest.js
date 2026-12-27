@@ -2,6 +2,7 @@ const leagueId='58864905-5ba1-4a6c-83fb-5204b7879718';
 const defaults={id:'/',name:'EPP Halı Saha Ligi',short_name:'EPP Lig',lang:'tr',start_url:'/',scope:'/',display:'standalone',background_color:'#071b12',theme_color:'#10291f',icons:[{src:'/epp-icon-192.png',sizes:'192x192',type:'image/png',purpose:'any'},{src:'/epp-icon-512.png',sizes:'512x512',type:'image/png',purpose:'any'},{src:'/epp-logo.svg',sizes:'any',type:'image/svg+xml',purpose:'any'}]};
 export default async function handler(req,res){
  let manifest={...defaults},ok=false;
+ if(process.env.VITE_EPP_STAGING==='true'){res.setHeader('Content-Type','application/manifest+json; charset=utf-8');res.setHeader('Cache-Control','no-store');return res.status(200).json({...defaults,name:'EPP Test Ortamı',short_name:'EPP Test'});}
  try{
   const base=process.env.VITE_SUPABASE_URL, key=process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
   if(!base||!key)throw new Error('Missing public brand configuration');

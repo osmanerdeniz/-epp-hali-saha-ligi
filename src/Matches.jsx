@@ -1,3 +1,4 @@
+import {useLeagueId} from './LeagueScope';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase, readViewSnapshot, writeViewSnapshot, viewSnapshotGeneration } from './supabase';
@@ -7,7 +8,6 @@ import MatchFormation from './MatchFormation';
 import { CompletedMatchFeature } from './MatchDayFeature';
 import { validateTeamGoalTotals } from './matchScoreValidation.mjs';
 
-const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
 const halfHourTimes = Array.from({ length: 48 }, (_, index) =>
   String(Math.floor(index / 2)).padStart(2, '0') + ':' + (index % 2 === 0 ? '00' : '30')
@@ -100,6 +100,7 @@ export default function Matches({
   canModerateComments = isAdmin,
   onVote
 }) {
+  const LEAGUE_ID = useLeagueId();
   const formRef = useRef(null);
   const [matches, setMatches] = useState([]);
   const [polls, setPolls] = useState([]);
@@ -194,7 +195,7 @@ export default function Matches({
     async function initialize() {
       const userId = session?.user?.id;
       const generation = viewSnapshotGeneration();
-      const cached = !isAdmin ? readViewSnapshot(userId, 'matches') : null;
+      const cached = !isAdmin ? readViewSnapshot(userId, LEAGUE_ID+':matches') : null;
       if (cached) applyData(cached);
       setLoading(!cached);
 
@@ -202,7 +203,7 @@ export default function Matches({
         const data = await fetchAll();
         if (!cancelled) {
           applyData(data);
-          if (!isAdmin) writeViewSnapshot(userId, 'matches', data, generation);
+          if (!isAdmin) writeViewSnapshot(userId, LEAGUE_ID+':matches', data, generation);
         }
       } catch (error) {
         if (!cancelled) {

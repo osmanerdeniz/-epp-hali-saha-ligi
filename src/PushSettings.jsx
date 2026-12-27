@@ -33,12 +33,17 @@ export async function unsubscribeLocalPush() {
   const reg=await navigator.serviceWorker.getRegistration('/');
   const subscription=await reg?.pushManager.getSubscription();
   if(subscription)await subscription.unsubscribe();
+  if(reg?.getNotifications)for(const n of await reg.getNotifications())n.close();
 }
-export async function disableDevicePush(userId,leagueId) {
+export async function disableDevicePush(userId,leagueId,preserveDevice=false) {
   if(!('serviceWorker' in navigator)||!('PushManager' in window))return;
   const reg=await navigator.serviceWorker.getRegistration('/');
   const subscription=await reg?.pushManager.getSubscription();
   if(!subscription)return;
+  if(preserveDevice){
+    checked(await supabase.from('epp_push_subscriptions').delete().eq('user_id',userId).eq('league_id',leagueId).eq('endpoint',subscription.endpoint));
+    return;
+  }
   let removed=false;
   try {
     if(userId){
@@ -50,7 +55,29 @@ export async function disableDevicePush(userId,leagueId) {
     if(!removed&&!result)throw new Error('Cihaz bildirimi kapatılamadı.');
   }
 }
-export default function PushSettings({session,leagueId,prompt=false,onOpenSettings}) {
+// Signing out is account-wide on this device, unlike disabling one league.
+export async function disableAllDevicePush(userId){
+ if(!('serviceWorker' in navigator)||!('PushManager' in window))return;
+ const reg=await navigator.serviceWorker.getRegistration('/');
+ const sub=await reg?.pushManager.getSubscription();
+ if(sub){
+  let removed=false,unsubscribed=false;
+  try{if(userId){checked(await supabase.from('epp_push_subscriptions').delete().eq('user_id',userId).eq('endpoint',sub.endpoint));removed=true;}}catch{}
+  try{unsubscribed=await sub.unsubscribe();}catch{}
+  if(!removed&&!unsubscribed)throw new Error('Cihaz bildirimleri kapatılamadı. Tekrar dene.');
+ }
+ if(reg?.getNotifications)for(const n of await reg.getNotifications())n.close();
+}
+const missingRpc=error=>['PGRST202','42883'].includes(error?.code);
+async function deviceStatus(endpoint,multiLeague){
+ const r=await supabase.rpc('epp_push_device_owned',{p_endpoint:endpoint||''});
+ if(!r.error)return {v2:true,owned:r.data===true};
+ // Rollout compatibility: legacy installations have not applied the migration.
+ // New multi-league mode fails closed rather than reverting to global endpoint writes.
+ if(!multiLeague&&missingRpc(r.error))return {v2:false,owned:false};
+ throw r.error;
+}
+export default function PushSettings({session,leagueId,prompt=false,onOpenSettings,multiLeague=false}) {
   const {brand}=useBrand();
   const userId=session?.user?.id;
   const [ready,setReady]=useState(false);
@@ -85,6 +112,7 @@ export default function PushSettings({session,leagueId,prompt=false,onOpenSettin
         const [reg,keyRow]=await Promise.all([registration(),supabase.from('epp_push_public_key').select('public_key').eq('singleton',true).maybeSingle().then(checked)]);
         if(!keyRow?.public_key)throw new Error('Bildirim servisi henüz hazır değil.');
         const sub=await reg.pushManager.getSubscription();
+        const device=await deviceStatus(sub?.endpoint,multiLeague);
         const own=sub?checked(await supabase.from('epp_push_subscriptions').select('id,enabled').eq('endpoint',sub.endpoint).eq('league_id',leagueId).eq('user_id',userId).maybeSingle()):null;
         let firstPrefs=false;
         if(prompt&&!own?.enabled){
@@ -93,7 +121,7 @@ export default function PushSettings({session,leagueId,prompt=false,onOpenSettin
         }
         if(alive){
           setInitialPrefs(firstPrefs);
-          prepared.current={reg,key:keyBytes(keyRow.public_key),own};
+          prepared.current={reg,key:keyBytes(keyRow.public_key),own,v2:device.v2};
           setActive(own?.enabled&&Notification.permission==='granted'?own.id:null);
           setPermission(Notification.permission);
           setReady(true);
@@ -102,7 +130,7 @@ export default function PushSettings({session,leagueId,prompt=false,onOpenSettin
     }
     void prepare();
     return()=>{alive=false;};
-  },[userId,leagueId,reload,prompt]);
+  },[userId,leagueId,reload,prompt,multiLeague]);
 
   async function enable(){
     if(busy||!ready||!prepared.current)return;
@@ -117,9 +145,10 @@ export default function PushSettings({session,leagueId,prompt=false,onOpenSettin
         if(prompt)setPromptResult(p==='denied'?'Bildirim izni kapalı. Dilersen cihaz ayarlarından izin verip Hesabım bölümünden yeniden açabilirsin.':'Bildirim izni verilmedi. Hesabım bölümünden daha sonra tekrar deneyebilirsin.');
         return;
       }
-      const {reg,key,own}=prepared.current;
+      const {reg,key,own,v2}=prepared.current;
       let sub=await reg.pushManager.getSubscription();
-      if(sub&&!own){
+      const sameAccount=sub&&(v2?(await deviceStatus(sub.endpoint,true)).owned:Boolean(own));
+      if(sub&&!sameAccount){
         // A subscription bound to a different account must not be inherited.
         await sub.unsubscribe();sub=null;
       }
@@ -130,7 +159,7 @@ export default function PushSettings({session,leagueId,prompt=false,onOpenSettin
       if(!p256dh||!authKey)throw new Error('Cihaz anahtarları alınamadı.');
       const row=checked(await supabase.from('epp_push_subscriptions').upsert({
         user_id:userId,league_id:leagueId,endpoint:sub.endpoint,p256dh,auth_key:authKey,enabled:true
-      },{onConflict:'endpoint'}).select('id,enabled').single());
+      },{onConflict:v2?'user_id,league_id,endpoint':'endpoint'}).select('id,enabled').single());
       // The device is registered. First-time full-category consent is explicit in the prompt.
       // Never overwrite an account's existing choices.
       let preferenceWarning='';
@@ -158,11 +187,11 @@ export default function PushSettings({session,leagueId,prompt=false,onOpenSettin
     if(busy)return;
     setBusy(true);setMessage('');
     try{
-      await disableDevicePush(userId,leagueId);
+      await disableDevicePush(userId,leagueId,prepared.current?.v2===true);
       setDismissed(userId,leagueId,true);
       changed(userId,leagueId,source.current,true);
       setPromptDismissed(true);
-      if(mounted.current){setActive(null);if(prepared.current)prepared.current.own=null;setMessage('Bu cihazda bildirimler kapatıldı.');}
+      if(mounted.current){setActive(null);if(prepared.current)prepared.current.own=null;setMessage(multiLeague?'Bu ligdeki telefon bildirimleri kapatıldı. Diğer lig tercihlerin değişmedi.':'Bu cihazda bildirimler kapatıldı.');}
     }catch(e){
       if(mounted.current)setMessage('Bildirim durumu güncellenemedi. Tekrar dene.');
     }finally{if(mounted.current)setBusy(false);}

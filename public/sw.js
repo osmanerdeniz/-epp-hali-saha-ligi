@@ -8,14 +8,18 @@ function notificationURL(value) {
   try {
     const url=new URL(value||'/?section=participation',self.location.origin);
     const section=url.searchParams.get('section');
-    if(url.origin===self.location.origin&&['participation','matches','ratings','notifications'].includes(section))return '/?section='+section;
+    const league=url.searchParams.get('league');
+    if(url.origin===self.location.origin&&['participation','matches','ratings','notifications'].includes(section)){
+      if(league===null)return '/?section='+section;
+      if(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(league))return '/?league='+league+'&section='+section;
+    }
   } catch {}
   return '/?section=participation';
 }
 function notificationIcon(value){
   try{
     const url=new URL(value||'/epp-icon-192.png',self.location.origin);
-    if(url.origin===self.location.origin&&url.pathname==='/epp-icon-192.png')return url.href;
+    if(url.origin===self.location.origin&&['/epp-icon-192.png','/league-default.png'].includes(url.pathname))return url.href;
     if(url.origin==='https://qdmtdthaviveqhffdbue.supabase.co'&&/^\/storage\/v1\/object\/public\/epp-brand-assets\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/icon-192\.png$/.test(url.pathname))return url.href;
   }catch{}
   return '/epp-icon-192.png';
