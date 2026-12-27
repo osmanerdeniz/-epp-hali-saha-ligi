@@ -6,9 +6,13 @@ import {chooseLeague,normalizeLeagueDirectory} from './leagueDirectory.mjs';
 import App from './App';
 import AuthPanel from './AuthPanel';
 import {LeagueControls} from './LeagueControls';
+import AccountActions from './AccountActions';
+import {disableAllDevicePush,unsubscribeLocalPush} from './PushSettings';
 
 // Off by default, including existing production and preview deployments.
 export const MULTI_LEAGUE_ENABLED=import.meta.env.VITE_MULTI_LEAGUE_ENABLED==='true';
+export const MULTI_LEAGUE_PUSH_ENABLED=MULTI_LEAGUE_ENABLED&&import.meta.env.VITE_MULTI_LEAGUE_PUSH_ENABLED==='true';
+const MULTI_LEAGUE_ACCOUNT_ENABLED=MULTI_LEAGUE_ENABLED&&import.meta.env.VITE_MULTI_LEAGUE_ACCOUNT_ENABLED==='true';
 const preferenceKey=uid=>'epp:last-league:'+uid;
 const readPreference=uid=>{try{return localStorage.getItem(preferenceKey(uid));}catch{return null}};
 const savePreference=(uid,id)=>{try{if(id)localStorage.setItem(preferenceKey(uid),id);else localStorage.removeItem(preferenceKey(uid));}catch{}};
@@ -38,7 +42,7 @@ function MultiLeagueWorkspace(){
   const receive=session=>{
    if(!mounted)return;
    const id=session?.user?.id??null;
-   if(id!==liveUser.current){if(liveUser.current)resetNavigation(null,true);generation.current++;clearViewSnapshots();current.current=null;setDirectory(null);setError('');setPending(false);}
+   if(id!==liveUser.current){if(liveUser.current){resetNavigation(null,true);if(MULTI_LEAGUE_PUSH_ENABLED)void unsubscribeLocalPush().catch(()=>{});}generation.current++;clearViewSnapshots();current.current=null;setDirectory(null);setError('');setPending(false);}
    liveUser.current=id;setAuth({ready:true,session});
   };
   const {data}=supabase.auth.onAuthStateChange((_event,session)=>receive(session));
@@ -54,11 +58,12 @@ function MultiLeagueWorkspace(){
    const [list,founder]=await Promise.all([supabase.rpc('epp_my_leagues'),supabase.rpc('epp_platform_founder_status')]);
    if(serial!==generation.current||id!==liveUser.current)return false;
    const rows=normalizeLeagueDirectory(check(list)),status=check(founder);
-   const selected=chooseLeague(rows,preferred,current.current?.selected,urlLeague(),readPreference(id),LEGACY_LEAGUE_ID);
+   const requested=urlLeague();
+   const selected=chooseLeague(rows,preferred,requested,current.current?.selected,readPreference(id),LEGACY_LEAGUE_ID);
    const changed=current.current?.selected!==selected;
    if(changed)clearViewSnapshots();
    const next={uid:id,rows,selected,founder:status?.is_founder===true,canCreate:status?.is_founder===true&&status?.can_create_league===true};
-   current.current=next;setDirectory(next);savePreference(id,selected);resetNavigation(selected,switching);
+   current.current=next;setDirectory(next);savePreference(id,selected);resetNavigation(selected,switching||Boolean(requested&&requested!==selected));
    return preferred===null||selected===preferred;
   }catch(err){
    if(serial===generation.current&&id===liveUser.current){clearViewSnapshots();current.current=null;setDirectory(null);setError('Ligler alınamadı. Bağlantını kontrol edip tekrar dene.');}
@@ -82,11 +87,21 @@ function MultiLeagueWorkspace(){
   if(requestedBy!==liveUser.current)return;
   if(!await refresh(id,true))throw new Error('Lig oluşturuldu ancak liste yenilenemedi. Tekrar giriş yap.');
  }
- const signOut=async()=>{check(await supabase.auth.signOut());resetNavigation(null,true);};
+ const signOut=async()=>{try{
+  if(MULTI_LEAGUE_PUSH_ENABLED)await disableAllDevicePush(liveUser.current);
+  check(await supabase.auth.signOut());resetNavigation(null,true);
+ }catch(err){setError(err.message||'Çıkış yapılamadı.');throw err;}};
+ const onDeleted=async()=>{
+  if(MULTI_LEAGUE_PUSH_ENABLED)await unsubscribeLocalPush().catch(()=>{});
+  try{await supabase.auth.signOut({scope:'local'});}catch{}
+  liveUser.current=null;generation.current++;current.current=null;clearViewSnapshots();
+  resetNavigation(null,true);setDirectory(null);setAuth({ready:true,session:null});
+ };
+
  if(!auth.ready)return <AccessScreen><p role="status">Oturum kontrol ediliyor…</p></AccessScreen>;
  if(!uid)return <Scope id={LEGACY_LEAGUE_ID} sessionKey="guest"><App workspace={{testing:true}}/></Scope>;
- if(directory?.uid!==uid)return <AccessScreen>{error?<><p role="alert">{error}</p><button onClick={()=>void refresh()}>Tekrar dene</button><button onClick={()=>void signOut()}>Çıkış yap</button></>:<p role="status">Ligler yükleniyor…</p>}</AccessScreen>;
- const workspace={testing:true,rows:directory.rows,selected:directory.selected,founder:directory.founder,canCreate:directory.canCreate,pending,onSelect:switchLeague,onCreate:createLeague,onJoin:id=>refresh(id,true)};
- if(!directory.selected)return <Scope id={LEGACY_LEAGUE_ID} sessionKey={uid}><AccessScreen><h2>Henüz bir lig üyeliğin yok</h2><LeagueControls workspace={workspace}/><AuthPanel session={auth.session} showAdminTools={false} multiLeague onSignOut={signOut} onProfileChanged={id=>refresh(id,true)}/></AccessScreen></Scope>;
+ if(directory?.uid!==uid)return <AccessScreen>{error?<><p role="alert">{error}</p><button onClick={()=>void refresh()}>Tekrar dene</button><button onClick={()=>void signOut().catch(()=>{})}>Çıkış yap</button></>:<p role="status">Ligler yükleniyor…</p>}</AccessScreen>;
+ const workspace={testing:true,pushEnabled:MULTI_LEAGUE_PUSH_ENABLED,accountEnabled:MULTI_LEAGUE_ACCOUNT_ENABLED,onLeave:()=>refresh(null,true),onDeleted,rows:directory.rows,selected:directory.selected,founder:directory.founder,canCreate:directory.canCreate,pending,onSelect:switchLeague,onCreate:createLeague,onJoin:id=>refresh(id,true)};
+ if(!directory.selected)return <Scope id={LEGACY_LEAGUE_ID} sessionKey={uid}><AccessScreen><h2>Henüz bir lig üyeliğin yok</h2><LeagueControls workspace={workspace}/><AuthPanel session={auth.session} showAdminTools={false} multiLeague onSignOut={signOut} onProfileChanged={id=>refresh(id,true)}/>{MULTI_LEAGUE_ACCOUNT_ENABLED&&<AccountActions session={auth.session} account={{}} multiLeague platformFounder={directory.founder} onComplete={onDeleted}/>}</AccessScreen></Scope>;
  return <Scope id={directory.selected} sessionKey={uid}><App workspace={workspace}/></Scope>;
 }

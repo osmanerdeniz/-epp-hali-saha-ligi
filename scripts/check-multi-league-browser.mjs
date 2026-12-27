@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 const b=await chromium.launch({executablePath:await chromiumBin.executablePath(),headless:true,args:chromiumBin.args});
 const uid='00000000-0000-4000-8000-000000000001', lid='58864905-5ba1-4a6c-83fb-5204b7879718', sid='s1';
 const beta='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',newId='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
-let founder=true, created=false, joined=false;
-const directory=()=>[{league_id:lid,league_name:'EPP Test Alpha',short_name:'ALPHA',role:'main_admin'},{league_id:beta,league_name:'EPP Test Beta',short_name:'BETA',role:'member'},...(created?[{league_id:newId,league_name:'Test Yeni Lig',short_name:'YENİ',role:'main_admin'}]:[])];
+let founder=true, created=false, joined=false, left=false;
+const directory=()=>[{league_id:lid,league_name:'EPP Test Alpha',short_name:'ALPHA',role:founder?'main_admin':'member'},{league_id:beta,league_name:'EPP Test Beta',short_name:'BETA',role:'member'},...(created?[{league_id:newId,league_name:'Test Yeni Lig',short_name:'YENİ',role:'main_admin'}]:[])];
 const user={id:uid,aud:'authenticated',role:'authenticated',email:'test@example.invalid',email_confirmed_at:'2026-01-01T00:00:00Z',app_metadata:{},user_metadata:{},created_at:'2026-01-01T00:00:00Z'};
 const token=Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:uid,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated',aud:'authenticated'})).toString('base64url')+'.mock';
 const session={access_token:token,refresh_token:'mock',token_type:'bearer',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,user};
@@ -24,7 +24,12 @@ await ctx.route('https://epp-test.supabase.co/**',async route=>{
  const req=route.request(),u=new URL(req.url()),name=u.pathname.split('/').pop(),isObj=(req.headers()['accept']||'').includes('object');let out=[];
  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-methods':'*','access-control-allow-headers':'*'}});
  if(u.pathname.includes('/storage/'))return route.fulfill({status:404,contentType:'application/json',body:'{}'});
- if(u.pathname.includes('/auth/'))out=user;
+ if(u.pathname.includes('/auth/'))out=name==='token'?session:user;
+ else if(u.pathname.includes('/functions/v1/epp-account-actions')){
+  const body=req.postDataJSON();
+  assert.deepEqual(body,{action:'leave',confirmation:'AYRIL',api_version:2,league_id:lid});
+  joined=false;left=true;out={ok:true,action:'leave',league_id:lid};
+ }
  else if(u.pathname.includes('/rpc/')){
   if(name==='epp_my_leagues')out=founder?directory():joined?directory().slice(0,2):[directory()[1]];
   else if(name==='epp_platform_founder_status')out={is_founder:founder,can_create_league:founder};
@@ -77,6 +82,26 @@ try{
  assert.equal(new URL(page.url()).searchParams.has('invite'),false);
  assert.equal(await page.getByRole('button',{name:'+ Yeni Lig',exact:true}).count(),0);
  assert.equal(joined,true);
+ if(process.env.TEST_ACCOUNT==='true'){
+  await page.locator('nav').getByRole('button',{name:'Hesabım',exact:true}).click();
+  await page.locator('.epp-account-actions').getByRole('button',{name:'Ligden ayrıl',exact:true}).click();
+  const modal=page.locator('dialog.epp-account-action-dialog');
+  await modal.getByPlaceholder('AYRIL').fill('AYRIL');
+  await modal.locator('input[type="password"]').fill('test-password');
+  await modal.getByRole('button',{name:'Ligden ayrıl',exact:true}).click();
+  await page.locator('header').getByText('EPP TEST BETA',{exact:true}).waitFor({timeout:20000});
+  assert.equal(left,true);
+  assert.equal(await page.locator('nav').getByRole('button',{name:'Hesabım',exact:true}).count(),1);
+  assert.equal(new URL(page.url()).searchParams.get('league'),beta);
+  await page.goto('http://127.0.0.1:5190/?league='+beta+'&section=ratings');
+  await page.locator('header').getByText('EPP TEST BETA',{exact:true}).waitFor();
+  await page.locator('nav button.active').getByText('Değerlendirme',{exact:true}).waitFor();
+  await page.goto('http://127.0.0.1:5190/?league='+lid+'&section=ratings');
+  await page.locator('header').getByText('EPP TEST BETA',{exact:true}).waitFor();
+  assert.equal(new URL(page.url()).searchParams.get('league'),beta);
+  await page.locator('nav button.active').getByText('Ana Sayfa',{exact:true}).waitFor();
+  console.log('PASS: selected league leave preserves other membership and session; scoped notification links verified');
+ }
  assert.deepEqual(errors,[]);
  console.log('PASS: mobile verified league switch, founder create flow, hidden normal-member create, forbidden URL fallback, existing-account invite routing');
 }catch(e){console.error(e,errors);console.log((await page.locator('body').innerText()).slice(0,2000));process.exitCode=1;}finally{await b.close();}

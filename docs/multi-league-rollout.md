@@ -1,4 +1,4 @@
-# Çoklu lig geçişi — 1–3. aşama / güvenli temel
+# Çoklu lig geçişi — 1–4. aşama / güvenli temel
 
 **Durum:** Hazırlık dalı, canlıda etkin değil. Tek bir EPP liginden ikinci bir lig oluşturmadan önce bütün izolasyon kontrolleri tamamlanmalı.
 
@@ -48,11 +48,24 @@
 - Güvenlik danışmanı yeni public invoker RPC'leri işaretlemedi; eski public security-definer fonksiyonları ve parola koruması uyarıları ayrıca incelenecek. Özel tablolardaki erişimsiz RLS uyarıları savunma katmanı olarak değerlendirilmeli.
 - Test modunda mevcut tek cihaz push aboneliği ve hesap silme/ayrılma arayüzü kapalı; bunlar gerçek çoklu-lig Edge/UI entegrasyonu tamamlanınca etkinleştirilecek. PWA yükleme ve servis çalışanı kaydı da test modunda kapalı. Bu test kapısı açılsa bile yeni lig oluşturma sunucu bayrağı kapalıdır.
 
+## Aşama 4: cihaz bildirimleri, otomatik anket ve hesap işlemleri
+
+- `multi-league-notifications.sql`: eski genel endpoint tekilliği, hesap/lig/cihaz tekilliğine dönüşür; özel cihaz sahipliği tablosu aynı endpoint ve anahtar çiftinin yalnız tek bir hesaba bağlanmasını zorunlu tutar. Aynı hesaba ait iki lig tek fiziksel web-push aboneliğini paylaşır, ayrı tercihler/cihaz satırları/tıklama rotaları kullanır. Üyelik veya bildirim izni iptal edildiyse worker son anda yeniden doğrular. Bir bildirim yalnız okundu bilgisi yönünden üye tarafından değiştirilebilir.
+- Bildirim olay tekilliği lig+olay anahtarıdır; tarayıcıya giden bildirim markası ve `?league=<uuid>&section=...` rota verisi ilgili ligden alınır. Eski worker RPC'leri sadece eski ligi işler; yeni v2 worker yalnız service_role tarafından çağrılabilir. Gönderim anahtarları ve cihaz endpoint'leri loglanmaz. Eski servis çalışanının ağ erişimini bozmamak için fetch handler eklenmedi.
+- Bir ligi kapatmak cihazın diğer lig kaydını veya fiziksel aboneliğini kapatmaz. Cihazdan hesabın çıkışı o hesabın tüm lig kayıtlarını kaldırır ve fiziksel aboneliği kapatır. Push sağlayıcısı endpoint'i artık geçersiz sayarsa sadece aynı hesabın aynı cihaz kayıtları devre dışı kalır. Kullanıcı başka hesaba geçtiğinde mevcut cihaz kaydı miras alınmaz.
+- `multi-league-scheduling.sql`: önceden ankete bağlanan maç otomatik ikinci anket açılmaması için atlanır; haftalık açılış/kapanış işleri lig başına çalışır. Beklenmedik lig hataları yalnız SQLSTATE/lig ID uyarısı olarak loglanır, diğer liglerin işini durdurmaz. Mevcut canlı cron ve network dispatch yapılandırması korunur; test projesinde cron ve gerçek push kapalıdır.
+- Mevcut hesap Edge işlevi v2 seçili lig ayrılma işlemini ve tüm hesaba yönelik silmeyi ayırt eder. İstek doğrulanmış oturumla ve şifre yenilemesi ile çalışır. Sadece başka ligde yöneticilik mevcutsa bile kalıcı silme engellenir. Seçili ligden ayrılınca Auth oturumu ve diğer ligler korunur; liste yeniden doğrulanır.
+- Ayrı test veritabanında: ortak cihaz iki lige kaydoldu, farklı hesabın aynı endpoint'i alamadığı, bir ligden cihaz silinince ötekinin kaldığı, aynı event_key iki ligde ayrı oluştuğu, tekrar emit/scan ile mükerrer kayıt oluşmadığı doğrulandı. İşler v2 claim/validate ile kendi liginde işlendi; bir ligde tercih kapanınca sadece onun gönderimi reddedildi. Expired endpoint iki ilgili cihaz kaydını devre dışı bıraktı, diğer fiziksel cihaz etkilenmedi. Normal kullanıcı worker veya account execute RPC'sini çağıramıyor. Test işlemleri rollback; gerçek kişiye bildirim gönderilmedi.
+- Saat kontrollü otomasyon testi: Alpha pazartesi 09:00/14 kişi, Beta salı 11:00/16 kişi; farklı maç/lig, tekrar yürütmede mükerrer yok. Daha önce farklı haftada ankete bağlanmış maç ikinci anket açılmasına yol açmadı.
+- SQL hesap testi: seçili lig ayrılınca diğer lig/cihaz/Auth hesabı korundu. Global hesap silme 2 sentetik profili anonimleştirdi ve o hesabın cihaz/abonelik kayıtlarını kaldırdı, diğer 3 hesap korundu. Tümü rollback.
+- Vite build, 44 Node testi, Edge TS sözdizimi ve simüle mobil UI testinde ligden ayrılma (Auth oturumu/diğer lig korundu), yetkili/yetkisiz lig bildirim URL'si ve önceki aşama kontrolleri başarılı. Test gerçek push sağlayıcısı, gerçek iPhone/Android veya konuşlandırılmış Edge işleviyle uçtan uca değildir.
+- `VITE_MULTI_LEAGUE_PUSH_ENABLED` ve `VITE_MULTI_LEAGUE_ACCOUNT_ENABLED` ek test kapılarıdır, varsayılan false. Testte sadece açıkça ihtiyaç varsa true; gerçek push testine başlamadan ayrı test projesi ve gerçek olmayan test cihazı/hesabı doğrulanmalı. Test Edge CORS kaynağı için `EPP_ALLOWED_ORIGIN` ayarlanabilir (varsayılan mevcut canlı adres).
+- Yayına çıkış sırası onaylandıktan sonra: yedek/ön kontrol, SQL foundation → isolation → memberships → directory → notifications → scheduling (yeni lig bayrağı hala kapalı), yeni Edge işlevleri tüm dosyalarıyla, varsayılan tek-lig uyumlu istemci, kontrollü test, çoklu-lig UI ve alt özellik kapıları, yalnız son aşamada kurucu oluşturma bayrağı. Eski önbellekli istemcinin endpoint upsert'i yeni tekillik şemasında hata alabilir; yeniden yükleme/yeniden etkinleştirme ve eski istemci testi planlanmalı. Eski worker sadece eski lig işini alır. Üretim ortamına herhangi bir yazma/deploy yapılmadı.
+
 ## Henüz tamamlanmayanlar
 
-- Hesap işlemleri Edge/UI bağlantısı; seçili lig ayrılma akışı ve global silme, çoklu-lig oturumu ve cihaz kayıtlarıyla tamamlanmalı.
-- Bildirim endpoint tekilliği, cihaz bazlı lig abonelikleri, doğrulanmış hedefli push dağıtımı, bildirimden doğru lige yönlendirme, zamanlanmış işlemler.
-- Lig bazlı manifest, Storage erişimi; ayrıntılı tüm RPC, RLS, puanlama, medya ve beğeni görünürlüğü testleri. Test tarayıcısında iki lig arasında geçiş ve canlı öncesi yedek / regresyon.
+- Ayrı test projesine yeni Edge fonksiyonları ve gerçek test cihazı kurulumu; iPhone/Android push, kapalı/açık tercih, çıkış ve yeniden giriş testleri. Üretim cron zamanlayıcıları sadece okunur kontrol edildi; test ortamında zaman kontrollü fonksiyonlar çağrıldı, gerçek cron veya push gönderilmedi.
+- Lig bazlı manifest, Storage erişimi, tüm RPC/rol ve veri izinleri; ayrıntılı tüm RPC, RLS, puanlama, medya ve beğeni görünürlüğü testleri. Test tarayıcısında iki lig arasında geçiş ve canlı öncesi yedek / regresyon.
 - Yeni lig RPC'si yalnız test DB'de mevcut; gerçek kurulum açma bayrağı kapalı. Canlı EPP'ye hiçbir SQL veya deployment yapılmadı.
 
 ## Yayın koşulu

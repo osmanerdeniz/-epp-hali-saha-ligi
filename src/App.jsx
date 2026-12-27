@@ -44,7 +44,7 @@ import AccountActions from './AccountActions';
 import {ActivityNotice,ActivityPrivacyInfo} from './ActivityTracking';
 const loadUserActivity=()=>import('./UserActivity');
 const UserActivity=lazy(loadUserActivity);
-import PushSettings, { disableDevicePush, unsubscribeLocalPush } from './PushSettings';
+import PushSettings, { disableAllDevicePush, unsubscribeLocalPush } from './PushSettings';
 import { NotificationBell, NotificationCenter, NotificationPreferences, notificationRoutes } from './Notifications';
 import {AdminWeekSummary,PlayerWeekTasks} from './LeagueOperations';
 const loadNotificationManagement = () => import('./NotificationManagement');
@@ -762,7 +762,8 @@ export default function App({workspace=null}={}) {
   async function signOut() {
     if (!supabase) return;
     // Notifications are bound to the signed-in account on this device.
-    if(!multiLeague)await disableDevicePush(session?.user?.id,LEAGUE_ID).catch(()=>{});
+    if(multiLeague&&workspace?.pushEnabled)await disableAllDevicePush(session?.user?.id);
+    else if(!multiLeague)await disableAllDevicePush(session?.user?.id).catch(()=>{});
 
     const { error } =
       await supabase.auth.signOut();
@@ -782,6 +783,10 @@ export default function App({workspace=null}={}) {
   }
 
   async function finishAccountAction(action){
+    if(multiLeague){
+      if(action==='leave'){await workspace?.onLeave?.();return;}
+      if(action==='delete'){await workspace?.onDeleted?.();return;}
+    }
     // Server already completed the authorized operation; only local session cleanup remains.
     await unsubscribeLocalPush().catch(()=>{});
     try{await supabase.auth.signOut({scope:action==='delete'?'local':'global'});}catch{}
@@ -1090,10 +1095,10 @@ export default function App({workspace=null}={}) {
           showAdminTools={false}
           profilePlayer={account.isMember&&!accountLoading&&!authLoading?account.player:null}
         />
-        {session && account.isMember && !accountLoading && <>{!multiLeague&&<PushSettings key={session.user.id} session={session} leagueId={LEAGUE_ID}/>}<NotificationPreferences key={'pref-'+session.user.id} session={session} leagueId={LEAGUE_ID}/></>}
+        {session && account.isMember && !accountLoading && <>{(!multiLeague||workspace?.pushEnabled)&&<PushSettings key={session.user.id} session={session} leagueId={LEAGUE_ID} multiLeague={multiLeague}/>}<NotificationPreferences key={'pref-'+session.user.id} session={session} leagueId={LEAGUE_ID}/></>}
         {session && account.isMember && !accountLoading && <ActivityPrivacyInfo key={'usage-privacy-'+session.user.id} leagueId={LEAGUE_ID} userId={session.user.id}/>}
         {session && account.isBrandOwner && !accountLoading && <section className="panel"><h3>Kurucu ayarları</h3><button type="button" className="primary" onClick={()=>navigate('Marka Ayarları')}>Marka Ayarları</button></section>}
-        {!multiLeague && session && !authLoading && !accountLoading && <AccountActions key={'account-actions-'+session.user.id} session={session} account={account} onComplete={finishAccountAction}/>}
+        {(!multiLeague||workspace?.accountEnabled) && session && !authLoading && !accountLoading && <AccountActions key={'account-actions-'+session.user.id} session={session} account={account} onComplete={finishAccountAction} leagueId={LEAGUE_ID} multiLeague={multiLeague} platformFounder={workspace?.founder} anyLeagueAdmin={workspace?.rows?.some(row=>row.role!=='member')}/>}
         {!multiLeague&&<InstallLink />}
         </>
       );
@@ -1459,7 +1464,7 @@ export default function App({workspace=null}={}) {
 
       <main>
         {session && accountUserId===session.user.id && !authLoading && !accountLoading && account.isMember && account.player?.is_active && !account.player.is_guest && <ActivityNotice key={session.user.id} userId={session.user.id} leagueId={LEAGUE_ID}/>}
-        {!multiLeague && session && account.isMember && !authLoading && !accountLoading && <PushSettings key={'prompt-'+session.user.id} session={session} leagueId={LEAGUE_ID} prompt onOpenSettings={()=>navigate('Giriş')}/>}
+        {(!multiLeague||workspace?.pushEnabled) && session && account.isMember && !authLoading && !accountLoading && <PushSettings key={'prompt-'+session.user.id} session={session} leagueId={LEAGUE_ID} multiLeague={multiLeague} prompt onOpenSettings={()=>navigate('Giriş')}/>}
         {!isSupabaseConfigured && <div className="notice warning">Supabase bağlantısı yapılandırılmadı.</div>}
         <div ref={swipeViewport} className="epp-page-viewport">
           {renderPage(section)}

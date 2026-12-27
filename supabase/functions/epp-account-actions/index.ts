@@ -1,6 +1,6 @@
 import {createClient} from "npm:@supabase/supabase-js@2.49.1";
 const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false,autoRefreshToken:false}});
-const allowedOrigin="https://epp-hali-saha-ligi.vercel.app";
+const allowedOrigin=Deno.env.get("EPP_ALLOWED_ORIGIN")||"https://epp-hali-saha-ligi.vercel.app";
 const cors={"Access-Control-Allow-Origin":allowedOrigin,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version","Vary":"Origin","Cache-Control":"no-store"};
 const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json; charset=utf-8"}});
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -10,7 +10,7 @@ function claimsFromVerifiedToken(token:string){
 }
 function userError(message:string){
  // Expose only deliberate account-action errors, not internal schema or personal data.
- const known=["Kurucu hesabı korunuyor.","Aktif yönetici hesabı","Aktif lig üyeliği bulunamadı.","Güvenlik için şifrenle tekrar","Hesaba bağlı başka dosyalar","Hesaba ait dosyalar tamamen kaldırılamadı."];
+ const known=["Kurucu hesabı korunuyor.","Aktif yönetici hesabı","Aktif lig üyeliği bulunamadı.","Lig seçimi gerekli","Güvenlik için şifrenle tekrar","Hesaba bağlı başka dosyalar","Hesaba ait dosyalar tamamen kaldırılamadı."];
  return known.some(k=>message.startsWith(k))?message:"İşlem tamamlanamadı. Bilgilerin kontrol edilerek tekrar deneyebilirsin.";
 }
 Deno.serve(async req=>{
@@ -31,8 +31,12 @@ Deno.serve(async req=>{
   let input;try{input=await req.json()}catch{return reply({error:"Geçersiz istek."},400)}
   const action=input?.action;
   if(!["leave","delete"].includes(action)||input.confirmation!==(action==="leave"?"AYRIL":"SİL"))return reply({error:"İşlem onayı eksik."},400);
-  const args={p_user:data.user.id,p_session:c.session_id,p_action:action};
-  const plan=await db.rpc("epp_account_action_plan",args);
+  const version2=input.api_version===2||input.league_id!==undefined;
+  if(version2&&action==="leave"&&(typeof input.league_id!=="string"||!uuid.test(input.league_id)))return reply({error:"Geçerli lig seçimi gerekli."},400);
+  // Old clients keep the safe legacy RPC. New clients specify the selected
+  // league for leave; delete deliberately operates on the entire Auth account.
+  const args={p_user:data.user.id,p_session:c.session_id,p_action:action,...(version2?{p_league:action==="leave"?input.league_id:null}:{})};
+  const plan=await db.rpc(version2?"epp_account_action_plan_v2":"epp_account_action_plan",args);
   if(plan.error)return reply({error:userError(plan.error.message)},403);
   if(action==="delete"){
    const paths=plan.data?.photo_paths||[];
@@ -42,10 +46,11 @@ Deno.serve(async req=>{
     if(removed.error)return reply({error:"Profil fotoğrafı kaldırılamadı. Tekrar dene."},409);
    }
   }
-  const outcome=await db.rpc("epp_account_action_execute",args);
+  const outcome=await db.rpc(version2?"epp_account_action_execute_v2":"epp_account_action_execute",args);
   if(outcome.error)return reply({error:userError(outcome.error.message)},409);
   if(!outcome.data?.ok)return reply({error:"İşlem doğrulanamadı."},500);
-  return reply({ok:true,action});
+  if(version2&&action==="leave"&&outcome.data.league_id!==input.league_id)return reply({error:"Lig doğrulanamadı."},500);
+  return reply({ok:true,action,...(version2&&action==="leave"?{league_id:outcome.data.league_id}:{})});
  }catch{
   // Never log access tokens, account IDs, email addresses or other personal data.
   return reply({error:"İşlem tamamlanamadı. Tekrar dene."},500);

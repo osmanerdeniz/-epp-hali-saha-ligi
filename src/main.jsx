@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import LeagueWorkspace,{MULTI_LEAGUE_ENABLED} from './LeagueWorkspace';
+import LeagueWorkspace,{MULTI_LEAGUE_ENABLED,MULTI_LEAGUE_PUSH_ENABLED} from './LeagueWorkspace';
 import './style.css';
 import './leagueWorkspace.css';
 
@@ -10,7 +10,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   </React.StrictMode>
 );
 
-if (import.meta.env.PROD && !MULTI_LEAGUE_ENABLED && 'serviceWorker' in navigator) {
+if (import.meta.env.PROD && (!MULTI_LEAGUE_ENABLED||MULTI_LEAGUE_PUSH_ENABLED) && 'serviceWorker' in navigator) {
   let registration, updating=false, lastCheck=0;
   async function refreshWorker(force=false) {
     if(updating||navigator.onLine===false||document.hidden||(!force&&Date.now()-lastCheck<60000))return;
