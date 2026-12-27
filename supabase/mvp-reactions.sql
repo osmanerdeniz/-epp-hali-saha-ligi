@@ -45,6 +45,23 @@ begin
         where r.match_id=p_match_id and r.winner_player_id=w.winner_id
         group by r.reaction) c
     ),'{}'::jsonb),
+    'reactors',coalesce((
+      select jsonb_object_agg(c.reaction,c.names)
+      from (
+        select r.reaction,jsonb_agg(coalesce(member.name,'Eski üye') order by member.name nulls last,r.reactor_user_id) as names
+        from epp_reactions_private.mvp_reactions r
+        join public.matches m on m.id=r.match_id
+        left join lateral (
+          select nullif(trim(concat_ws(' ',p.first_name,p.last_name)),'') as name
+          from public.players p
+          where p.league_id=m.league_id and p.auth_user_id=r.reactor_user_id and not p.is_guest
+          order by p.is_active desc,p.id
+          limit 1
+        ) member on true
+        where r.match_id=p_match_id and r.winner_player_id=w.winner_id
+        group by r.reaction
+      ) c
+    ),'{}'::jsonb),
     'own_reaction',(
       select r.reaction from epp_reactions_private.mvp_reactions r
       where r.match_id=p_match_id and r.winner_player_id=w.winner_id and r.reactor_user_id=v_uid

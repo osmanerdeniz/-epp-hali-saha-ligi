@@ -2146,3 +2146,18 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
 .epp-activity-choice-notice{flex-wrap:wrap}.epp-activity-choice-notice>span{flex-basis:100%}.epp-activity-choice-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.epp-activity-choice-notice .epp-activity-choice-actions{margin-top:0}.epp-activity-choice-actions button{font-size:12px;min-height:36px}
 
 .epp-activity-name .epp-unused-delete{align-self:flex-start;min-height:30px;padding:3px 10px;font-size:11px;margin-top:3px;width:auto}
+
+/* Separate action and count so viewing a name never changes a reaction. */
+.epp-mvp-reaction-pair{display:inline-flex;flex:0 0 auto;align-items:stretch}
+.epp-mvp-vote-line .epp-mvp-reaction-pair button.epp-mvp-reaction-action{border-radius:7px 0 0 7px;border-right:0;min-width:24px;padding-inline:4px}
+.epp-mvp-vote-line .epp-mvp-reaction-pair button.epp-mvp-reaction-people{border-radius:0 7px 7px 0;min-width:24px;padding-inline:4px}
+.epp-mvp-vote-line .epp-mvp-reaction-pair button.epp-mvp-reaction-people.is-open{outline:2px solid #ffe49a;outline-offset:-2px}
+.epp-mvp-reactors{margin-top:6px;padding:8px 10px;background:#193044;border:1px solid #c59a5470;border-radius:8px;color:#fff2c5;font-size:13px;overflow-wrap:anywhere}
+.epp-mvp-reactors-header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.epp-mvp-reactors-header button.epp-mvp-reactors-close{flex:none;min-height:28px;min-width:28px;margin:0;padding:3px;border:1px solid #c59a5470;border-radius:6px;background:transparent;color:inherit}
+.epp-mvp-reactors ul{margin:6px 0 0;padding-left:18px}
+.epp-mvp-reactors li{padding:2px 0}
+@media(max-width:480px){
+ .epp-mvp-vote-line .epp-mvp-reaction-pair button.epp-mvp-reaction-action{min-width:20px;padding-inline:2px;border-radius:5px 0 0 5px}
+ .epp-mvp-vote-line .epp-mvp-reaction-pair button.epp-mvp-reaction-people{min-width:18px;padding-inline:2px;border-radius:0 5px 5px 0}
+}

@@ -111,25 +111,52 @@ function useMvpReactions(matchId,userId){
 
 function WinnerReactions({winner,reactions}){
  const {snapshot,busy,error,choose,retry}=reactions;
+ const [openReaction,setOpenReaction]=useState(null);
  const result=snapshot?.winners?.find(w=>w.player_id===winner.player_id);
  const enabled=Boolean(snapshot?.can_react&&result&&!busy);
- return <div className="epp-mvp-vote-line">
+ const selectedOption=reactionOptions.find(option=>option.key===openReaction);
+ const namesFor=key=>Array.isArray(result?.reactors?.[key])?result.reactors[key]:[];
+ const names=namesFor(openReaction);
+ const detailCount=Number(result?.counts?.[openReaction]||0);
+ const namesAvailable=Boolean(result?.reactors);
+ return <>
+ <div className="epp-mvp-vote-line">
   <b className="epp-mvp-vote-count">{winner.votes} oy</b>
   <div className="epp-mvp-reactions" role="group" aria-label={winner.name+' için tebrikler'} aria-busy={busy}>
    {reactionOptions.map(({key,emoji,label})=>{
     const selected=result?.own_reaction===key;
     const count=result?Number(result.counts?.[key]||0):null;
-    return <button key={key} type="button" className={'epp-mvp-reaction'+(selected?' is-selected':'')}
-     aria-pressed={selected} disabled={!enabled}
-     aria-label={label+(count==null?'':': '+count)+(selected?' — kaldır':'')}
-     title={label+(selected?' · kaldır':'')} onClick={()=>choose(winner.player_id,key)}>
-     <span className="epp-mvp-reaction-emoji" aria-hidden="true">{emoji}</span><span className="epp-mvp-reaction-count" aria-hidden="true">{count??'–'}</span>
-    </button>;
+    const reactorNames=namesFor(key);
+    const tooltip=label+(count==null?'':': '+count)+(reactorNames.length?' — '+reactorNames.join(', '):count===0?' — Henüz tebrik yok':'');
+    return <div key={key} className={'epp-mvp-reaction-pair'+(selected?' is-selected':'')}>
+     <button type="button" className={'epp-mvp-reaction epp-mvp-reaction-action'+(selected?' is-selected':'')}
+      aria-pressed={selected} disabled={!enabled}
+      aria-label={label+(selected?' — kaldır':' — tebrik et')}
+      title={tooltip+(selected?' · Kaldır':' · Tebrik et')} onClick={()=>choose(winner.player_id,key)}>
+      <span className="epp-mvp-reaction-emoji" aria-hidden="true">{emoji}</span>
+     </button>
+     <button type="button" className={'epp-mvp-reaction epp-mvp-reaction-people'+(selected?' is-selected':'')+(openReaction===key?' is-open':'')}
+      disabled={!result} aria-expanded={openReaction===key}
+      aria-label={label+': '+(count??'–')+' — tebrik edenleri göster'}
+      title={tooltip+' · İsimleri göster'}
+      onClick={()=>setOpenReaction(previous=>previous===key?null:key)}>
+      <span className="epp-mvp-reaction-count">{count??'–'}</span>
+     </button>
+    </div>;
    })}
    {error&&<button type="button" className="epp-mvp-reaction epp-mvp-retry" title={error} aria-label={error} onClick={retry}>↻</button>}
   </div>
   <span className="epp-mvp-reaction-status" role="status">{error|| (busy?'Tebrik kaydediliyor.':'')}</span>
- </div>;
+ </div>
+ {selectedOption&&<div className="epp-mvp-reactors" role="region" aria-label={selectedOption.label+' — Tebrik edenler'}>
+  <div className="epp-mvp-reactors-header">
+   <strong>{selectedOption.emoji} {selectedOption.label} ({detailCount})</strong>
+   <button type="button" className="epp-mvp-reactors-close" aria-label="Tebrik edenleri kapat" onClick={()=>setOpenReaction(null)}>✕</button>
+  </div>
+  {!namesAvailable?<small>İsimler henüz yüklenemedi.</small>:names.length===0?<small>Henüz bu tepkiyi veren yok.</small>:
+   <ul>{names.map((name,index)=><li key={index}>{name}</li>)}</ul>}
+ </div>}
+ </>;
 }
 function Winners({data,session,match,celebrate=false}){
  const reactions=useMvpReactions(match?.id,session?.user?.id);
