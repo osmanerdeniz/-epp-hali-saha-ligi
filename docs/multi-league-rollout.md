@@ -1,4 +1,4 @@
-# Çoklu lig geçişi — 1–2. aşama / güvenli temel
+# Çoklu lig geçişi — 1–3. aşama / güvenli temel
 
 **Durum:** Hazırlık dalı, canlıda etkin değil. Tek bir EPP liginden ikinci bir lig oluşturmadan önce bütün izolasyon kontrolleri tamamlanmalı.
 
@@ -37,13 +37,25 @@
 - Aynı doğrulanmış hesap iki ayrı davetle iki ligde üyelik edindi. Ayrılma işleminde sadece seçilen üyelik ve bildirim kaydı kaldırıldı; diğer üyelik ve abonelik korundu. Test hesabı silme iki oyuncu kaydını anonimleştirdi, Auth hesabını kaldırdı, ilgisiz hesabın iki üyeliğine dokunmadı.
 - SQL dosyaları sırasıyla foundation → isolation → memberships; mevcut şema üzerinden test amaçlı çalıştırıldı. Bunlar üretimde çalışma onayı veya otomatik migrasyon değildir.
 
+## Aşama 3: lig seçimi ve kurucu ekranı (test dalı)
+
+- `multi-league-directory.sql`: RLS kapsamlı üyelik listesi; kurucuya özel, doğrulanmış hesap ve kapalı varsayılan sunucu bayrağı ile korunan yeni lig RPC'si. Diğer liglerin marka satırları üyelik/marka sahipliği olmadan okunamaz; eski ligin halka açık giriş arayüzü korunur.
+- `VITE_MULTI_LEAGUE_ENABLED=true` sadece ayrı test ortamında kullanılmalı. Varsayılan false; canlı EPP ve normal preview aynı tek ligli akışta kalır. SQL sıralaması: foundation → isolation → memberships → directory. Üretime uygulama yok.
+- Üyelik listesi sunucudan alınır; URL ve tarayıcı seçimi yalnızca bu listede bulunan ID'leri seçebilir. Lig/hesap değişiminde önceki sayfa alt ağacı ve kısa ömürlü önbellek temizlenir. Üye tek ligdeyse seçim alanı gösterilmez. Kurucu ve açma bayrağı doğrulanırsa + Yeni Lig düğmesi görünür. Yeni ligde EPP logosu yerine nötr başlangıç resmi kullanılır.
+- Davet v2, katılınan ligi döndürür; mevcut hesabın ikinci lig davetini kabul etmesi ve sunucuda doğrulanan lige geçmesi sağlanır.
+- Ayrı test DB'de kurucu iki lig, tekil üyeler birer lig, yardımcı yönetici yalnız kendi ligi gördü. Anonim ziyaretçi yalnız eski lig marka satırını gördü. Bayrak kapalıyken kurucu reddedildi; test amaçlı rollback işleminde açıldığında yardımcı yönetici reddedildi, kurucu boş lig oluşturdu ve mükerrer isim reddedildi. Kalıcı test lig sayısı iki ve bayrak kapalı.
+- 38 Node testi ve Vite build başarılı. Mobil taklit API tarayıcı testinde lig değiştirme, kurucu formu ile oluşturma ve seçme, normal üyede düğmenin gizlenmesi, yetkisiz URL'nin reddi, mevcut hesabın ikinci davetinden doğru lige geçiş başarılı. Tek ligli varsayılan modda yedi ana sayfa taklit API ile açıldı. Tarayıcı testi gerçek telefon/gerçek Supabase oturumuyla uçtan uca test değildir. İsteğe bağlı tekrar: Playwright Core ve Chromium test ortamında, mock Supabase URL/key ve `VITE_MULTI_LEAGUE_ENABLED=true` ile 5190 portunda Vite çalıştır; `node scripts/check-multi-league-browser.mjs`.
+- Güvenlik danışmanı yeni public invoker RPC'leri işaretlemedi; eski public security-definer fonksiyonları ve parola koruması uyarıları ayrıca incelenecek. Özel tablolardaki erişimsiz RLS uyarıları savunma katmanı olarak değerlendirilmeli.
+- Test modunda mevcut tek cihaz push aboneliği ve hesap silme/ayrılma arayüzü kapalı; bunlar gerçek çoklu-lig Edge/UI entegrasyonu tamamlanınca etkinleştirilecek. PWA yükleme ve servis çalışanı kaydı da test modunda kapalı. Bu test kapısı açılsa bile yeni lig oluşturma sunucu bayrağı kapalıdır.
+
 ## Henüz tamamlanmayanlar
 
-- Sunucu tarafından doğrulanan lig seçici, kurucuya özel kurulum arayüzü, davetten doğru lige yönlendirme, hesap işlemleri Edge/UI bağlantısı.
+- Hesap işlemleri Edge/UI bağlantısı; seçili lig ayrılma akışı ve global silme, çoklu-lig oturumu ve cihaz kayıtlarıyla tamamlanmalı.
 - Bildirim endpoint tekilliği, cihaz bazlı lig abonelikleri, doğrulanmış hedefli push dağıtımı, bildirimden doğru lige yönlendirme, zamanlanmış işlemler.
-- Lig bazlı marka, manifest, Storage erişimi; ayrıntılı tüm RPC, RLS, puanlama, medya ve beğeni görünürlüğü testleri. Test tarayıcısında iki lig arasında geçiş ve canlı öncesi yedek / regresyon.
-- Yeni lig RPC'si yayınlanmadı; açma bayrağı kapalı. Canlı EPP'ye hiçbir SQL veya deployment yapılmadı.
+- Lig bazlı manifest, Storage erişimi; ayrıntılı tüm RPC, RLS, puanlama, medya ve beğeni görünürlüğü testleri. Test tarayıcısında iki lig arasında geçiş ve canlı öncesi yedek / regresyon.
+- Yeni lig RPC'si yalnız test DB'de mevcut; gerçek kurulum açma bayrağı kapalı. Canlı EPP'ye hiçbir SQL veya deployment yapılmadı.
 
 ## Yayın koşulu
 Tüm kalan kontroller geçmeden bu dalı birleştirmeyin, üretimde SQL dosyasını çalıştırmayın veya lig oluşturmayı etkinleştirmeyin.
+
 

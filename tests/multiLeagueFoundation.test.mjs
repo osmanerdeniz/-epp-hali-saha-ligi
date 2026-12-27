@@ -7,7 +7,7 @@ const legacyId='58864905-5ba1-4a6c-83fb-5204b7879718';
 test('the legacy client league ID has one source; no page pins its own league',()=>{
  const matches=sourceFiles.filter(file=>read('src/'+file).includes(legacyId));
  assert.deepEqual(matches,['LeagueScope.jsx']);
- assert.match(read('src/main.jsx'),/LeagueScopeProvider leagueId=\{LEGACY_LEAGUE_ID\}/);
+ assert.match(read('src/LeagueWorkspace.jsx'),/if\(!MULTI_LEAGUE_ENABLED\)return <Scope id=\{LEGACY_LEAGUE_ID\}/);
 });
 test('league-scope changes remount page state and profile prefetch is scope-keyed',()=>{
  assert.match(read('src/LeagueScope.jsx'),/LeagueScope\.Provider key=\{leagueId\}/);

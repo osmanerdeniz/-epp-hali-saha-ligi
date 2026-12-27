@@ -1,4 +1,5 @@
 import {useLeagueId} from './LeagueScope';
+import {LeagueControls} from './LeagueControls';
 import React, {
   useEffect,
   useLayoutEffect,
@@ -171,7 +172,8 @@ const emptyAccount = {
   player: null
 };
 
-export default function App() {
+export default function App({workspace=null}={}) {
+  const multiLeague=workspace?.testing===true;
   const LEAGUE_ID = useLeagueId();
   const {brand}=useBrand();
   const [ratingEntryMode,setRatingEntryMode]=useState('performance');
@@ -238,7 +240,7 @@ export default function App() {
 
   // Keep browser/Android back navigation inside the app, without changing auth URLs.
   function writePageHistory(page,replace=false,modal=false){
-    const value={...window.history.state,eppPage:{page,modal}};
+    const value={...window.history.state,eppPage:{page,modal,leagueId:LEAGUE_ID}};
     try{
       if(replace)window.history.replaceState(value,'');
       else window.history.pushState(value,'');
@@ -273,7 +275,7 @@ export default function App() {
     const onPop=event=>{
       const entry=event.state?.eppPage;
       modalHistoryClosing.current=false;
-      if(!entry||!([...sections,'Giriş','Bildirimler','Marka Ayarları','Lig ve Sezon','Yönetim Paneli',...managementSections.map(item=>item.id)].includes(entry.page)))return;
+      if(!entry||entry.leagueId!==LEAGUE_ID||!([...sections,'Giriş','Bildirimler','Marka Ayarları','Lig ve Sezon','Yönetim Paneli',...managementSections.map(item=>item.id)].includes(entry.page)))return;
       const dialog=activeDialog();
       if(dialog){
         dialogBackPending.current=true;
@@ -395,7 +397,7 @@ export default function App() {
           }
 
           if (event === 'SIGNED_OUT') {
-            void unsubscribeLocalPush().catch(()=>{});
+            if(!multiLeague)void unsubscribeLocalPush().catch(()=>{});
             clearViewSnapshots();
             setSection('Ana Sayfa');
           }
@@ -760,7 +762,7 @@ export default function App() {
   async function signOut() {
     if (!supabase) return;
     // Notifications are bound to the signed-in account on this device.
-    await disableDevicePush(session?.user?.id,LEAGUE_ID).catch(()=>{});
+    if(!multiLeague)await disableDevicePush(session?.user?.id,LEAGUE_ID).catch(()=>{});
 
     const { error } =
       await supabase.auth.signOut();
@@ -1057,7 +1059,7 @@ export default function App() {
     switch (target) {
       case 'admin:players': content = <Players {...managementProps} />; break;
       case 'admin:profiles': content = <PlayerProfiles {...managementProps} seasonHint={currentPeriod?.id} />; break;
-      case 'admin:invites': content = <AuthPanel session={session} onSignOut={signOut} onProfileChanged={refreshAccount} showAdminTools />; break;
+      case 'admin:invites': content = <AuthPanel session={session} onSignOut={signOut} onProfileChanged={workspace?.onJoin||refreshAccount} multiLeague={multiLeague} showAdminTools />; break;
       case 'admin:venues': content = <Venues {...managementProps} />; break;
       case 'admin:matches': content = <Matches {...managementProps} playerId={account.player?.is_active&&!account.player?.is_guest?account.player.id:null} onVote={()=>navigate('Değerlendirme')} />; break;
       case 'admin:fees': content = <MatchFeeManagement {...managementProps} />; break;
@@ -1083,15 +1085,16 @@ export default function App() {
         <AuthPanel
           session={session}
           onSignOut={signOut}
-          onProfileChanged={refreshAccount}
+          onProfileChanged={workspace?.onJoin||refreshAccount}
+          multiLeague={multiLeague}
           showAdminTools={false}
           profilePlayer={account.isMember&&!accountLoading&&!authLoading?account.player:null}
         />
-        {session && account.isMember && !accountLoading && <><PushSettings key={session.user.id} session={session} leagueId={LEAGUE_ID}/><NotificationPreferences key={'pref-'+session.user.id} session={session} leagueId={LEAGUE_ID}/></>}
+        {session && account.isMember && !accountLoading && <>{!multiLeague&&<PushSettings key={session.user.id} session={session} leagueId={LEAGUE_ID}/>}<NotificationPreferences key={'pref-'+session.user.id} session={session} leagueId={LEAGUE_ID}/></>}
         {session && account.isMember && !accountLoading && <ActivityPrivacyInfo key={'usage-privacy-'+session.user.id} leagueId={LEAGUE_ID} userId={session.user.id}/>}
         {session && account.isBrandOwner && !accountLoading && <section className="panel"><h3>Kurucu ayarları</h3><button type="button" className="primary" onClick={()=>navigate('Marka Ayarları')}>Marka Ayarları</button></section>}
-        {session && !authLoading && !accountLoading && <AccountActions key={'account-actions-'+session.user.id} session={session} account={account} onComplete={finishAccountAction}/>}
-        <InstallLink />
+        {!multiLeague && session && !authLoading && !accountLoading && <AccountActions key={'account-actions-'+session.user.id} session={session} account={account} onComplete={finishAccountAction}/>}
+        {!multiLeague&&<InstallLink />}
         </>
       );
     }
@@ -1393,6 +1396,7 @@ export default function App() {
           <button type="button" className="status" onClick={()=>navigate('Giriş')}>{headerStatus}</button>
         )}
       </header>
+      {multiLeague&&<LeagueControls workspace={workspace}/>}
 
       <nav
         className="nav"
@@ -1455,7 +1459,7 @@ export default function App() {
 
       <main>
         {session && accountUserId===session.user.id && !authLoading && !accountLoading && account.isMember && account.player?.is_active && !account.player.is_guest && <ActivityNotice key={session.user.id} userId={session.user.id} leagueId={LEAGUE_ID}/>}
-        {session && account.isMember && !authLoading && !accountLoading && <PushSettings key={'prompt-'+session.user.id} session={session} leagueId={LEAGUE_ID} prompt onOpenSettings={()=>navigate('Giriş')}/>}
+        {!multiLeague && session && account.isMember && !authLoading && !accountLoading && <PushSettings key={'prompt-'+session.user.id} session={session} leagueId={LEAGUE_ID} prompt onOpenSettings={()=>navigate('Giriş')}/>}
         {!isSupabaseConfigured && <div className="notice warning">Supabase bağlantısı yapılandırılmadı.</div>}
         <div ref={swipeViewport} className="epp-page-viewport">
           {renderPage(section)}
@@ -1466,7 +1470,7 @@ export default function App() {
         </div>
       </main>
 
-      <InstallPrompt />
+      {!multiLeague&&<InstallPrompt />}
       <footer>
         © {brand.app_name}
         {' · '}

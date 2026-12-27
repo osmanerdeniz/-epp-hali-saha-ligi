@@ -1,3 +1,4 @@
+import {LEGACY_LEAGUE_ID} from './LeagueScope';
 import React,{useEffect,useState} from 'react';
 import {supabase} from './supabase';
 import {useBrand,DEFAULT_BRAND} from './Brand';
@@ -28,7 +29,7 @@ export default function BrandSettings({leagueId,onBack}){
  useEffect(()=>{if(!pending)return;const url=URL.createObjectURL(pending['logo-512.png']);setPreview(url);return()=>URL.revokeObjectURL(url);},[pending]);
  function field(key,value){setDirty(true);setForm(p=>({...p,[key]:value}));}
  async function pick(e){const file=e.target.files?.[0];e.target.value='';if(!file||busy)return;setMessage('');setBusy(true);try{setPending(await rasterize(file));setDirty(true);}catch(err){setMessage(err.message);}finally{setBusy(false);}}
- function clearLogo(){setPending(null);setPreview('');setDirty(true);setForm(p=>({...p,logo_version:null,logoUrl:'/epp-logo.svg'}));}
+ function clearLogo(){setPending(null);setPreview('');setDirty(true);setForm(p=>({...p,logo_version:null,logoUrl:leagueId===LEGACY_LEAGUE_ID?'/epp-logo.svg':'/league-default.png'}));}
  async function save(e){
   e.preventDefault();if(busy||!ready||!dirty)return;
   setBusy(true);setMessage('');
@@ -43,7 +44,7 @@ export default function BrandSettings({leagueId,onBack}){
  return <section className="panel epp-brand-editor">
   <div className="panelhead"><h2>Kurucu marka ayarları</h2><button type="button" onClick={onBack}>← Hesabım</button></div>
   <p className="muted">Bu yetki yalnızca kurucu hesabına bağlıdır. Lig yöneticiliği değişse de korunur.</p>
-  <div className="epp-brand-preview" style={{background:form.base_color}}><img src={pending?preview:form.logoUrl||'/epp-logo.svg'} alt="Logo önizlemesi"/><div><strong>{form.app_name}</strong><small>{form.slogan}</small><span style={{background:form.primary_color}}>Önizleme</span></div></div>
+  <div className="epp-brand-preview" style={{background:form.base_color}}><img src={pending?preview:form.logoUrl||(leagueId===LEGACY_LEAGUE_ID?'/epp-logo.svg':'/league-default.png')} alt="Logo önizlemesi"/><div><strong>{form.app_name}</strong><small>{form.slogan}</small><span style={{background:form.primary_color}}>Önizleme</span></div></div>
   <form onSubmit={save}>
    <div className="epp-brand-fields">{fields.map(([key,label,max])=><label key={key}>{label}<input required maxLength={max} value={form[key]||''} disabled={busy} onChange={e=>field(key,e.target.value)}/></label>)}</div>
    <div className="epp-brand-colors"><label>Vurgu rengi <input type="color" value={form.primary_color} onChange={e=>field('primary_color',e.target.value)} disabled={busy}/></label><label>Ana tema rengi <input type="color" value={form.base_color} onChange={e=>field('base_color',e.target.value)} disabled={busy}/></label></div>
