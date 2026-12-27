@@ -48,7 +48,7 @@ Deno.serve(async (req)=>{
       if(error)throw new Error("Brand lookup failed");
       for(const brand of data||[]){
         const fallback=brand.league_id===legacy?"/epp-icon-192.png":"/league-default.png";
-        const icon=brand.logo_version?db.storage.from("epp-brand-assets").getPublicUrl(brand.league_id+"/"+brand.logo_version+"/icon-192.png").data.publicUrl:fallback;
+        const icon=brand.league_id===legacy&&brand.logo_version?db.storage.from("epp-brand-assets").getPublicUrl(brand.league_id+"/"+brand.logo_version+"/icon-192.png").data.publicUrl:fallback;
         brands.set(brand.league_id,{title:brand.notification_title||"Halı Saha Ligi",icon});
       }
     }

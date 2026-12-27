@@ -38,8 +38,8 @@ function loadProfileSnapshot(userId, isAdmin, seasonHint, LEAGUE_ID) {
     const [list, seasons, positions, feet, skills, categories, league] = (await Promise.all([
       supabase.from('players').select('id,first_name,last_name,is_active,is_guest,auth_user_id').is('rented_keeper_slot', null).eq('league_id', LEAGUE_ID).eq('is_active',true).order('first_name').order('last_name'),
       supabase.from('league_periods').select('id,name,status').eq('league_id', LEAGUE_ID).order('created_at'),
-      supabase.from('player_preferred_positions').select('player_id,position'),
-      supabase.from('player_preferred_feet').select('player_id,foot'),
+      supabase.from('player_preferred_positions').select('player_id,position,players!inner(league_id)').eq('players.league_id',LEAGUE_ID),
+      supabase.from('player_preferred_feet').select('player_id,foot,players!inner(league_id)').eq('players.league_id',LEAGUE_ID),
       supabase.rpc('get_initial_rating_groups', { p_league_id: LEAGUE_ID }),
       supabase.rpc('get_card_category_averages_v2', { p_league_id: LEAGUE_ID }),
       supabase.from('leagues').select('minimum_rating_votes').eq('id', LEAGUE_ID).single()

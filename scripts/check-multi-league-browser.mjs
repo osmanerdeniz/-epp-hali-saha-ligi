@@ -18,12 +18,19 @@ const responses=[{id:'r1',poll_id:'p0',player_id:'player1',response:'accepted'},
 const league={id:lid,name:'EPP',minimum_rating_votes:15,weekly_player_limit:16,minimum_match_players:12,weekly_poll_day:1,weekly_poll_time:'09:00:00',attendance_bonus_points:1};
 const ctx=await b.newContext({viewport:{width:Number(process.env.TEST_WIDTH||360),height:800},isMobile:true,hasTouch:true,deviceScaleFactor:2,userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36',serviceWorkers:'block'});
 await ctx.addInitScript(({session,lid,uid})=>{localStorage.setItem('sb-epp-test-auth-token',JSON.stringify(session));localStorage.setItem('epp-installed-v1','1');localStorage.setItem('epp-push-prompt-v1:'+lid+':'+uid,'1');},{session,lid,uid});
-let voteCalls=0;let mvpMode='winner';let mvpCalls=0;let own=null;const initialCounts={clap:17,fire:4,star:3,trophy:2,strong:1};
-const reactionSnapshot=()=>({visible:true,can_react:true,winners:[{player_id:'player1',counts:Object.fromEntries(Object.entries(initialCounts).map(([key,count])=>[key,count+(key===own?1:0)])),own_reaction:own}]});
+let privateLogoReads=0;let publicBetaLogoReads=0;let voteCalls=0;let mvpMode='winner';let mvpCalls=0;let own=null;const initialCounts={clap:17,fire:4,star:3,trophy:2,strong:1};
+const reactionSnapshot=()=>({visible:true,can_react:true,winners:[{player_id:'player1',reactors:{clap:['Alpha Test Üyesi']},counts:Object.fromEntries(Object.entries(initialCounts).map(([key,count])=>[key,count+(key===own?1:0)])),own_reaction:own}]});
 await ctx.route('https://epp-test.supabase.co/**',async route=>{
  const req=route.request(),u=new URL(req.url()),name=u.pathname.split('/').pop(),isObj=(req.headers()['accept']||'').includes('object');let out=[];
  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-methods':'*','access-control-allow-headers':'*'}});
- if(u.pathname.includes('/storage/'))return route.fulfill({status:404,contentType:'application/json',body:'{}'});
+ if(u.pathname.includes('/storage/')){
+  if(u.pathname.includes('/epp-brand-assets/'+beta+'/'))publicBetaLogoReads++;
+  if(u.pathname.includes('/epp-private-brand-assets/'+beta+'/')){
+   privateLogoReads++;
+   return route.fulfill({status:200,contentType:'image/png',headers:{'access-control-allow-origin':'*'},body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR3sAAAAASUVORK5CYII=','base64')});
+  }
+  return route.fulfill({status:404,contentType:'application/json',body:'{}'});
+ }
  if(u.pathname.includes('/auth/'))out=name==='token'?session:user;
  else if(u.pathname.includes('/functions/v1/epp-account-actions')){
   const body=req.postDataJSON();
@@ -46,7 +53,7 @@ await ctx.route('https://epp-test.supabase.co/**',async route=>{
  else if(name==='weekly_poll_responses'){out=responses;const f=u.searchParams.get('poll_id');if(f?.startsWith('eq.'))out=out.filter(r=>r.poll_id===f.slice(3));}
  else if(name==='match_goals'){await new Promise(r=>setTimeout(r,700));out=[{player_id:'player1',goal_count:2}];}
  else if(name==='match_players'){await new Promise(r=>setTimeout(r,600));out=[{player_id:'player1',team:'A',attendance_status:'attended'}];}
- else if(name==='epp_brand_settings'){const id=u.searchParams.get('league_id')?.slice(3)||lid;const label=directory().find(x=>x.league_id===id)?.league_name||'Test';out=[{league_id:id,app_name:label,league_name:label,short_name:label}];}else if(name==='match_formations')out=[];else if(name==='epp_push_public_key')out=[];
+ else if(name==='epp_brand_settings'){const id=u.searchParams.get('league_id')?.slice(3)||lid;const label=directory().find(x=>x.league_id===id)?.league_name||'Test';out=[{league_id:id,app_name:label,league_name:label,short_name:label,logo_version:id===beta?'90000000-0000-4000-8000-000000000099':null}];}else if(name==='match_formations')out=[];else if(name==='epp_push_public_key')out=[];
  if(isObj&&Array.isArray(out))out=out[0]??null;
  await route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-expose-headers':'content-range','content-range':'0-0/0'},body:JSON.stringify(out)});
 });
@@ -62,12 +69,18 @@ try{
  await page.locator('header').getByText('EPP TEST BETA',{exact:true}).waitFor();
  assert.equal(await page.locator('#epp-league-select').inputValue(),beta);
  assert.equal(await page.locator('header').getByText('EPP TEST ALPHA',{exact:true}).count(),0);
+ await page.waitForFunction(()=>document.querySelector('header img.brandmark')?.getAttribute('src')?.startsWith('blob:'));
+ assert.ok(privateLogoReads>0);
+ assert.equal(publicBetaLogoReads,0);
+ assert.equal(await page.locator('link[rel="icon"]').evaluate(el=>new URL(el.href).pathname),'/epp-logo.svg');
+ assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(k=>k==='epp-public-brand-v1:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')),false);
  await page.getByRole('button',{name:'+ Yeni Lig',exact:true}).click();
  await page.getByLabel('Lig adı',{exact:true}).fill('Test Yeni Lig');
  await page.getByLabel('Kısa ad',{exact:true}).fill('YENİ');
  await page.getByRole('button',{name:'Ligi oluştur',exact:true}).click();
  await page.locator('header').getByText('TEST YENİ LİG',{exact:true}).waitFor();
  assert.equal(await page.locator('#epp-league-select').inputValue(),newId);
+ assert.equal(await page.locator('header img.brandmark').getAttribute('src'),'/league-default.png');
  // A normal member cannot force an unauthorized scope through the URL or local preference.
  founder=false;
  await page.goto('http://127.0.0.1:5190/?league='+lid);
