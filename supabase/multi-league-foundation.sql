@@ -9,6 +9,7 @@ grant usage on schema epp_platform_private to authenticated;
 create table epp_platform_private.settings(
  singleton boolean primary key default true check(singleton),
  founder_user_id uuid not null references auth.users(id) on delete restrict,
+ legacy_league_id uuid not null references public.leagues(id) on delete restrict,
  league_creation_enabled boolean not null default false
 );
 alter table epp_platform_private.settings enable row level security;
@@ -20,8 +21,8 @@ begin
  if (select count(*) from public.leagues)<>1
  or (select count(*) from epp_brand_internal.owners)<>1
  then raise exception 'Founder bootstrap requires exactly one league and verified owner'; end if;
- insert into epp_platform_private.settings(singleton,founder_user_id)
- select true,user_id from epp_brand_internal.owners;
+ insert into epp_platform_private.settings(singleton,founder_user_id,legacy_league_id)
+ select true,user_id,league_id from epp_brand_internal.owners;
 end
 $$;
 create function epp_platform_private.founder_status()
