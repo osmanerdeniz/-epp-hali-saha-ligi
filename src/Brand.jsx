@@ -1,6 +1,7 @@
 import React,{createContext,useContext,useEffect,useCallback,useState} from 'react';
 import {supabase} from './supabase';
-export const BRAND_LEAGUE_ID='58864905-5ba1-4a6c-83fb-5204b7879718';
+import {LEGACY_LEAGUE_ID,useLeagueId} from './LeagueScope';
+export const BRAND_LEAGUE_ID=LEGACY_LEAGUE_ID;
 export const DEFAULT_BRAND=Object.freeze({league_id:BRAND_LEAGUE_ID,app_name:'EPP Halı Saha Ligi',league_name:'EPP Halı Saha Ligi',short_name:'EPP Lig',slogan:'Birlikte mücadele, birlikte rekabet!',notification_title:'EPP',primary_color:'#19794e',base_color:'#10291f',logo_version:null,revision:1});
 const defaults={...DEFAULT_BRAND,logoUrl:'/epp-logo.svg',icon180:'/epp-icon-180.png',mark:'EPP'};
 const BrandContext=createContext({brand:defaults,ready:false,error:'',refresh:async()=>{},apply:()=>{}});
@@ -15,13 +16,16 @@ function readable(hex){
  return .2126*a[0]+.7152*a[1]+.0722*a[2]>.179?'#101810':'#ffffff';
 }
 export function BrandProvider({children}){
- const [brand,setBrand]=useState(()=>{try{const row=JSON.parse(localStorage.getItem('epp-public-brand-v1')||'null');return row&&row.league_id===BRAND_LEAGUE_ID?enrich(row):defaults;}catch{return defaults;}}),[ready,setReady]=useState(false),[error,setError]=useState('');
- const apply=useCallback(row=>{setBrand(enrich(row));setReady(true);setError('');try{localStorage.setItem('epp-public-brand-v1',JSON.stringify(row));}catch{}},[]);
+ const leagueId=useLeagueId();
+ const brandKey=leagueId===LEGACY_LEAGUE_ID?'epp-public-brand-v1':'epp-public-brand-v1:'+leagueId;
+ const initialBrand=leagueId===LEGACY_LEAGUE_ID?defaults:{...defaults,league_id:leagueId,app_name:'Halı Saha Ligi',league_name:'Halı Saha Ligi',short_name:'Lig',notification_title:'Lig',mark:'Lig'};
+ const [brand,setBrand]=useState(()=>{try{const row=JSON.parse(localStorage.getItem(brandKey)||'null');return row&&row.league_id===leagueId?enrich(row):initialBrand;}catch{return initialBrand;}}),[ready,setReady]=useState(false),[error,setError]=useState('');
+ const apply=useCallback(row=>{if(row?.league_id!==leagueId)return;setBrand(enrich(row));setReady(true);setError('');try{localStorage.setItem(brandKey,JSON.stringify(row));}catch{}},[leagueId,brandKey]);
  const refresh=useCallback(async()=>{
   if(!supabase){setError('Marka servisi hazır değil.');return;}
-  try{const r=await supabase.from('epp_brand_settings').select('*').eq('league_id',BRAND_LEAGUE_ID).single();if(r.error)throw r.error;apply(r.data);}
+  try{const r=await supabase.from('epp_brand_settings').select('*').eq('league_id',leagueId).single();if(r.error)throw r.error;apply(r.data);}
   catch(e){setError('Marka ayarları alınamadı. '+(e.message||''));}
- },[apply]);
+ },[apply,leagueId]);
  useEffect(()=>{void refresh();const onFocus=()=>{if(document.visibilityState==='visible')void refresh();};window.addEventListener('focus',onFocus);document.addEventListener('visibilitychange',onFocus);return()=>{window.removeEventListener('focus',onFocus);document.removeEventListener('visibilitychange',onFocus)}},[refresh]);
  useEffect(()=>{
   document.title=brand.app_name;

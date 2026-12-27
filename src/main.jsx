@@ -2,11 +2,12 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
 import {BrandProvider} from './Brand';
+import {LeagueScopeProvider,LEGACY_LEAGUE_ID} from './LeagueScope';
 import './style.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <BrandProvider><App /></BrandProvider>
+    <LeagueScopeProvider leagueId={LEGACY_LEAGUE_ID}><BrandProvider><App /></BrandProvider></LeagueScopeProvider>
   </React.StrictMode>
 );
 

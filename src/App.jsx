@@ -1,3 +1,4 @@
+import {useLeagueId} from './LeagueScope';
 import React, {
   useEffect,
   useLayoutEffect,
@@ -50,8 +51,6 @@ const NotificationManagement = lazy(loadNotificationManagement);
 const loadRatings = () => import('./Ratings');
 const Ratings = lazy(loadRatings);
 
-const LEAGUE_ID =
-  '58864905-5ba1-4a6c-83fb-5204b7879718';
 
 const APP_VERSION = '2.79';
 
@@ -173,6 +172,7 @@ const emptyAccount = {
 };
 
 export default function App() {
+  const LEAGUE_ID = useLeagueId();
   const {brand}=useBrand();
   const [ratingEntryMode,setRatingEntryMode]=useState('performance');
   const [section, setSection] =
@@ -910,7 +910,7 @@ export default function App() {
     const run = () => {
       if (stopped || document.hidden) return;
       void loadPlayerProfiles().then(module => {
-        if (!stopped) return module.warmProfilePage(session.user.id, currentPeriod?.id);
+        if (!stopped) return module.warmProfilePage(session.user.id, currentPeriod?.id, LEAGUE_ID);
       }).catch(() => {});
     };
     const timer = window.setTimeout(() => {

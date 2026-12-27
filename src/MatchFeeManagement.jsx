@@ -1,8 +1,9 @@
+import {useLeagueId} from './LeagueScope';
 import React,{useEffect,useState} from 'react';
 import {supabase} from './supabase';
 import MatchFee from './MatchFee';
-const LEAGUE_ID='58864905-5ba1-4a6c-83fb-5204b7879718';
 export default function MatchFeeManagement({session,isAdmin=false}){
+  const LEAGUE_ID = useLeagueId();
  const [matches,setMatches]=useState([]),[selected,setSelected]=useState(''),[loading,setLoading]=useState(true),[error,setError]=useState('');
  useEffect(()=>{let active=true;setLoading(true);setError('');setMatches([]);setSelected('');
  if(!session?.user?.id||!isAdmin){setLoading(false);return;}

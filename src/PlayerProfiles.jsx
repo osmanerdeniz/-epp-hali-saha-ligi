@@ -1,9 +1,9 @@
+import {useLeagueId} from './LeagueScope';
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase, readViewSnapshot, writeViewSnapshot, viewSnapshotGeneration } from './supabase';
 import PlayerCards from './PlayerCards';
 
-const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
-const CACHE_KEY = 'profile-page-v4-active';
+const cacheKey = leagueId => 'profile-page-v4-active:'+leagueId;
 const inFlight = new Map();
 
 function checked(result) {
@@ -15,7 +15,7 @@ function defaultSeason(seasons) {
   return (seasons.find(p => p.status === 'active') || seasons.find(p => p.status === 'planned') || seasons[0])?.id || '';
 }
 
-async function loadSeasonData(periodId) {
+async function loadSeasonData(periodId, LEAGUE_ID) {
   if (!periodId) return { jerseys: [], stats: [], progress: [] };
   const params = { p_league_id: LEAGUE_ID, p_season_id: periodId };
   const [jerseys, stats, progress] = (await Promise.all([
@@ -27,14 +27,14 @@ async function loadSeasonData(periodId) {
 }
 
 // A single complete, session-scoped snapshot. No partial results are rendered.
-function loadProfileSnapshot(userId, isAdmin, seasonHint) {
+function loadProfileSnapshot(userId, isAdmin, seasonHint, LEAGUE_ID) {
   const generation = viewSnapshotGeneration();
-  const key = [userId, generation, isAdmin ? 'admin' : 'member'].join(':');
+  const key = [userId, LEAGUE_ID, generation, isAdmin ? 'admin' : 'member'].join(':');
   if (inFlight.has(key)) return inFlight.get(key);
   const request = (async () => {
     // The home screen already knows the likely season; use it to overlap the
     // dependent requests, but validate it against the actual season list.
-    const hinted = seasonHint ? loadSeasonData(seasonHint).then(value => ({ value }), error => ({ error })) : null;
+    const hinted = seasonHint ? loadSeasonData(seasonHint, LEAGUE_ID).then(value => ({ value }), error => ({ error })) : null;
     const [list, seasons, positions, feet, skills, categories, league] = (await Promise.all([
       supabase.from('players').select('id,first_name,last_name,is_active,is_guest,auth_user_id').is('rented_keeper_slot', null).eq('league_id', LEAGUE_ID).eq('is_active',true).order('first_name').order('last_name'),
       supabase.from('league_periods').select('id,name,status').eq('league_id', LEAGUE_ID).order('created_at'),
@@ -51,14 +51,14 @@ function loadProfileSnapshot(userId, isAdmin, seasonHint) {
       if (result.error) throw result.error;
       season = result.value;
     } else {
-      season = await loadSeasonData(periodId);
+      season = await loadSeasonData(periodId, LEAGUE_ID);
     }
     const snapshot = {
       list: list || [], seasons: seasons || [], positions: positions || [], feet: feet || [], periodId,
       jerseys: season.jerseys,
       data: { skills: skills || [], categories: categories || [], minimum: league.minimum_rating_votes, stats: season.stats, progress: season.progress }
     };
-    if (!isAdmin) writeViewSnapshot(userId, CACHE_KEY, snapshot, generation);
+    if (!isAdmin) writeViewSnapshot(userId, cacheKey(LEAGUE_ID), snapshot, generation);
     return snapshot;
   })();
   inFlight.set(key, request);
@@ -68,14 +68,15 @@ function loadProfileSnapshot(userId, isAdmin, seasonHint) {
 }
 
 // Idle prefetch is read-only, and never mounts cards or requests their photos.
-export function warmProfilePage(userId, seasonHint) {
-  if (!supabase || !userId || readViewSnapshot(userId, CACHE_KEY)) return Promise.resolve();
-  return loadProfileSnapshot(userId, false, seasonHint);
+export function warmProfilePage(userId, seasonHint, LEAGUE_ID) {
+  if (!supabase || !userId || !LEAGUE_ID || readViewSnapshot(userId, cacheKey(LEAGUE_ID))) return Promise.resolve();
+  return loadProfileSnapshot(userId, false, seasonHint, LEAGUE_ID);
 }
 
 export default function PlayerProfiles({ session, isAdmin = false, seasonHint }) {
+  const LEAGUE_ID = useLeagueId();
   const userId = session?.user?.id;
-  const [snapshot, setSnapshot] = useState(() => !isAdmin ? readViewSnapshot(userId, CACHE_KEY) : null);
+  const [snapshot, setSnapshot] = useState(() => !isAdmin ? readViewSnapshot(userId, cacheKey(LEAGUE_ID)) : null);
   const [fresh, setFresh] = useState(false);
   const [seasonBusy, setSeasonBusy] = useState(false);
   const [error, setError] = useState('');
@@ -87,9 +88,9 @@ export default function PlayerProfiles({ session, isAdmin = false, seasonHint })
     setFresh(false);
     setSeasonBusy(false);
     setError('');
-    setSnapshot(!isAdmin ? readViewSnapshot(userId, CACHE_KEY) : null);
+    setSnapshot(!isAdmin ? readViewSnapshot(userId, cacheKey(LEAGUE_ID)) : null);
     if (!supabase || !userId) return;
-    loadProfileSnapshot(userId, isAdmin, seasonHint).then(value => {
+    loadProfileSnapshot(userId, isAdmin, seasonHint, LEAGUE_ID).then(value => {
       if (cancelled) return;
       setSnapshot(value);
       setFresh(true);
@@ -105,7 +106,7 @@ export default function PlayerProfiles({ session, isAdmin = false, seasonHint })
     setSeasonBusy(true);
     setError('');
     try {
-      const season = await loadSeasonData(periodId);
+      const season = await loadSeasonData(periodId, LEAGUE_ID);
       if (request !== seasonRequest.current) return;
       setSnapshot(previous => ({
         ...previous, periodId, jerseys: season.jerseys,

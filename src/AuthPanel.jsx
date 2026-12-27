@@ -1,8 +1,8 @@
+import {useLeagueId} from './LeagueScope';
 import React, { useEffect, useState, useRef } from 'react';
 import { supabase } from './supabase';
 import AccountProfile from './AccountProfile';
 
-const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
 async function hashCode(value) {
   const bytes = new TextEncoder().encode(value);
@@ -54,6 +54,7 @@ export default function AuthPanel({
   showAdminTools = true,
   profilePlayer = null
 }) {
+  const LEAGUE_ID = useLeagueId();
   const [mode, setMode] = useState(getInitialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

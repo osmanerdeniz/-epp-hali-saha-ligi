@@ -1,10 +1,10 @@
+import {useLeagueId} from './LeagueScope';
 import PollGuestInvites from './PollGuestInvites';
 import WaitlistPanel from './WaitlistPanel';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from './supabase';
 
-const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
 const responseOptions = {
   accepted: 'Geliyorum',
@@ -64,6 +64,7 @@ export default function WeeklyPolls({
   onManageMatches,
   onManagePlayers
 }) {
+  const LEAGUE_ID = useLeagueId();
   const [polls, setPolls] = useState([]);
   const [participantCounts, setParticipantCounts] = useState({});
   const [responses, setResponses] = useState([]);

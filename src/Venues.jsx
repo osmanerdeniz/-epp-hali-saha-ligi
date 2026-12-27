@@ -1,8 +1,8 @@
+import {useLeagueId} from './LeagueScope';
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase, readViewSnapshot, writeViewSnapshot, viewSnapshotGeneration } from './supabase';
 import MatchWeather from './MatchWeather';
 
-const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
 const emptyForm = {
   name: '',
@@ -14,6 +14,7 @@ const emptyForm = {
 };
 
 export default function Venues({ session, isAdmin = false }) {
+  const LEAGUE_ID = useLeagueId();
   const formRef = useRef(null);
   const [venues, setVenues] = useState([]);
   const [currentMatch, setCurrentMatch] = useState(null);
@@ -83,7 +84,7 @@ export default function Venues({ session, isAdmin = false }) {
     async function initialize() {
       const userId = session?.user?.id;
       const generation = viewSnapshotGeneration();
-      const cached = !isAdmin ? readViewSnapshot(userId, 'venues') : null;
+      const cached = !isAdmin ? readViewSnapshot(userId, LEAGUE_ID+':venues') : null;
       if (cached) { setVenues(cached.list); setCurrentMatch(cached.current); }
       setLoading(!cached);
 
@@ -93,7 +94,7 @@ export default function Venues({ session, isAdmin = false }) {
         if (!cancelled) {
           setVenues(list);
           setCurrentMatch(current);
-          if (!isAdmin) writeViewSnapshot(userId, 'venues', { list, current }, generation);
+          if (!isAdmin) writeViewSnapshot(userId, LEAGUE_ID+':venues', { list, current }, generation);
         }
       } catch (error) {
         if (!cancelled) {

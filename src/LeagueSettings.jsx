@@ -1,8 +1,8 @@
+import {useLeagueId} from './LeagueScope';
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 import PaymentSettings from './PaymentSettings';
 
-const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
 const emptySeason = {
   name: '',
@@ -37,6 +37,7 @@ export default function LeagueSettings({
   isAdmin = false,
   isMainAdmin = false
 }) {
+  const LEAGUE_ID = useLeagueId();
   const seasonFormRef = useRef(null);
   const [admins, setAdmins] = useState([]);
   const [adminPlayers, setAdminPlayers] = useState([]);

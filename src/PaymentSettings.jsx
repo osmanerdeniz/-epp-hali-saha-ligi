@@ -1,7 +1,8 @@
+import {useLeagueId} from './LeagueScope';
 import React,{useEffect,useState} from 'react';
 import {supabase} from './supabase';
-const LEAGUE_ID='58864905-5ba1-4a6c-83fb-5204b7879718';
 export default function PaymentSettings({session}){
+  const LEAGUE_ID = useLeagueId();
  const [holder,setHolder]=useState(''),[iban,setIban]=useState(''),[loading,setLoading]=useState(true),[message,setMessage]=useState(''),[ready,setReady]=useState(false);
  useEffect(()=>{let active=true;setHolder('');setIban('');setReady(false);setMessage('');setLoading(true);
  supabase.rpc('get_league_payment_settings',{p_league_id:LEAGUE_ID}).then(({data,error})=>{if(!active)return;if(error)setMessage(error.message);else{setHolder(data?.account_holder||'');setIban(data?.iban||'');setReady(true);}setLoading(false);});

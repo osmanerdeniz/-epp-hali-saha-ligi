@@ -1,3 +1,4 @@
+import {useLeagueId} from './LeagueScope';
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 import SkillStars from './SkillStars';
@@ -7,7 +8,6 @@ import AdminRatingDetails from './AdminRatingDetails';
 import AdminPerformanceDetails from './AdminPerformanceDetails';
 import { skillCategories as categories } from './skillCategories';
 
-const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
 const emptyRatings = Object.fromEntries(categories.map(category => [category.key, '']));
 
@@ -101,6 +101,7 @@ function InitialPlayerPicker({ players, ratedIds, selected, onSelect, disabled }
 }
 
 export default function Ratings({ session, isAdmin = false, isMainAdmin = false, initialMode = 'performance' }) {
+  const LEAGUE_ID = useLeagueId();
   const [mode, setMode] = useState(initialMode);
   useEffect(()=>setMode(initialMode),[initialMode]);
   const [players, setPlayers] = useState([]);

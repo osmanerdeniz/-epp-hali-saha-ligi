@@ -1,3 +1,4 @@
+import {useLeagueId} from './LeagueScope';
 import React, { useEffect, useState } from 'react';
 import { supabase, readViewSnapshot, writeViewSnapshot, viewSnapshotGeneration } from './supabase';
 import SkillStars from './SkillStars';
@@ -6,7 +7,6 @@ import {RankMovement} from './RankingMovement';
 import SeasonReport from './SeasonReport';
 import {activePlayers,activePlayerIds,onlyActiveRows} from './activeRoster.mjs';
 
-const LEAGUE_ID = '58864905-5ba1-4a6c-83fb-5204b7879718';
 
 const rankingTypes = [
   { id: 'skill', name: 'Yetenek' },
@@ -97,6 +97,7 @@ function RankingTable({ columns, rows, scoreKey, allRows = rows, previousRanks =
 }
 
 export default function Rankings({ session }) {
+  const LEAGUE_ID = useLeagueId();
   const [rankingType, setRankingType] = useState('skill');
 
   const [periods, setPeriods] = useState([]);
@@ -138,7 +139,7 @@ export default function Rankings({ session }) {
     async function initialize() {
       const userId = session.user.id;
       const generation = viewSnapshotGeneration();
-      const cached = readViewSnapshot(userId, 'rankings-base-v2-active');
+      const cached = readViewSnapshot(userId, LEAGUE_ID+':rankings-base-v2-active');
       function applyBase([periodData, playerData, skillData, leagueData]) {
         setPeriods(periodData);
         setPlayers(activePlayers(playerData));
@@ -181,7 +182,7 @@ export default function Rankings({ session }) {
 
         const value = results.map(checkResult);
         applyBase(value);
-        writeViewSnapshot(userId, 'rankings-base-v2-active', value, generation);
+        writeViewSnapshot(userId, LEAGUE_ID+':rankings-base-v2-active', value, generation);
 
       } catch (error) {
         if (!cancelled) {
@@ -226,7 +227,7 @@ export default function Rankings({ session }) {
       const userId = session.user.id;
       const key = 'rankings-season-v3:' + selectedPeriod;
       const generation = viewSnapshotGeneration();
-      const cached = !background && readViewSnapshot(userId, key);
+      const cached = !background && readViewSnapshot(userId, LEAGUE_ID+':'+key);
       const applySeason = ([performanceData, consistencyData, statisticsData, previousData]) => {
         setPerformance(performanceData);
         setConsistency(consistencyData);
@@ -248,7 +249,7 @@ export default function Rankings({ session }) {
         const value = [...results.slice(0,3).map(checkResult),results[3]];
         applySeason(value);
         setMessage('');
-        writeViewSnapshot(userId, key, value, generation);
+        writeViewSnapshot(userId, LEAGUE_ID+':'+key, value, generation);
       } catch (error) {
         if (!cancelled && !background) {
           if(!cached) {setPerformance([]);setConsistency([]);setSeasonStats([]);setPreviousRankings(null);}
