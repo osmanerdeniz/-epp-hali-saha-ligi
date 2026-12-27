@@ -10,3 +10,5 @@
 .epp-new-league-form p{font-size:13px}
 .epp-league-access{max-width:520px;margin:30px auto}
 @media(max-width:400px){.epp-league-controls{padding:5px 8px}.epp-league-controls-row label{gap:5px}.epp-league-controls-row button{padding:6px 8px;font-size:12px}}
+
+.epp-preview-notice{position:relative;z-index:100;background:#fff2ce;color:#503300;padding:.55rem .8rem;text-align:center;font-size:.83rem;font-weight:800;}

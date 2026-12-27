@@ -1099,7 +1099,7 @@ export default function App({workspace=null}={}) {
         {session && account.isMember && !accountLoading && <ActivityPrivacyInfo key={'usage-privacy-'+session.user.id} leagueId={LEAGUE_ID} userId={session.user.id}/>}
         {session && account.isBrandOwner && !accountLoading && <section className="panel"><h3>Kurucu ayarları</h3><button type="button" className="primary" onClick={()=>navigate('Marka Ayarları')}>Marka Ayarları</button></section>}
         {(!multiLeague||workspace?.accountEnabled) && session && !authLoading && !accountLoading && <AccountActions key={'account-actions-'+session.user.id} session={session} account={account} onComplete={finishAccountAction} leagueId={LEAGUE_ID} multiLeague={multiLeague} platformFounder={workspace?.founder} anyLeagueAdmin={workspace?.rows?.some(row=>row.role!=='member')}/>}
-        {!multiLeague&&<InstallLink />}
+        {(!multiLeague||workspace?.pushEnabled)&&<InstallLink />}
         </>
       );
     }
@@ -1475,7 +1475,7 @@ export default function App({workspace=null}={}) {
         </div>
       </main>
 
-      {!multiLeague&&<InstallPrompt />}
+      {(!multiLeague||workspace?.pushEnabled)&&<InstallPrompt />}
       <footer>
         © {brand.app_name}
         {' · '}

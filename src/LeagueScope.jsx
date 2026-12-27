@@ -1,8 +1,9 @@
 import React, {createContext,useContext} from 'react';
+import { isolatedPreview } from './supabase';
 
 // The original EPP league is still the only enabled entry point. Future
 // league selection must validate membership before mounting a new scope.
-export const LEGACY_LEAGUE_ID='58864905-5ba1-4a6c-83fb-5204b7879718';
+export const LEGACY_LEAGUE_ID=isolatedPreview.enabled?isolatedPreview.leagueId:'58864905-5ba1-4a6c-83fb-5204b7879718';
 const LeagueScope=createContext(null);
 const isUuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 

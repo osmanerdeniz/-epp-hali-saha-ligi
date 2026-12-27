@@ -81,3 +81,11 @@
 Tüm kalan kontroller geçmeden bu dalı birleştirmeyin, üretimde SQL dosyasını çalıştırmayın veya lig oluşturmayı etkinleştirmeyin.
 
 
+
+## Canlı geçiş ön kontrolü (27 Aralık 2026)
+
+- Canlı EPP tek lig, 45 oyuncu kaydı (39 aktif), 3 maç, 2 haftalık anket, 225 başlangıç ve 63 maç değerlendirmesi, 29 Auth hesabı, 12 fotoğraf ve 6 push aboneliği. 25 ilişki kontrolünde sıfır hatalı kayıt, doğrulanmış tek kurucu ve mükerrer üyelik/cihaz yok; tüm public tablolar RLS'li. Bunlar sadece-okuma sayımlarıdır, yedek değildir.
+- Supabase organizasyon planı Free, mevcut bağlantıda otomatik veya dışarıya kaydedilmiş tam yedek doğrulanamadı. Üretim SQL'i çalıştırmadan önce güvenli yerel CLI yedeği ve ayrı Storage dosya yedeği gerekir. Auth ve Vault yapılandırması, cron, Edge işlevleri ve uygulama sürümü de geri dönüş planında korunmalı. Hassas yedek verisi GitHub'a/sohbete yüklenmemeli.
+- Mevcut Vercel projesinin hazır v2.79 (main 4bf7ba1) sürümü geri dönüş adayıdır; uygulama geri dönüşü veritabanı geri dönüşü değildir.
+- Yeni Vercel projesi açmadan yalnız `feature/multi-league-foundation` Preview ortamına sentetik test Supabase URL ve publishable key, `VITE_EPP_STAGING=true`, `VITE_MULTI_LEAGUE_ENABLED=true`, push/account false tanımlandı. Canlı ve genel preview değişkenleri değiştirilmedi. Test işareti yanlış backend varsa istemciyi kapatır; doğru ise sentetik legacy ligiyle çalışır ve test bannerı gösterir. Testte PWA kurulumu, push ve hesap silme kapalı. Üretimde bayraklar varsayılan olarak kapalı ve eski lig kimliği değişmedi. Üretim çoklu-lig push açıldığında mevcut PWA kurulum menüsü korunur.
+- Üretim geçişi yedek doğrulaması ve gerçek tarayıcı/cihaz testi sonrasına kaldı, PR taslak ve main birleştirilmemiştir.

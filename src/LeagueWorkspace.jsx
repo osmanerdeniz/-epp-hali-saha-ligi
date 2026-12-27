@@ -1,5 +1,5 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
-import {supabase,clearViewSnapshots} from './supabase';
+import {supabase,clearViewSnapshots,isolatedPreview} from './supabase';
 import {LeagueScopeProvider,LEGACY_LEAGUE_ID} from './LeagueScope';
 import {BrandProvider} from './Brand';
 import {chooseLeague,normalizeLeagueDirectory} from './leagueDirectory.mjs';
@@ -11,8 +11,8 @@ import {disableAllDevicePush,unsubscribeLocalPush} from './PushSettings';
 
 // Off by default, including existing production and preview deployments.
 export const MULTI_LEAGUE_ENABLED=import.meta.env.VITE_MULTI_LEAGUE_ENABLED==='true';
-export const MULTI_LEAGUE_PUSH_ENABLED=MULTI_LEAGUE_ENABLED&&import.meta.env.VITE_MULTI_LEAGUE_PUSH_ENABLED==='true';
-const MULTI_LEAGUE_ACCOUNT_ENABLED=MULTI_LEAGUE_ENABLED&&import.meta.env.VITE_MULTI_LEAGUE_ACCOUNT_ENABLED==='true';
+export const MULTI_LEAGUE_PUSH_ENABLED=MULTI_LEAGUE_ENABLED&&!isolatedPreview.enabled&&import.meta.env.VITE_MULTI_LEAGUE_PUSH_ENABLED==='true';
+const MULTI_LEAGUE_ACCOUNT_ENABLED=MULTI_LEAGUE_ENABLED&&!isolatedPreview.enabled&&import.meta.env.VITE_MULTI_LEAGUE_ACCOUNT_ENABLED==='true';
 const preferenceKey=uid=>'epp:last-league:'+uid;
 const readPreference=uid=>{try{return localStorage.getItem(preferenceKey(uid));}catch{return null}};
 const savePreference=(uid,id)=>{try{if(id)localStorage.setItem(preferenceKey(uid),id);else localStorage.removeItem(preferenceKey(uid));}catch{}};
@@ -29,6 +29,10 @@ function Scope({id,sessionKey,children}){
 }
 function AccessScreen({children}){return <div className="shell stadium-home"><main><section className="panel epp-league-access">{children}</section></main></div>}
 export default function LeagueWorkspace(){
+ if(isolatedPreview.enabled){
+  if(!isolatedPreview.valid||!supabase||!MULTI_LEAGUE_ENABLED)return <AccessScreen><p role="alert">Test ortamı ayarları doğrulanamadı. Canlı sisteme bağlantı kurulmadı.</p></AccessScreen>;
+  return <><aside role="status" className="epp-preview-notice">TEST ORTAMI · Gerçek EPP bilgilerinle giriş yapma.</aside><MultiLeagueWorkspace/></>;
+ }
  if(!MULTI_LEAGUE_ENABLED)return <Scope id={LEGACY_LEAGUE_ID} sessionKey="legacy"><App/></Scope>;
  return <MultiLeagueWorkspace/>;
 }
@@ -99,7 +103,7 @@ function MultiLeagueWorkspace(){
  };
 
  if(!auth.ready)return <AccessScreen><p role="status">Oturum kontrol ediliyor…</p></AccessScreen>;
- if(!uid)return <Scope id={LEGACY_LEAGUE_ID} sessionKey="guest"><App workspace={{testing:true}}/></Scope>;
+ if(!uid)return <Scope id={LEGACY_LEAGUE_ID} sessionKey="guest"><App workspace={{testing:true,pushEnabled:MULTI_LEAGUE_PUSH_ENABLED}}/></Scope>;
  if(directory?.uid!==uid)return <AccessScreen>{error?<><p role="alert">{error}</p><button onClick={()=>void refresh()}>Tekrar dene</button><button onClick={()=>void signOut().catch(()=>{})}>Çıkış yap</button></>:<p role="status">Ligler yükleniyor…</p>}</AccessScreen>;
  const workspace={testing:true,pushEnabled:MULTI_LEAGUE_PUSH_ENABLED,accountEnabled:MULTI_LEAGUE_ACCOUNT_ENABLED,onLeave:()=>refresh(null,true),onDeleted,rows:directory.rows,selected:directory.selected,founder:directory.founder,canCreate:directory.canCreate,pending,onSelect:switchLeague,onCreate:createLeague,onJoin:id=>refresh(id,true)};
  if(!directory.selected)return <Scope id={LEGACY_LEAGUE_ID} sessionKey={uid}><AccessScreen><h2>Henüz bir lig üyeliğin yok</h2><LeagueControls workspace={workspace}/><AuthPanel session={auth.session} showAdminTools={false} multiLeague onSignOut={signOut} onProfileChanged={id=>refresh(id,true)}/>{MULTI_LEAGUE_ACCOUNT_ENABLED&&<AccountActions session={auth.session} account={{}} multiLeague platformFounder={directory.founder} onComplete={onDeleted}/>}</AccessScreen></Scope>;
