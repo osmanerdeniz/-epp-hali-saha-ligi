@@ -66,7 +66,7 @@ begin
 end
 $$;
 revoke all on function public.close_due_match_polls() from public,anon,authenticated,service_role;
-do $
+do $$
 declare original text; safer text;
 begin
  original:=pg_get_functiondef('epp_push_internal.scan()'::regprocedure);
@@ -80,6 +80,6 @@ begin
  if safer=original then raise exception 'Unexpected scanner version: inspect before applying';end if;
  execute safer;
 end
-$;
+$$;
 commit;
 
