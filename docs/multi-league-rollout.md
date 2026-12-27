@@ -1,6 +1,6 @@
 # Çoklu lig geçişi — 1–4. aşama / güvenli temel
 
-**Durum:** Hazırlık dalı, canlıda etkin değil. Tek bir EPP liginden ikinci bir lig oluşturmadan önce bütün izolasyon kontrolleri tamamlanmalı.
+**Güncel durum (28 Aralık 2026):** Üretimde v2.80 ve kapalı çoklu-lig veritabanı altyapısı yayında; yeni lig oluşturma henüz etkin değil. Aşağıdaki önceki aşama notları kronolojik geçmişi gösterir; güncel durum dosyanın son bölümündedir.
 
 ## Kabul edilen yetki modeli
 - Yalnızca mevcut doğrulanmış kurucu hesabı yeni lig kurabilir. Lig ana yöneticiliği veya marka sahipliği sonradan devredilse bile bu platform yetkisi devredilmez.
@@ -89,3 +89,14 @@ Tüm kalan kontroller geçmeden bu dalı birleştirmeyin, üretimde SQL dosyası
 - Mevcut Vercel projesinin hazır v2.79 (main 4bf7ba1) sürümü geri dönüş adayıdır; uygulama geri dönüşü veritabanı geri dönüşü değildir.
 - Yeni Vercel projesi açmadan yalnız `feature/multi-league-foundation` Preview ortamına sentetik test Supabase URL ve publishable key, `VITE_EPP_STAGING=true`, `VITE_MULTI_LEAGUE_ENABLED=true`, push/account false tanımlandı. Canlı ve genel preview değişkenleri değiştirilmedi. Test işareti yanlış backend varsa istemciyi kapatır; doğru ise sentetik legacy ligiyle çalışır ve test bannerı gösterir. Testte PWA kurulumu, push ve hesap silme kapalı. Üretimde bayraklar varsayılan olarak kapalı ve eski lig kimliği değişmedi. Üretim çoklu-lig push açıldığında mevcut PWA kurulum menüsü korunur.
 - Üretim geçişi yedek doğrulaması ve gerçek tarayıcı/cihaz testi sonrasına kaldı, PR taslak ve main birleştirilmemiştir.
+
+
+## Canlı geçiş — 28 Aralık 2026
+
+- İlk üretim aşaması: v2.80, tek-lig uyumlu istemci yayınlandı; üretim çoklu lig/push/account özellik bayrakları kapalı kaldı.
+- İkinci üretim aşaması kullanıcı tarafından onaylandı. Android'de alınan 2.1 MB veritabanı arşivi okuma kontrolünden ve 12 fotoğraf içeren 703 KB ZIP bütünlük kontrolünden geçmişti; ayrı ortama gerçek geri yükleme yapılmadı.
+- Yedi SQL dosyası tek atomik migration içinde uygulandı: `20261227233702_multi_league_production_foundation_gated`. İlk denemede scheduling dosyasındaki dollar-quote yazımı nedeniyle PostgreSQL işlemi reddetti; sıfır şema değişikliği doğrulandı. Düzeltme, test ortamında scanner tanımını birebir yeniden oluşturup rollback ile kontrol edildikten sonra geçiş başarıyla tamamlandı.
+- İşlem öncesi ve sonrası mevcut public ve EPP iç tabloları, Auth kullanıcıları, Storage nesne metadata'sı ve cron tanımlarının satır sayısı/içerik özetleri işlem içinde doğrulandı. 1 lig, 45 oyuncu, 3 maç, 225 ilk yetenek ve 63 maç oyu, 29 Auth hesabı, 12 fotoğraf, 6 aktif push aboneliği ve 5 aktif cron korundu. 39 lig ilişki/kimlik koruma trigger'ı etkin. Live founder gate=false; kurucu ve normal üye için kapalı oluşturma RPC'si reddedildi, lig listesi ve normal üyenin ham oy erişim sınırı doğrulandı.
+- **Geçici uyumluluk:** üretimde `epp_push_subscriptions_endpoint_key UNIQUE(endpoint)` tekrar eklendi; ayrı test projesinde eski endpoint ve yeni (user_id, league_id, endpoint) upsert hedeflerinin ikisi de başarılı oldu (rollback). Bu kısıt birden fazla gerçek lig oluşturulmadan önce kaldırılmalı; lig oluşturma kapalı kaldığı sürece iki sürüm aynı mevcut cihazları kullanabilir. Yeni cihaz sahipliği tablosu ve lig bazlı unique kısıtı etkin.
+- Edge işlevleri üretimde güncellendi: epp-account-actions v3, epp-push-dispatch v5. Önceki verify_jwt ayarları korundu; yeni kod kendi doğrulanmış token/dispatch-token kontrolünü yapar. Yetkisiz hesap çağrısı 401, yanlış origin 403, eksik/yanlış push token 401; gerçek üyeye test bildirimi gönderilmedi. Gerçek telefon bildirimi ve canlı üye oturumuyla tarayıcı testi halen yapılmadı.
+- Bir sonraki kontrollü aşama: üretim istemci özellik bayrakları ve yeni lig oluşturma sunucu kapısı ancak son doğrulamadan sonra açılmalı. Oluşturma kapısı açılmadan geçici eski endpoint kısıtı kaldırılmalı. Eski istemci yeniden yükleme riski göz önünde bulundurulmalı; mevcut tüm verileri ve cron taşıma yapılandırmasını koru. Gerçek yeni lig oluşturulana kadar üretimde yalnız EPP ligi vardır.
