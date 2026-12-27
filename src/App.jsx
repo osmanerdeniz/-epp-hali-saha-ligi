@@ -53,7 +53,7 @@ const loadRatings = () => import('./Ratings');
 const Ratings = lazy(loadRatings);
 
 
-const APP_VERSION = '2.80';
+const APP_VERSION = '2.81';
 
 // Warm code only, never mount hidden pages or start their data subscriptions.
 const pageLoaders = {
