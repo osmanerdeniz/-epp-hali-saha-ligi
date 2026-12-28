@@ -4,7 +4,7 @@ import {notificationCategories} from './Notifications';
 
 const shortLabels={
  poll_open:'Katılım anketi',poll_reminder:'Katılım hatırlatma',roster_full:'Kadro tamamlandı',
- teams:'Takımlar',match_reminder:'Maç hatırlatma',schedule_change:'Saha / saat',result:'Maç sonucu',
+ teams:'Takımlar',match_reminder:'Maç hatırlatma',payment_reminder:'Maç ücreti',schedule_change:'Saha / saat',result:'Maç sonucu',
  rating:'Performans',mvp:'Maçın oyuncusu',cancelled:'İptal',announcement:'Duyuru'
 };
 const columns=notificationCategories.map(([kind,label])=>({kind,label,short:shortLabels[kind]||label}));
