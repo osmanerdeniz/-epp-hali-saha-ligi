@@ -7,6 +7,7 @@ import MatchFee from './MatchFee';
 import MatchFormation from './MatchFormation';
 import { CompletedMatchFeature } from './MatchDayFeature';
 import { validateTeamGoalTotals } from './matchScoreValidation.mjs';
+import { balanceTeams, buildBalanceProfiles, teamBalanceSummary } from './teamBalance.mjs';
 
 
 const halfHourTimes = Array.from({ length: 48 }, (_, index) =>
@@ -660,20 +661,54 @@ export default function Matches({
     return {pollId:poll.id,candidates};
   }
 
-  async function openTeamEditor(match) {
+  async function fetchBalanceProfiles(match, candidates, members) {
+    const [skills,categories,preferences,progress] = (await Promise.all([
+      supabase.rpc('get_initial_rating_groups',{p_league_id:LEAGUE_ID}),
+      supabase.rpc('get_card_category_averages_v2',{p_league_id:LEAGUE_ID}),
+      supabase.from('player_preferred_positions').select('player_id,position,players!inner(league_id)').eq('players.league_id',LEAGUE_ID),
+      match.season_id ? supabase.rpc('get_season_skill_progress',{p_league_id:LEAGUE_ID,p_season_id:match.season_id}) : Promise.resolve({data:[]})
+    ])).map(checkResult);
+    const ids = new Set(members.map(m=>m.player_id));
+    const relevant = new Map(players.filter(p=>ids.has(p.id)).map(p=>[p.id,p]));
+    candidates.forEach(p=>relevant.set(p.id,p));
+    return buildBalanceProfiles([...relevant.values()],{skills,categories,preferences,progress});
+  }
+
+  function generateBalancedDraft(editor) {
+    const history = [...(editor.balanceHistory || [])];
+    if (history.length && history[history.length-1]!==editor.draft) history.push(editor.draft);
+    const draft = balanceTeams(editor.candidates,editor.original,editor.balanceProfiles,history);
+    const previous = history[history.length-1];
+    const samePartition = previous && (Object.keys(draft).every(id=>previous[id]===draft[id]) ||
+      Object.keys(draft).every(id=>previous[id] && previous[id]!==draft[id]));
+    return {...editor,draft,balanceHistory:[...history,draft].slice(-12),
+      balanceNotice:samePartition?'Aynı sayı ve kaleci dengesinde yeni bir kadro bulunamadı.':'Dengeli kadro hazır. İstersen yeniden oluştur veya elle değiştir.',
+      autoCandidateKey:JSON.stringify(editor.candidates.map(p=>p.id).sort())};
+  }
+
+  async function openTeamEditor(match, autoBalance = false) {
     if (!canEditTeams || !session || loading || match.status !== 'planned') return;
+    if (autoBalance && teamEditor?.matchId===match.id && teamEditor.balanceProfiles) {
+      try {setTeamEditor(generateBalancedDraft(teamEditor));}
+      catch(error){setMessage(error.message);}
+      return;
+    }
     setLoading(true);setMessage('');
     try {
       const [details,source,freshMatch] = await Promise.all([
         fetchDetails(match.id),fetchPollCandidates(match.id),
-        supabase.from('matches').select('id,status').eq('league_id',LEAGUE_ID).eq('id',match.id).single().then(checkResult)
+        supabase.from('matches').select('id,status,season_id').eq('league_id',LEAGUE_ID).eq('id',match.id).single().then(checkResult)
       ]);
       if (freshMatch.status !== 'planned') throw new Error('Yalnızca planlanmış maçların takımları düzenlenebilir.');
       if (details.ratings.length || details.goals.length || details.assists.length || details.members.some(m => m.own_goal_count > 0)) throw new Error('Bu maçın istatistikleri mevcut. Maç Yönetimi bölümünü kullanın.');
       setMatchDetails(details);
-      setTeamEditor({matchId:match.id,pollId:source.pollId,candidates:source.candidates,
+      const editor={matchId:match.id,pollId:source.pollId,candidates:source.candidates,
         original:details.members,signature:memberSignature(details),
-        draft:Object.fromEntries(details.members.map(m=>[m.player_id,m.team]))});
+        draft:Object.fromEntries(details.members.map(m=>[m.player_id,m.team]))};
+      if (autoBalance) {
+        editor.balanceProfiles=await fetchBalanceProfiles(freshMatch,source.candidates,details.members);
+        setTeamEditor(generateBalancedDraft(editor));
+      } else setTeamEditor(editor);
     } catch(error) {setMessage(error.message);}
     finally {setLoading(false);}
   }
@@ -714,6 +749,8 @@ export default function Matches({
         throw new Error('Maç durumu veya istatistikleri değişti. Kadro düzenlenemedi.');
       if (source.pollId!==draft.pollId || memberSignature(details)!==draft.signature)
         throw new Error('Maç kadrosu veya bağlı anket değişti. Takım seçimini yeniden açın.');
+      if (draft.autoCandidateKey && JSON.stringify(source.candidates.map(p=>p.id).sort())!==draft.autoCandidateKey)
+        throw new Error('Geliyorum listesi değişti. Anket listesini yenileyip yeniden dengeli takım oluşturun.');
       const accepted=new Set(source.candidates.map(p=>p.id));
       if(changes.some(([id,team])=>!accepted.has(id) || !['A','B'].includes(team)))
         throw new Error('Seçilen oyunculardan biri artık Geliyorum listesinde değil. Anketi yeniden yükleyin.');
@@ -750,6 +787,8 @@ export default function Matches({
       : 'Oyuncu';
   }
 
+  const balanceSummary = teamEditor?.balanceProfiles ? teamBalanceSummary(teamEditor.draft,teamEditor.balanceProfiles) : null;
+  const roleLabels = {KL:'KLC',DF:'DFS',OS:'ORT',FV:'HÜC'};
   const teamACount = Object.values(roster).filter(
     item => item.team === 'A'
   ).length;
@@ -871,10 +910,17 @@ export default function Matches({
                   <button type="button" className="primary" disabled={loading} onClick={()=>openTeamEditor(match)}>
                     {teamEditor?.matchId===match.id?'Anket listesini yenile':'Anketten oyuncu seç'}
                   </button>
+                  <button type="button" className="primary" disabled={loading} onClick={()=>openTeamEditor(match,true)}>
+                    {teamEditor?.matchId===match.id && teamEditor.balanceProfiles ? 'Yeniden dengeli takım oluştur' : 'Dengeli takım oluştur'}
+                  </button>
                   {teamEditor?.matchId===match.id && <button type="button" disabled={loading} onClick={()=>setTeamEditor(null)}>Vazgeç</button>}
                 </div>
               )}
-              {teamEditor?.matchId===match.id && <p className="muted">{teamEditor.candidates.length} aktif oyuncu Geliyorum listesinde. Takımı seç; değişiklikler kaydedilene kadar taslak olarak kalır.</p>}
+              {teamEditor?.matchId===match.id && <p className="muted">{teamEditor.candidates.length} aktif oyuncu Geliyorum listesinde. Değişiklikler kaydedilene kadar taslak olarak kalır.</p>}
+              {teamEditor?.matchId===match.id && teamEditor.balanceProfiles && <>
+                <p className="notice" role="status">{teamEditor.balanceNotice}</p>
+                {Object.values(balanceSummary).some(t=>t.estimated>0) && <p className="muted">Puanı olmayan oyuncular için varsa mevcut puanların ortalaması kullanılır. Hiç puan yoksa yalnızca sayı ve mevki dengelenir; profil puanları değişmez.</p>}
+              </>}
               <div className="grid">
                 {['A', 'B'].map(team => (
                   <section className="panel" key={team}>
@@ -886,12 +932,18 @@ export default function Matches({
 
                     {teamEditor?.matchId===match.id ? <>
                       <p className="muted">{Object.values(teamEditor.draft).filter(t=>t===team).length} oyuncu</p>
+                      {balanceSummary && <p className="muted">
+                        <strong>Ortalama güç: {balanceSummary[team].average==null?'—':(balanceSummary[team].average*10).toLocaleString('tr-TR',{maximumFractionDigits:2})}{balanceSummary[team].average!=null && balanceSummary[team].estimated>0?' (tahmini)':''}</strong>
+                        {' · '}{Object.entries(roleLabels).map(([role,label])=>label+' '+balanceSummary[team].roles[role]).join(' · ')}
+                        {balanceSummary[team].unknownRole>0?' · Mevki belirsiz '+balanceSummary[team].unknownRole:''}
+                      </p>}
                       {Object.entries(teamEditor.draft).filter(([,t])=>t===team).map(([id])=>{
                         const old=teamEditor.original.find(m=>m.player_id===id);
                         const changed=old?.team!==team;
                         const p=teamEditor.candidates.find(p=>p.id===id);
                         return <div key={id} className="tile">
                           <strong>{p?p.first_name+' '+p.last_name:playerName(id)}</strong>
+                          {teamEditor.balanceProfiles && <small className="muted"> · {roleLabels[teamEditor.balanceProfiles[id]?.role] || 'Mevki belirsiz'}</small>}
                           {!p && <p className="muted">Mevcut kadro · Anket listesinde değil</p>}
                           {changed && <button type="button" disabled={loading} onClick={()=>undoTeamChoice(id)}>Seçimi geri al</button>}
                         </div>;
