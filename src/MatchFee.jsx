@@ -38,7 +38,7 @@ export default function MatchFee({matchId,session,isAdmin=false,compact=false,ma
  {d.can_edit_costs?<button type="button" className="primary" disabled={!validCosts||busy||!dirtyCosts} onClick={saveCosts}>Bu maçın gider ayarlarını kaydet</button>:<p className="muted">Ödeme alınmış, başlamış veya iptal edilmiş maçın gider ayarları değiştirilemez.</p>}
  </section>}
  <div className="fee-lines">
- <div><span>Ücret ödeyen oyuncular</span><b>{n} kişi</b></div>
+ <div><span>{compact?'Ücret ödeyecek oyuncular':'Ücret ödeyen oyuncular'}</span><b>{n} kişi</b></div>
  {waterN>n&&<div><span>Kiralık kaleci (ücretsiz)</span><b>{waterN-n} kişi</b></div>}
  <div><span>Toplam katılımcı</span><b>{waterN} kişi</b></div>
  {(!compact?rows:rows.slice(-1)).map(([label,value])=><div key={label}><span>{label}</span><b>{money(value)}</b></div>)}
