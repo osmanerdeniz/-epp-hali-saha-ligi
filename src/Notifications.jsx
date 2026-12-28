@@ -9,6 +9,7 @@ const categories=[
  ['roster_full','Kadro tamamlandı','Kontenjan dolduğunda, maç için hayır demediysen','✅'],
  ['teams','Takımlar açıklandı','Saha dizilişleri kaydedildiğinde, katılacaksan','👕'],
  ['match_reminder','Maç hatırlatması','Maçtan 2 saat önce, katılacaksan','⚽'],
+ ['payment_reminder','Maç ücreti hatırlatması','Maç günü 12:45’te, ücretini henüz ödemediysen','💳'],
  ['schedule_change','Saha / saat değişikliği','Maç tarihi, saati veya saha değiştiğinde, katılacaksan','🗓️'],
  ['result','Maç sonucu','Skor açıklandığında','📊'],
  ['rating','Performans değerlendirmesi','Oynadığın maç puanlamaya açıldığında veya eksik değerlendirmen hatırlatıldığında','⭐'],
@@ -86,7 +87,10 @@ export function NotificationPreferences({session,leagueId}){
   const id=++request;setReady(false);
   supabase.from('epp_notification_preferences').select('kind,enabled').eq('user_id',uid).eq('league_id',leagueId).then(r=>{
    if(!alive||id!==request)return;if(r.error){setMessage('Tercihler alınamadı. '+userMessage(r.error));return;}
-   setPrefs({...defaultPrefs(),...Object.fromEntries((r.data||[]).map(v=>[v.kind,v.enabled]))});setReady(true);
+   const saved=Object.fromEntries((r.data||[]).map(v=>[v.kind,v.enabled]));
+   const defaults=defaultPrefs();
+   if(!Object.hasOwn(saved,'payment_reminder')&&notificationKinds.filter(k=>k!=='payment_reminder').every(k=>saved[k]===false))defaults.payment_reminder=false;
+   setPrefs({...defaults,...saved});setReady(true);
   }).catch(e=>{if(alive&&id===request)setMessage(userMessage(e));});
  }
  const refresh=e=>{if(e.detail?.userId===uid&&e.detail?.leagueId===leagueId)load();};
