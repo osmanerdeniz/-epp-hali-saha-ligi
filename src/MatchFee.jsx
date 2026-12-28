@@ -39,6 +39,7 @@ export default function MatchFee({matchId,session,isAdmin=false,compact=false,ma
  </section>}
  <div className="fee-lines">
  <div><span>{compact?'Ücret ödeyecek oyuncular':'Ücret ödeyen oyuncular'}</span><b>{n} kişi</b></div>
+ {compact&&d.paid_count!=null&&<div><span>Ödeme yapan oyuncular</span><b>{d.paid_count} kişi</b></div>}
  {waterN>n&&<div><span>Kiralık kaleci (ücretsiz)</span><b>{waterN-n} kişi</b></div>}
  <div><span>Toplam katılımcı</span><b>{waterN} kişi</b></div>
  {(!compact?rows:rows.slice(-1)).map(([label,value])=><div key={label}><span>{label}</span><b>{money(value)}</b></div>)}
