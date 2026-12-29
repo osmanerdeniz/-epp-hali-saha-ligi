@@ -731,7 +731,7 @@ export default function WeeklyPolls({
           <ol>
             {items.map(item => (
               <li key={item.id}>
-                {playerName(item.player_id)}
+                {playerName(item.player_id)}{players.some(p=>p.id===item.player_id&&p.is_guest&&p.rented_keeper_slot==null) ? ' (Kayıtsız misafir)' : ''}
                 {canManageResponses && <button type="button" className="danger" style={{marginLeft:'8px',padding:'4px 8px',fontSize:'12px'}}
                   disabled={loading} onClick={() => manageResponse(item.player_id,'remove')}
                   aria-label={playerName(item.player_id) + ' anket cevabını kaldır'}>Çıkar</button>}
@@ -803,7 +803,7 @@ export default function WeeklyPolls({
                  </section>
                )}
 
-               {isAdmin && <PollGuestInvites key={poll.id} poll={poll} players={players} remaining={remaining} canInvite={canManageResponses&&isOpen&&remaining>0} loading={loading} onInvited={async()=>{await refresh();await refreshDetails(poll.id);}}/>}
+               {isAdmin && <PollGuestInvites key={poll.id} poll={poll} players={players} remaining={remaining} canInvite={canManageResponses&&isOpen&&remaining>0} canAddManual={canManageResponses&&remaining>0} loading={loading} onInvited={async()=>{await refresh();await refreshDetails(poll.id);}}/>}
 
                {canManageKeepers && (
                  <section className="panel">
