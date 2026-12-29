@@ -172,6 +172,58 @@ const emptyAccount = {
   player: null
 };
 
+// Read the exact accepted count for this poll, including confirmed guests and keepers.
+function HomePollCounts({pollId, playerLimit, status}) {
+  const [accepted, setAccepted] = useState(null);
+
+  useEffect(() => {
+    let live = true;
+    let reading = false;
+    async function refresh() {
+      if (!live || reading || document.hidden) return;
+      reading = true;
+      try {
+        const {count, error} = await supabase
+          .from('weekly_poll_responses')
+          .select('id', {count: 'exact', head: true})
+          .eq('poll_id', pollId)
+          .eq('response', 'accepted');
+        if (!live) return;
+        setAccepted(error || !Number.isInteger(count) ? null : count);
+      } catch {
+        if (live) setAccepted(null);
+      } finally {
+        reading = false;
+      }
+    }
+
+    void refresh();
+    const timer = setInterval(refresh, 10000);
+    const channel = supabase.channel('epp-home-count-' + pollId)
+      .on('postgres_changes', {event: '*', schema: 'public', table: 'weekly_poll_responses', filter: 'poll_id=eq.' + pollId}, refresh)
+      .subscribe();
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      live = false;
+      clearInterval(timer);
+      void supabase.removeChannel(channel);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [pollId]);
+
+  const limit = Number(playerLimit);
+  const remaining = accepted !== null && playerLimit != null && Number.isInteger(limit) && limit > 0
+    ? Math.max(0, limit - accepted)
+    : null;
+
+  return <>
+    <span>Kontenjan: <strong>{playerLimit ?? '—'}</strong></span>
+    <span>Katılan: <strong>{accepted ?? '—'}</strong></span>
+    <span>Kalan: <strong>{remaining ?? '—'}</strong></span>
+    {remaining === 0 && status !== 'cancelled' && <span style={{color:'#b9f6bd',fontWeight:700}}>✓ Kontenjan doldu</span>}
+  </>;
+}
+
 export default function App({workspace=null}={}) {
   const multiLeague=workspace?.testing===true;
   const LEAGUE_ID = useLeagueId();
@@ -1021,7 +1073,7 @@ export default function App({workspace=null}={}) {
             <HomeIcon name="clipboard" className="home-card-icon"/>
             <div className="home-card-content"><h2>Haftalık Katılım Anketi</h2>
               {latestPoll ? <>
-                <div className="home-inline-details"><span>Hafta: {formatDate(latestPoll.week_start)}</span><span>Anket durumu: {statusLabels[latestPoll.status] || latestPoll.status}</span><span>Oyuncu kontenjanı: <strong>{latestPoll.player_limit}</strong></span></div>
+                <div className="home-inline-details"><span>Hafta: {formatDate(latestPoll.week_start)}</span><span>Anket durumu: {statusLabels[latestPoll.status] || latestPoll.status}</span><HomePollCounts key={session.user.id+':'+LEAGUE_ID+':'+latestPoll.id} pollId={latestPoll.id} playerLimit={latestPoll.player_limit} status={latestPoll.status}/></div>
                 <button type="button" className={currentPollOpen ? 'primary' : ''} onClick={()=>navigate('Katılım')}><HomeIcon name="check"/>{currentPollOpen ? 'Katılım cevabını bildir' : 'Katılım anketlerini gör'}</button>
               </> : <><p className="muted">Henüz haftalık katılım anketi oluşturulmadı.</p><button type="button" onClick={()=>navigate('Katılım')}>Katılım ekranı</button></>}
             </div>
