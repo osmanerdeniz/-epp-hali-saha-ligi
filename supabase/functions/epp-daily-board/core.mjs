@@ -1,0 +1,87 @@
+export const NEWS_URL='https://www.trthaber.com/spor_articles.rss';
+export const TFF_URL='https://www.tff.org/?pageID=198';
+export const MAJOR_LEAGUES=[203,39,140,135,78,61];
+export const UEFA_CUPS=new Set([2,3,848]);
+export const TURKEY_CUP=206;
+export const LIVE=new Set(['1H','HT','2H','ET','BT','P','LIVE']);
+export const UPCOMING=new Set(['NS','TBD']);
+const entities={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' ',ccedil:'ç',Ccedil:'Ç',ouml:'ö',Ouml:'Ö',uuml:'ü',Uuml:'Ü'};
+export function plain(value=''){
+  return String(value).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/<[^>]*>/g,' ').replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi,(_,s)=>{
+    if(s[0]==='#'){const n=s[1].toLowerCase()==='x'?parseInt(s.slice(2),16):parseInt(s.slice(1),10);return n>0&&n<=0x10ffff?String.fromCodePoint(n):' ';}
+    return entities[s]||' ';
+  }).replace(/\s+/g,' ').trim();
+}
+const tag=(xml,name)=>xml.match(new RegExp('<'+name+'(?:\\s[^>]*)?>([\\s\\S]*?)<\\/'+name+'>','i'))?.[1]||'';
+export function parseNews(xml){
+  const items=[],seen=new Set();
+  for(const m of xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)){
+    const title=plain(tag(m[1],'title')),url=plain(tag(m[1],'link')||tag(m[1],'guid'));
+    let u;try{u=new URL(url);}catch{continue;}
+    const key=title.toLocaleLowerCase('tr-TR').replace(/[^\p{L}\p{N} ]/gu,'').trim();
+    if(!title||seen.has(key)||u.protocol!=='https:'||u.hostname!=='www.trthaber.com'||!u.pathname.startsWith('/haber/spor/'))continue;
+    const date=Date.parse(plain(tag(m[1],'pubDate')));
+    items.push({title:title.slice(0,240),url:u.href,published_at:Number.isFinite(date)?new Date(date).toISOString():null});
+    seen.add(key);
+    if(items.length>=5)break;
+  }
+  if(!items.length)throw Error('Empty RSS');
+  return items;
+}
+export function decodeTff(bytes,contentType=''){
+  const charset=contentType.match(/charset\s*=\s*["']?([\w-]+)/i)?.[1];
+  const utf=new TextDecoder().decode(bytes);
+  if(charset&&/1254|8859-9/i.test(charset))return new TextDecoder('windows-1254').decode(bytes);
+  return utf.includes('\uFFFD')?new TextDecoder('windows-1254').decode(bytes):utf;
+}
+export function parseStandings(html){
+  const items=[];
+  for(const m of html.matchAll(/<a\b[^>]*id=["'][^"']*grvACetvel_ctl\d+_lnkTakim["'][^>]*>([\s\S]*?)<\/a>([\s\S]*?)<\/tr>/gi)){
+    const name=plain(m[1]).match(/^(\d+)\s*\.\s*(.+)$/);
+    if(!name)continue;
+    const vals=[...m[2].matchAll(/<span\b[^>]*>([\s\S]*?)<\/span>/gi)].map(a=>plain(a[1]));
+    if(vals.length!==8||vals.some(v=>!/^[-+]?\d+$/.test(v)))continue;
+    const rank=Number(name[1]),n=vals.map(Number);
+    items.push({rank,team:name[2],played:n[0],wins:n[1],draws:n[2],losses:n[3],gf:n[4],ga:n[5],gd:n[6],points:n[7]});
+  }
+  if(items.length<16||items.length>22||items.some((t,i)=>t.rank!==i+1||t.played!==t.wins+t.draws+t.losses||t.gf-t.ga!==t.gd))throw Error('Unrecognized TFF table');
+  return items;
+}
+export function istanbulDay(now){return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}
+export function seasonFor(day){const [year,month]=day.split('-').map(Number);return month>=7?year:year-1;}
+export const isNationalTurkey=(name)=>/^(turkey|türkiye|turkiye)$/i.test(String(name||'').trim());
+export function selectMatches(raw,topByLeague,allTurkey,day){
+  const allTop=new Set(Object.values(topByLeague).flat());
+  const turkeySet=new Set(allTurkey);
+  const items=[];
+  for(const x of raw){
+    const f=x.fixture,l=x.league,h=x.teams?.home,a=x.teams?.away;
+    if(!f?.id||!l?.id||!h?.id||!a?.id||!f?.date||!h.name||!a.name)continue;
+    const pair=[h.id,a.id],top=new Set(topByLeague[l.id]||[]);
+    const national=[h.name,a.name].some(isNationalTurkey);
+    const allowed=MAJOR_LEAGUES.includes(l.id)?pair.some(id=>top.has(id)):
+      UEFA_CUPS.has(l.id)?pair.some(id=>allTop.has(id)||turkeySet.has(id)):
+      l.id===TURKEY_CUP?pair.some(id=>(topByLeague[203]||[]).includes(id)):national;
+    if(!allowed)continue;
+    items.push({id:f.id,league:String(l.name).slice(0,120),home:String(h.name).slice(0,120),away:String(a.name).slice(0,120),
+      kickoff:f.date,day,home_score:Number.isInteger(x.goals?.home)?x.goals.home:null,away_score:Number.isInteger(x.goals?.away)?x.goals.away:null,
+      status:String(f.status?.short||'NS'),minute:Number.isInteger(f.status?.elapsed)?f.status.elapsed:null,channel:null});
+  }
+  return items.sort((a,b)=>Date.parse(a.kickoff)-Date.parse(b.kickoff));
+}
+export function needsLivePoll(items,now){
+  return items.some(m=>{
+    const age=(now-Date.parse(m.kickoff))/60000;
+    return (LIVE.has(m.status)&&age>=-5&&age<=240)||(UPCOMING.has(m.status)&&age>=-2&&age<=170);
+  });
+}
+export function liveInterval(items,now,remaining){
+  if(remaining<=0)return Infinity;
+  if(remaining<=15)return 10;
+  const windows=items.filter(m=>LIVE.has(m.status)||UPCOMING.has(m.status)).map(m=>[Math.max(now,Date.parse(m.kickoff)-120000),Date.parse(m.kickoff)+130*60000])
+    .filter(([a,b])=>Number.isFinite(a)&&b>a).sort((a,b)=>a[0]-b[0]);
+  let minutes=0,last=null;
+  for(const [a,b] of windows){if(!last||a>last[1]){if(last)minutes+=(last[1]-last[0])/60000;last=[a,b];}else last[1]=Math.max(last[1],b);}
+  if(last)minutes+=(last[1]-last[0])/60000;
+  return Math.ceil(minutes/2)<=remaining?2:Math.ceil(minutes/5)<=remaining?5:10;
+}

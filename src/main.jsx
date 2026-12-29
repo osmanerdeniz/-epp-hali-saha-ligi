@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import LeagueWorkspace,{MULTI_LEAGUE_ENABLED,MULTI_LEAGUE_PUSH_ENABLED} from './LeagueWorkspace';
 import './style.css';
 import './leagueWorkspace.css';
+import './dailyBoard.css';
 import {isolatedPreview} from './supabase';
 
 ReactDOM.createRoot(document.getElementById('root')).render(

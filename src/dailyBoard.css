@@ -1,0 +1,52 @@
+/* The daily board shares the existing navigation hint/status band. */
+.stadium-home .nav button {min-height:30px;padding-block:5px;}
+.epp-daily-strip{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:1px 6px;background:rgba(3,35,28,.65);color:#f0ffea;min-width:0;}
+.epp-daily-buttons{display:flex;flex-wrap:nowrap;align-items:center;gap:3px;min-width:0;}
+.epp-daily-buttons button{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;gap:3px;min-width:0;min-height:32px;padding:3px 7px;border-radius:5px;font-size:11px;line-height:1.15;font-weight:650;background:#19493c;border:1px solid #468075;color:#fff;text-shadow:none;}
+.epp-daily-buttons button:hover,.epp-daily-buttons button:focus-visible{background:#25644f;border-color:#9ed8b7;}
+.epp-strip-info{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;min-width:0;margin-left:auto;white-space:nowrap;}
+.stadium-home .epp-daily-strip .mobile-nav-hint{margin:0;padding:0 2px;background:none;font-size:10px;line-height:1.2;}
+.stadium-home .epp-daily-strip .app-admin-status{position:static;inset:auto;margin:0;padding:0 2px!important;background:none;font-size:10px!important;line-height:1.2;}
+.epp-board-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#ff4141;visibility:hidden;}
+.epp-board-dot.is-live{visibility:visible;animation:epp-board-live 1.8s ease-in-out infinite;}
+@keyframes epp-board-live{0%,100%{opacity:1;}50%{opacity:.2;}}
+@media(prefers-reduced-motion:reduce){.epp-board-dot.is-live{animation:none;}}
+@media (max-width:720px),(max-width:950px) and (pointer:coarse){
+  .stadium-home .nav button{min-height:33px;padding-block:4px;}
+  .stadium-home .nav{padding-block:2px;}
+}
+@media(max-width:420px){
+  .epp-daily-strip{padding-inline:3px;gap:2px;}
+  .epp-daily-buttons{gap:2px;}
+  .epp-daily-buttons button{font-size:10px;padding-inline:4px;}
+  .epp-strip-info{white-space:normal;text-align:right;}
+  .stadium-home .epp-daily-strip .mobile-nav-hint,.stadium-home .epp-daily-strip .app-admin-status{font-size:9px!important;}
+}
+@media(max-width:345px){
+  .epp-daily-strip{padding-inline:2px;}
+  .epp-daily-buttons button{font-size:9px;padding-inline:3px;}
+}
+.epp-board-dialog{box-sizing:border-box;width:min(92vw,560px);max-width:92vw;max-height:82dvh;overflow:auto;border:1px solid #539b83;border-radius:14px;padding:0;background:#0b2825;color:#f3fffa;box-shadow:0 12px 48px #0009;}
+.epp-board-dialog::backdrop{background:#0009;}
+.epp-board-inner{padding:15px;display:flex;flex-direction:column;gap:12px;}
+.epp-board-header{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.epp-board-header h2{font-size:20px;margin:0;color:#fff;}
+.epp-board-header small,.epp-board-meta,.epp-board-match small{font-size:12px;color:#b2c8c2;margin:0;}
+.epp-board-header button{font-size:23px;line-height:1;padding:5px 10px;min-width:38px;min-height:38px;border:1px solid #538478;background:#1a4d3f;color:white;border-radius:7px;}
+.epp-board-news{list-style:none;margin:0;padding:0;display:grid;gap:0;}
+.epp-board-news li{padding:10px 0;border-bottom:1px solid #33534e;}
+.epp-board-news a,.epp-board-link{color:#baf4dd;text-decoration:underline;text-underline-offset:3px;}
+.epp-board-news small{display:block;font-size:11px;margin-top:4px;color:#b4c7c2;}
+.epp-board-tablewrap{overflow-x:auto;}
+.epp-board-table{width:100%;border-collapse:collapse;font-size:13px;color:#fff;}
+.epp-board-table td,.epp-board-table th{padding:7px 4px;text-align:right;border-bottom:1px solid #31504a;}
+.epp-board-table th:nth-child(2),.epp-board-table th[scope=row]{text-align:left;white-space:normal;}
+.epp-board-table thead th{color:#b4dace;}
+.epp-board-more{font-size:12px;background:#19493c;color:#fff;border:1px solid #468075;border-radius:6px;padding:6px;}
+.epp-board-matches{display:grid;gap:7px;}
+.epp-board-match{padding:9px;border:1px solid #355c52;border-radius:8px;background:#102f2d;display:grid;gap:6px;}
+.epp-board-matchmeta{display:flex;justify-content:space-between;gap:10px;color:#b3d1c8;font-size:11px;}
+.epp-board-score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;font-size:13px;}
+.epp-board-score span:last-child{text-align:right;}
+.epp-board-score strong{font-size:18px;font-variant-numeric:tabular-nums;color:#fff;}
+.epp-board-live-text{color:#ff7777;}

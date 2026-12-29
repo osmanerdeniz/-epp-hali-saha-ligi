@@ -1,3 +1,5 @@
+import DailyBoard from './DailyBoard';
+import {circularPage} from './dailyBoard.mjs';
 import {useLeagueId} from './LeagueScope';
 import {LeagueControls} from './LeagueControls';
 import React, {
@@ -53,7 +55,7 @@ const loadRatings = () => import('./Ratings');
 const Ratings = lazy(loadRatings);
 
 
-const APP_VERSION = '2.81';
+const APP_VERSION = '2.82';
 
 // Warm code only, never mount hidden pages or start their data subscriptions.
 const pageLoaders = {
@@ -1345,7 +1347,7 @@ export default function App({workspace=null}={}) {
       }
       const tabs=[...sections,...(showManagementTab?['Yönetim Paneli']:[]),'Giriş'];
       const index=tabs.indexOf(managementPage?'Yönetim Paneli':section);
-      const direction=dx<0?1:-1,target=tabs[index+direction];
+      const direction=dx<0?1:-1,target=circularPage(tabs,tabs[index],direction);
       if(index<0||!target||!viewport||!event.cancelable||document.querySelector('dialog[open]')){swipeStart.current=null;return;}
       start.direction=direction;start.target=target;start.width=viewport.clientWidth||window.innerWidth;
       start.dx=direction>0?Math.max(-start.width,Math.min(0,dx)):Math.min(start.width,Math.max(0,dx));
@@ -1502,7 +1504,10 @@ export default function App({workspace=null}={}) {
         </button>
       </nav>
       </div>
-      {hasStadiumTheme && <p className="mobile-nav-hint">Menüyü veya ekranı yana kaydır ›</p>}
+      <div className={section==='Ana Sayfa'?'epp-daily-strip':'epp-standard-strip'}>
+        {section==='Ana Sayfa'&&<DailyBoard/>}
+        <div className={section==='Ana Sayfa'?'epp-strip-info':''}>
+      {hasStadiumTheme && <p className="mobile-nav-hint">{section==='Ana Sayfa'?'Yana kaydır ›':'Menüyü veya ekranı yana kaydır ›'}</p>}
 
       {session && account.isAdmin && !accountLoading && (
         <div className="app-admin-status" style={{ textAlign: 'right', fontSize: '11px', opacity: 0.7, padding: '4px 2px' }}>
@@ -1513,6 +1518,8 @@ export default function App({workspace=null}={}) {
           {'  ·  '}Sürüm V{APP_VERSION}
         </div>
       )}
+        </div>
+      </div>
 
       <main>
         {session && accountUserId===session.user.id && !authLoading && !accountLoading && account.isMember && account.player?.is_active && !account.player.is_guest && <ActivityNotice key={session.user.id} userId={session.user.id} leagueId={LEAGUE_ID}/>}

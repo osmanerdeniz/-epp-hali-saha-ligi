@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseNews,parseStandings,selectMatches,needsLivePoll,liveInterval,istanbulDay,seasonFor} from '../supabase/functions/epp-daily-board/core.mjs';
+test('RSS uses only links and headlines, deduplicates',()=>{
+ const item='<item><title>Örnek &amp; Haber</title><link>https://www.trthaber.com/haber/spor/test.html</link><description>article not collected</description></item>';
+ const other='<item><title>Bad</title><link>https://example.com/haber/spor/test.html</link></item>';
+ const rows=parseNews('<rss>'+item+item+other+'</rss>');assert.equal(rows.length,1);assert.equal(rows[0].title,'Örnek & Haber');assert.equal('description' in rows[0],false);
+});
+test('TFF table validates rank and football arithmetic',()=>{
+ const rows=Array.from({length:18},(_,i)=>'<tr><td><a id="ctl00_MPane_grvACetvel_ctl'+(i+1)+'_lnkTakim">'+(i+1)+'. Örnek '+(i+1)+'</a></td>'+[12,7,3,2,20,12,8,24].map(n=>'<td><span>'+n+'</span></td>').join('')+'</tr>').join('');
+ const table=parseStandings(rows);assert.equal(table.length,18);assert.equal(table[0].gd,8);assert.throws(()=>parseStandings(rows.replace('>8<','>9<')));
+});
+test('select one of current top five or Turkish UEFA team, no invented channels',()=>{
+ const mk=(id,l,h,a)=>({fixture:{id,date:'2026-12-30T18:00:00+03:00',status:{short:'1H',elapsed:30}},league:{id:l,name:'Lig'},teams:{home:{id:h,name:'A'},away:{id:a,name:'B'}},goals:{home:1,away:0}});
+ const rows=selectMatches([mk(1,203,10,20),mk(2,203,12,13),mk(3,2,99,50)],{203:[10,11,14,15,16]},[50],'2026-12-30');
+ assert.deepEqual(rows.map(r=>r.id),[1,3]);assert.equal(rows[0].channel,null);
+});
+test('poll only during selected fixture windows and adapt to quota',()=>{
+ const now=Date.parse('2026-12-30T15:00:00Z');
+ const match={kickoff:new Date(now-10*60000).toISOString(),status:'1H'};
+ assert.equal(needsLivePoll([match],now),true);assert.equal(needsLivePoll([{...match,status:'FT'}],now),false);assert.equal(liveInterval([match],now,90),2);assert.equal(liveInterval([match],now,10),10);assert.equal(liveInterval([match],now,0),Infinity);
+ assert.equal(istanbulDay(new Date('2026-12-29T22:00:00Z')),'2026-12-30');assert.equal(seasonFor('2027-01-01'),2026);
+});
