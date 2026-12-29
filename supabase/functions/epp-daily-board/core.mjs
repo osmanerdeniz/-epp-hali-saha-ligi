@@ -50,18 +50,60 @@ export function parseStandings(html){
 export function istanbulDay(now){return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}
 export function seasonFor(day){const [year,month]=day.split('-').map(Number);return month>=7?year:year-1;}
 export const isNationalTurkey=(name)=>/^(turkey|türkiye|turkiye)$/i.test(String(name||'').trim());
-export function selectMatches(raw,topByLeague,allTurkey,day){
-  const allTop=new Set(Object.values(topByLeague).flat());
-  const turkeySet=new Set(allTurkey);
+// Match provider names across independently maintained standings and fixture feeds.
+const aliasGroups=[
+ ['amed sportif faaliyetler','amed sk','amedspor','amed'],
+ ['istanbul basaksehir','istanbul basaksehir fk','basaksehir','istanbul bb'],
+ ['caykur rizespor','rizespor'],['tumosan konyaspor','konyaspor'],
+ ['arca corum','corum','corum fk'],['corendon alanyaspor','alanyaspor'],
+ ['gaziantep futbol kulubu','gaziantep','gaziantep fk','gaziantep bb'],
+ ['erzurumspor','bb erzurumspor'],['ikasi eyupspor','eyupspor'],
+ ['bayern munchen','bayern munich','bayern'],['bayer 04 leverkusen','bayer leverkusen','leverkusen'],
+ ['borussia monchengladbach','borussia m gladbach','monchengladbach','mgladbach'],
+ ['borussia dortmund','dortmund'],['rasenballsport leipzig','rb leipzig','leipzig'],
+ ['internazionale milano','internazionale','inter milan','inter'],
+ ['ac milan','milan','milano'],['as roma','roma'],
+ ['hellas verona','verona'],['atalanta bergamasca calcio','atalanta'],
+ ['juventus turin','juventus'],['napoli','ssc napoli'],
+ ['manchester united','man united','man utd'],['manchester city','man city'],
+ ['newcastle united','newcastle'],['tottenham hotspur','tottenham','spurs'],
+ ['wolverhampton wanderers','wolves','wolverhampton'],['nottingham forest','nottm forest'],
+ ['brighton and hove albion','brighton hove albion','brighton'],['west ham united','west ham'],
+ ['paris saint germain','psg','paris sg'],['olympique de marseille','marseille'],
+ ['olympique lyonnais','lyon'],['as monaco','monaco'],['losc lille','lille'],
+ ['stade rennais','rennes'],['rc lens','lens'],['ogc nice','nice'],
+ ['atletico de madrid','atletico madrid'],['real sociedad de futbol','real sociedad'],
+ ['athletic club','athletic bilbao'],['real betis balompie','real betis','betis'],
+ ['villarreal','villareal'],['rc celta de vigo','celta vigo','celta'],
+ ['deportivo alaves','alaves'],['rcd espanyol','espanyol'],
+];
+function basicName(name){
+ return String(name||'').toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/ı/g,'i')
+ .replace(/a\s*\.\s*s\s*\.?\s*$/,'').replace(/[^a-z0-9]+/g,' ')
+ .trim().split(/\s+/).filter(t=>!['fc','cf','fk','sk','sc','ac','as','sv','vfb','vfl','ssc','rc','rcd','ogc','cd','sd','ud','afc','club','calcio'].includes(t)).join(' ');
+}
+const aliases=new Map(aliasGroups.flatMap(group=>group.map(n=>[basicName(n),basicName(group[0])])));
+export function teamKey(name){const n=basicName(name);return aliases.get(n)||n;}
+export function parseEuropeanStandings(data){
+ const table=data?.standings?.find(s=>s.type==='TOTAL')?.table;
+ if(!Array.isArray(table)||table.length<16||table.length>22)throw Error('Unexpected league table');
+ const top=table.slice().sort((a,b)=>a.position-b.position).slice(0,5);
+ if(top.some((r,i)=>r.position!==i+1||!r.team?.name))throw Error('Invalid league ranks');
+ return [...new Set(top.flatMap(r=>[r.team.name,r.team.shortName].map(teamKey)).filter(Boolean))];
+}
+const matchesTeam=(team,values)=>values?.some(x=>typeof x==='number'?x===team.id:x===teamKey(team.name))||false;
+export function selectMatches(raw,topByLeague,allTurkey,day,{unfilteredLeagues=[]}={}){
+  const allTop=Object.values(topByLeague).flat();
+  const unfiltered=new Set(unfilteredLeagues);
   const items=[];
   for(const x of raw){
     const f=x.fixture,l=x.league,h=x.teams?.home,a=x.teams?.away;
     if(!f?.id||!l?.id||!h?.id||!a?.id||!f?.date||!h.name||!a.name)continue;
-    const pair=[h.id,a.id],top=new Set(topByLeague[l.id]||[]);
+    const pair=[h,a],top=topByLeague[l.id]||[];
     const national=[h.name,a.name].some(isNationalTurkey);
-    const allowed=MAJOR_LEAGUES.includes(l.id)?pair.some(id=>top.has(id)):
-      UEFA_CUPS.has(l.id)?pair.some(id=>allTop.has(id)||turkeySet.has(id)):
-      l.id===TURKEY_CUP?pair.some(id=>(topByLeague[203]||[]).includes(id)):national;
+    const allowed=MAJOR_LEAGUES.includes(l.id)?unfiltered.has(l.id)||pair.some(team=>matchesTeam(team,top)):
+      UEFA_CUPS.has(l.id)?(unfilteredLeagues.length>0||pair.some(team=>matchesTeam(team,allTop)||matchesTeam(team,allTurkey))):
+      l.id===TURKEY_CUP?unfiltered.has(203)||pair.some(team=>matchesTeam(team,topByLeague[203])):national;
     if(!allowed)continue;
     items.push({id:f.id,league:String(l.name).slice(0,120),home:String(h.name).slice(0,120),away:String(a.name).slice(0,120),
       kickoff:f.date,day,home_score:Number.isInteger(x.goals?.home)?x.goals.home:null,away_score:Number.isInteger(x.goals?.away)?x.goals.away:null,

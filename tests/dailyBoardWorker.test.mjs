@@ -21,3 +21,18 @@ test('poll only during selected fixture windows and adapt to quota',()=>{
  assert.equal(needsLivePoll([match],now),true);assert.equal(needsLivePoll([{...match,status:'FT'}],now),false);assert.equal(liveInterval([match],now,90),2);assert.equal(liveInterval([match],now,10),10);assert.equal(liveInterval([match],now,0),Infinity);
  assert.equal(istanbulDay(new Date('2026-12-29T22:00:00Z')),'2026-12-30');assert.equal(seasonFor('2027-01-01'),2026);
 });
+test('Turkish sponsor names and European aliases match independent feeds',async()=>{
+ const {teamKey,parseEuropeanStandings}=await import('../supabase/functions/epp-daily-board/core.mjs');
+ assert.equal(teamKey('GALATASARAY A.Ş.'),teamKey('Galatasaray'));
+ assert.equal(teamKey('AMED SPORTİF FAALİYETLER'),teamKey('Amed SK'));
+ assert.equal(teamKey('İSTANBUL BAŞAKŞEHİR FK'),teamKey('Istanbul Basaksehir'));
+ assert.equal(teamKey('Bayern München'),teamKey('Bayern Munich'));
+ assert.equal(teamKey('FC Internazionale Milano'),teamKey('Inter'));
+ const standings={standings:[{type:'TOTAL',table:Array.from({length:20},(_,i)=>({position:i+1,team:{name:'Team '+i,shortName:'T '+i}}))}]};
+ assert.equal(parseEuropeanStandings(standings).length,10);
+ assert.throws(()=>parseEuropeanStandings({standings:[]}));
+ const mk=(id,l,h,a)=>({fixture:{id,date:'2026-12-30T18:00:00+03:00',status:{short:'NS'}},league:{id:l,name:'Lig'},teams:{home:{id:1000+id,name:h},away:{id:2000+id,name:a}},goals:{}});
+ const matches=[mk(1,203,'Galatasaray','Other'),mk(2,203,'Other','Other2'),mk(3,39,'Other','Other2'),mk(4,140,'Other','Other2'),mk(5,2,'Other','Other2'),mk(6,71,'Other','Other2')];
+ assert.deepEqual(selectMatches(matches,{203:[teamKey('GALATASARAY A.Ş.')],140:['real madrid']},[],'2026-12-30',{unfilteredLeagues:[39]}).map(m=>m.id),[1,3,5]);
+ assert.deepEqual(selectMatches(matches,{203:[teamKey('GALATASARAY A.Ş.')],39:['arsenal'],140:['real madrid']},[],'2026-12-30').map(m=>m.id),[1]);
+});

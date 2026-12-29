@@ -21,10 +21,10 @@ function Standings({row}){
 }
 function Matches({row}){
   const items=row?.payload?.items||[],fresh=isFreshMatch(row),configured=row?.payload?.configured===true;
-  return <><Updated row={row}/>{!configured?<p className="epp-board-meta">Canlı skor servisi henüz etkinleştirilmedi.</p>:!items.length?<p className="epp-board-meta">{row.status==='ready'?'Bugün seçili takımların maçı bulunmuyor.':'Maç verileri şu anda alınamadı.'}</p>:<div className="epp-board-matches">{items.map(m=>{
+  return <><Updated row={row}/>{configured&&row?.payload?.unfiltered_leagues?.length>0&&<p className="epp-board-meta">İlk 5 verisi olmayan liglerde ve Avrupa kupalarında tüm maçlar geçici olarak gösterilir.</p>}{configured&&row?.payload?.stale_rankings?.length>0&&<p className="epp-board-meta">Bazı liglerde son doğrulanan ilk 5 sıralaması kullanılıyor.</p>}{!configured?<p className="epp-board-meta">Canlı skor servisi henüz etkinleştirilmedi.</p>:!items.length?<p className="epp-board-meta">{row.status==='ready'?'Bugün seçili lig ve takımların maçı bulunmuyor.':'Maç verileri şu anda alınamadı.'}</p>:<div className="epp-board-matches">{items.map(m=>{
     let status=isLiveMatch(m)?(fresh?(m.status==='HT'?'Devre arası':m.minute!=null?m.minute+"′":'Canlı'):'Son kayıt'):finals.has(m.status)?'MS':m.status==='PST'?'Ertelendi':m.status==='CANC'?'İptal':formatBoardTime(m.kickoff);
     return <article key={m.id} className="epp-board-match"><div className="epp-board-matchmeta"><span>{m.league}</span><b className={fresh&&isLiveMatch(m)?'epp-board-live-text':''}>{status}</b></div><div className="epp-board-score"><span>{m.home}</span><strong>{m.home_score!=null&&m.away_score!=null?m.home_score+' – '+m.away_score:'–'}</strong><span>{m.away}</span></div><small>{m.channel?'Yayın: '+m.channel:'Yayın kanalı doğrulanmadı'}</small></article>;
-  })}</div>}<p className="epp-board-meta">Türkiye saati · Skorlar ücretsiz veriye göre gecikmeli güncellenebilir.</p></>;
+  })}</div>}<p className="epp-board-meta">Türkiye saati · Kaynak: API-Football · Skorlar gecikmeli güncellenebilir.</p>{row?.payload?.europe_rankings&&<p className="epp-board-meta">Football data provided by the Football-Data.org API</p>}</>;
 }
 export default function DailyBoard(){
   const [data,setData]=useState({}),[active,setActive]=useState(null),[loading,setLoading]=useState(true),[failed,setFailed]=useState(false);

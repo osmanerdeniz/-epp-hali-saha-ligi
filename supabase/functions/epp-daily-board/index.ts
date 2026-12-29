@@ -1,5 +1,5 @@
 import {createClient} from "npm:@supabase/supabase-js@2.49.1";
-import {NEWS_URL,TFF_URL,MAJOR_LEAGUES,parseNews,parseStandings,decodeTff,istanbulDay,seasonFor,selectMatches,needsLivePoll,liveInterval} from "./core.mjs";
+import {NEWS_URL,TFF_URL,MAJOR_LEAGUES,teamKey,parseEuropeanStandings,parseNews,parseStandings,decodeTff,istanbulDay,seasonFor,selectMatches,needsLivePoll,liveInterval} from "./core.mjs";
 
 const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false,autoRefreshToken:false}});
 const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
@@ -37,6 +37,48 @@ async function requestFootball(key:string,endpoint:string,params:Record<string,s
 }
 async function loadState(){const {data,error}=await db.from("epp_daily_board_worker").select("meta,quota_day,used,live_used").eq("singleton",true).single();if(error)throw Error("State unreadable");return data;}
 async function saveMeta(meta:unknown){const {error}=await db.from("epp_daily_board_worker").update({meta}).eq("singleton",true);if(error)throw Error("State write failed");}
+const EUROPE_CODES:Record<number,string>={39:"PL",140:"PD",135:"SA",78:"BL1",61:"FL1"};
+async function rankingState(meta:any,now:Date,day:string){
+ const time=now.getTime();
+ const top:Record<number,string[]>={};
+ let allTurkey:string[]=[];
+ const {data:tff,error}=await db.from("epp_daily_board").select("payload,updated_at").eq("kind","standings").single();
+ if(error)throw Error("Standings cache unavailable");
+ const tffRows=tff?.payload?.items;
+ if(Array.isArray(tffRows)&&tffRows.length>=16&&tffRows.every((r:any,i:number)=>r.rank===i+1&&r.team)){
+  allTurkey=tffRows.map((r:any)=>teamKey(r.team));
+  top[203]=allTurkey.slice(0,5);
+ }
+ let euro=meta.euro_rankings||{},checked=Number(meta.euro_checked||0);
+ // A separate free standings service. Check at most every 15 minutes until configured.
+ const cycle=istanbulDay(new Date(time-22.5*3600000)),season=seasonFor(day);
+ if(time-checked>=15*60000&&Object.keys(EUROPE_CODES).some(id=>euro[id]?.cycle!==cycle||euro[id]?.season!==season)){
+  checked=time;
+  const rankingKey=await rpc("epp_daily_board_rankings_key");
+  if(rankingKey){
+   for(const [id,code] of Object.entries(EUROPE_CODES)){
+    if(euro[id]?.cycle===cycle&&euro[id]?.season===season)continue;
+    try{
+     const r=await fetch("https://api.football-data.org/v4/competitions/"+code+"/standings",{headers:{"X-Auth-Token":rankingKey},signal:AbortSignal.timeout(6500)});
+     if(!r.ok)continue;
+     const data=await r.json();
+     if(Number(String(data.season?.startDate||"").slice(0,4))!==season)continue;
+     euro[id]={teams:parseEuropeanStandings(data),cycle,season,at:time};
+    }catch{/* Keep a recent confirmed ranking instead of blocking the score feed. */}
+   }
+  }
+ }
+ const stale:number[]=[];
+ for(const id of Object.keys(EUROPE_CODES)){
+  const entry=euro[id];
+  if(entry?.season===season&&time-entry.at<48*3600000&&Array.isArray(entry.teams)&&entry.teams.length>=5){
+   top[Number(id)]=entry.teams;if(entry.cycle!==cycle)stale.push(Number(id));
+  }
+ }
+ const unfiltered=MAJOR_LEAGUES.filter(id=>!top[id]?.length);
+ const fingerprint=JSON.stringify({top,allTurkey,unfiltered,stale});
+ return {meta:{...meta,euro_rankings:euro,euro_checked:checked},top,allTurkey,unfiltered,stale,fingerprint};
+}
 async function refreshMatches(){
  if(!await rpc("epp_daily_board_worker_claim"))return;
  try{
@@ -52,44 +94,35 @@ async function refreshMatches(){
     if(error)throw Error("Match activation failed");
   }
   try{
-   if(meta.top_day!==day||!meta.top_by_league||!meta.all_turkey){
-    const top:Record<number,number[]>={};let allTurkey:number[]=[];
-    for(const league of MAJOR_LEAGUES){
-     const data=await requestFootball(key,"standings",{league:String(league),season:String(seasonFor(day))});
-     const standings=data[0]?.league?.standings?.[0];
-     if(!Array.isArray(standings)||standings.length<5)throw Error("Current-season standings inaccessible on plan");
-     const ranks=standings.slice().sort((a:any,b:any)=>a.rank-b.rank);
-     top[league]=ranks.slice(0,5).map((a:any)=>a.team?.id).filter(Number.isInteger);
-     if(top[league].length!==5)throw Error("Invalid standings");
-     if(league===203)allTurkey=ranks.map((a:any)=>a.team?.id).filter(Number.isInteger);
-    }
-    meta={...meta,top_day:day,top_by_league:top,all_turkey:allTurkey};await saveMeta(meta);
-   }
+   const rankings=await rankingState(meta,now,day);
+   meta=rankings.meta;
+   await saveMeta(meta);
    const {data:board,error}=await db.from("epp_daily_board").select("payload,status,updated_at").eq("kind","matches").single();
    if(error)throw Error("Match cache unreadable");
    const old=Array.isArray(board.payload?.items)?board.payload.items:[];
    const isNewDay=meta.fixture_day!==day;
+   const rankingsChanged=meta.rankings_fingerprint!==rankings.fingerprint;
    const utcDay=now.toISOString().slice(0,10);
    const remaining=state.quota_day===utcDay?Math.min(90-state.live_used,100-state.used):90;
    const interval=liveInterval(old,time,remaining);
    const mustPoll=needsLivePoll(old,time);
    // One daily fixture request even when no matches; after that only refresh
    // during a selected match window. A date query includes full-time results.
-   if(!isNewDay&&(!mustPoll||time-(meta.last_poll||0)<interval*60000)){
+   if(!isNewDay&&!rankingsChanged&&(!mustPoll||time-(meta.last_poll||0)<interval*60000)){
     if(board.status!=="ready"&&board.payload?.configured!==true)await statusOnly("matches","pending");
     return;
    }
-   const raw=await requestFootball(key,"fixtures",{date:day,timezone:"Europe/Istanbul"},!isNewDay);
-   let items=selectMatches(raw,meta.top_by_league,meta.all_turkey,day);
+   const raw=await requestFootball(key,"fixtures",{date:day,timezone:"Europe/Istanbul"},!isNewDay&&!rankingsChanged);
+   let items=selectMatches(raw,rankings.top,rankings.allTurkey,day,{unfilteredLeagues:rankings.unfiltered});
    // Keep matches spanning Turkish midnight until their confirmed final score.
    const carry=old.filter((m:any)=>m.day!==day&&needsLivePoll([m],time));
    if(carry.length){
     const prevDay=carry[0].day;
     const extra=await requestFootball(key,"fixtures",{date:prevDay,timezone:"Europe/Istanbul"},true);
-    items=[...selectMatches(extra,meta.top_by_league,meta.all_turkey,prevDay).filter((m:any)=>carry.some((c:any)=>c.id===m.id)),...items];
+    items=[...selectMatches(extra,rankings.top,rankings.allTurkey,prevDay,{unfilteredLeagues:rankings.unfiltered}).filter((m:any)=>carry.some((c:any)=>c.id===m.id)),...items];
    }
-   await published("matches",{items,configured:true,day,source:"API-Football",channels_verified:false});
-   await saveMeta({...meta,fixture_day:day,last_poll:time,retry_after:0});
+   await published("matches",{items,configured:true,day,source:"API-Football",channels_verified:false,unfiltered_leagues:rankings.unfiltered,stale_rankings:rankings.stale,europe_rankings:MAJOR_LEAGUES.some(id=>id!==203&&rankings.top[id]?.length)});
+   await saveMeta({...meta,fixture_day:day,last_poll:time,retry_after:0,rankings_fingerprint:rankings.fingerprint});
   }catch{
    // Do not retry rapidly when a free season is unavailable or quota is exhausted.
    await saveMeta({...meta,retry_after:time+60*60000});
