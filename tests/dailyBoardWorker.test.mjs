@@ -28,6 +28,8 @@ test('Turkish sponsor names and European aliases match independent feeds',async(
  assert.equal(teamKey('İSTANBUL BAŞAKŞEHİR FK'),teamKey('Istanbul Basaksehir'));
  assert.equal(teamKey('Bayern München'),teamKey('Bayern Munich'));
  assert.equal(teamKey('FC Internazionale Milano'),teamKey('Inter'));
+ assert.equal(teamKey('Como 1907'),teamKey('Como'));
+ assert.equal(teamKey('Leeds United FC'),teamKey('Leeds'));
  const standings={standings:[{type:'TOTAL',table:Array.from({length:20},(_,i)=>({position:i+1,team:{name:'Team '+i,shortName:'T '+i}}))}]};
  assert.equal(parseEuropeanStandings(standings).length,10);
  assert.throws(()=>parseEuropeanStandings({standings:[]}));
