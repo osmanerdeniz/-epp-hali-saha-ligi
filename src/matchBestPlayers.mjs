@@ -1,5 +1,8 @@
 import {rowSizes, formationRowRole} from './formationRules.mjs';
 
+export const minimumBestEvaluations=2;
+export const canPublishMatchBest=mvp=>mvp?.visible===true&&mvp.closed===true;
+
 export const bestCategories=[
  {role:'FV',label:'En iyi hücum'},
  {role:'OS',label:'En iyi orta saha'},
@@ -30,7 +33,7 @@ export function selectMatchBestPlayers({members=[],formation,people=[],scores=ne
   for(const [id,position] of roles){
    if(position.role!==category.role||!validPlayers.has(id))continue;
    const rating=scores.get(id),score=rating?.score,count=rating?.count;
-   if(!Number.isFinite(score)||score<10||score>100||!Number.isInteger(count)||count<1)continue;
+   if(!Number.isFinite(score)||score<10||score>100||!Number.isInteger(count)||count<minimumBestEvaluations)continue;
    const person=validPlayers.get(id);
    candidates.push({player_id:id,team:position.team,name:[person.first_name,person.last_name].filter(Boolean).join(' ')||'Oyuncu',score,count});
   }

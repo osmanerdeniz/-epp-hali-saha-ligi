@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {selectMatchBestPlayers,formatBestScore} from '../src/matchBestPlayers.mjs';
+import {selectMatchBestPlayers,formatBestScore,canPublishMatchBest,minimumBestEvaluations} from '../src/matchBestPlayers.mjs';
 import {rowSizes} from '../src/formationRules.mjs';
 
 const fixture=(n=8,shape=null)=>{
@@ -27,7 +27,8 @@ test('seven-player custom formation, ties, guests, missing scores and invalid va
  data.scores.set('B6',{score:85,count:2});
  data.scores.set('A5',{score:85,count:3});
  data.scores.set('A3',{score:99,count:0});
- data.scores.set('B4',{score:94,count:1});
+ data.scores.set('B4',{score:94,count:2});
+ data.scores.set('B3',{score:100,count:1});
  for(const id of ['A1','A2','B1','B2'])data.scores.delete(id);
  const result=selectMatchBestPlayers(data);
  assert.deepEqual(result.categories.map(c=>c.winners.map(w=>w.player_id)),[['A5','B6'],['B4'],[]]);
@@ -39,4 +40,23 @@ test('invalid or missing saved roster never invents positional awards; absent pl
  assert.equal(selectMatchBestPlayers({...fixture(),formation:null}).status,'formation_missing');
  const duplicate=fixture();duplicate.formation.team_b[0]='B1';
  assert.equal(selectMatchBestPlayers(duplicate).status,'formation_missing');
+});
+
+test('a single evaluation cannot win, two qualifies, and categories with no qualified candidates stay empty',()=>{
+ const data=fixture();
+ assert.equal(minimumBestEvaluations,2);
+ data.scores.set('A7',{score:100,count:1});
+ data.scores.set('B7',{score:82,count:2});
+ for(const id of ['A4','A5','A6','B4','B5','B6'])data.scores.set(id,{score:100,count:1});
+ const result=selectMatchBestPlayers(data);
+ assert.deepEqual(result.categories[0].winners.map(w=>w.player_id),['B7']);
+ assert.deepEqual(result.categories[1].winners,[]);
+});
+test('best awards publish only when the server marks the same match MVP election visible and closed',()=>{
+ assert.equal(canPublishMatchBest(null),false);
+ assert.equal(canPublishMatchBest({visible:true,closed:false}),false);
+ assert.equal(canPublishMatchBest({visible:false,closed:true}),false);
+ assert.equal(canPublishMatchBest({visible:true,closed:true,closed_reason:'clinched'}),true);
+ assert.equal(canPublishMatchBest({visible:true,closed:true,closed_reason:'deadline'}),true);
+ assert.equal(canPublishMatchBest({visible:true,closed:true,closed_reason:'all_voted'}),true);
 });
