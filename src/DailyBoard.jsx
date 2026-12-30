@@ -19,7 +19,7 @@ function LeagueTable({panel}){
   const items=panel.items;
   return <section className="epp-board-league-panel" aria-label={panel.name+' puan durumu'}>
     <Updated row={panel}/>
-    {items.length?<><div className={'epp-board-tablewrap epp-board-league-tablewrap'+(expanded?' is-expanded':'')}><table className="epp-board-table" aria-label={panel.name+' puan durumu'}><thead><tr><th>#</th><th>Takım</th><th>O</th><th>AV</th><th>P</th></tr></thead><tbody>{(expanded?items:items.slice(0,5)).map(t=><tr key={t.rank}><td>{t.rank}</td><th scope="row">{t.team}</th><td>{t.played}</td><td>{t.gd}</td><td><strong>{t.points}</strong></td></tr>)}</tbody></table></div>{items.length>5&&<button type="button" className="epp-board-more" onClick={()=>setExpanded(x=>!x)} aria-expanded={expanded}>{expanded?'İlk 5 takımı göster':'Tüm takımları göster'}</button>}</>:<p className="epp-board-meta">Puan durumu henüz alınamadı.</p>}
+    {items.length?<><div className={'epp-board-tablewrap epp-board-league-tablewrap'+(expanded?' is-expanded':'')}><table className="epp-board-table" aria-label={panel.name+' puan durumu'}><thead><tr><th>#</th><th>Takım</th><th>O</th><th>AV</th><th>P</th></tr></thead><tbody>{(expanded?items:items.slice(0,5)).map(t=><tr key={t.rank+':'+t.team}><td>{t.rank}</td><th scope="row">{t.team}</th><td>{t.played}</td><td>{t.gd}</td><td><strong>{t.points}</strong></td></tr>)}</tbody></table></div>{items.length>5&&<button type="button" className="epp-board-more" onClick={()=>setExpanded(x=>!x)} aria-expanded={expanded}>{expanded?'İlk 5 takımı göster':'Tüm takımları göster'}</button>}</>:<p className="epp-board-meta">Puan durumu henüz alınamadı.</p>}
     <a href={panel.id===203?officialTableUrl:europeanTableUrl} target="_blank" rel="noopener noreferrer" className="epp-board-link">{panel.id===203?'Kaynak: TFF resmî puan cetveli':'Football data provided by the Football-Data.org API'}</a>
   </section>;
 }
@@ -29,7 +29,7 @@ function Standings({row,europe}){
   function go(index){
     const el=rail.current;if(!el)return;
     const next=Math.max(0,Math.min(panels.length-1,index));
-    el.scrollTo({left:next*el.clientWidth,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    el.scrollTo({left:next*el.clientWidth,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   }
   function sync(){const el=rail.current;if(el)setCurrent(standingsPageIndex(el.scrollLeft,el.clientWidth,panels.length));}
   return <div className="epp-board-standings" data-no-page-swipe>

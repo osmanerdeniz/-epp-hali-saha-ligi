@@ -49,7 +49,7 @@ async function rankingState(meta:any,now:Date,day:string){
   allTurkey=tffRows.map((r:any)=>teamKey(r.team));
   top[203]=allTurkey.slice(0,5);
  }
- let euro=meta.euro_rankings||{},checked=Number(meta.euro_checked||0);
+ let euro=meta.euro_rankings||{},checked=Number(meta.euro_checked||0),euroErrors=meta.euro_errors||{};
  // A separate free standings service. Check at most every 15 minutes until configured.
  const cycle=istanbulDay(new Date(time-22.5*3600000)),season=seasonFor(day);
  if(time-checked>=15*60000&&Object.keys(EUROPE_CODES).some(id=>needsEuropeanRefresh(euro[id],cycle,season))){
@@ -60,11 +60,15 @@ async function rankingState(meta:any,now:Date,day:string){
     if(!needsEuropeanRefresh(euro[id],cycle,season))continue;
     try{
      const r=await fetch("https://api.football-data.org/v4/competitions/"+code+"/standings",{headers:{"X-Auth-Token":rankingKey},signal:AbortSignal.timeout(6500)});
-     if(!r.ok)continue;
+     if(!r.ok){euroErrors[id]="HTTP "+r.status;continue;}
      const data=await r.json();
-     if(Number(String(data.season?.startDate||"").slice(0,4))!==season)continue;
-     euro[id]={teams:parseEuropeanStandings(data),items:parseEuropeanTable(data),cycle,season,at:time};
-    }catch{/* Keep a recent confirmed ranking instead of blocking the score feed. */}
+     if(Number(String(data.season?.startDate||"").slice(0,4))!==season){euroErrors[id]="Season mismatch";continue;}
+     euro[id]={teams:parseEuropeanStandings(data),items:parseEuropeanTable(data),cycle,season,at:time};delete euroErrors[id];
+    }catch(e){
+     // Record only a fixed error category, never URLs, headers or provider credentials.
+     const category=e instanceof Error&&["Unexpected league table","Invalid league ranks","Invalid table row"].includes(e.message)?e.message:"Source unavailable";
+     euroErrors[id]=category;
+    }
    }
   }
  }
@@ -83,7 +87,7 @@ async function rankingState(meta:any,now:Date,day:string){
  }
  const unfiltered=MAJOR_LEAGUES.filter(id=>!top[id]?.length);
  const fingerprint=JSON.stringify({top,allTurkey,unfiltered,stale});
- return {meta:{...meta,euro_rankings:euro,euro_checked:checked,europe_tables_fingerprint:tablesFingerprint},top,allTurkey,unfiltered,stale,fingerprint};
+ return {meta:{...meta,euro_rankings:euro,euro_checked:checked,euro_errors:euroErrors,europe_tables_fingerprint:tablesFingerprint},top,allTurkey,unfiltered,stale,fingerprint};
 }
 async function refreshMatches(){
  if(!await rpc("epp_daily_board_worker_claim"))return;

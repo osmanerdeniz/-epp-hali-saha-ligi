@@ -45,7 +45,8 @@ test('European full table validates all rows and retains top-five fixture aliase
  const data={standings:[{type:'TOTAL',table:rows}]};
  const full=parseEuropeanTable(data);assert.equal(full.length,20);assert.deepEqual(full[19],{rank:20,team:'Team 20',played:12,wins:7,draws:3,losses:2,gf:20,ga:12,gd:8,points:24});
  assert.equal(parseEuropeanStandings(data).length,10);
- assert.throws(()=>parseEuropeanTable({standings:[{type:'TOTAL',table:rows.map((r,i)=>i===19?{...r,playedGames:13}:r)}]}));
+ assert.throws(()=>parseEuropeanTable({standings:[{type:'TOTAL',table:rows.map((r,i)=>i===19?{...r,playedGames:'bad'}:r)}]}));
+ const adjusted=parseEuropeanTable({standings:[{type:'TOTAL',table:rows.map((r,i)=>i===19?{...r,position:19,won:null,points:20}:r)}]});assert.equal(adjusted[19].rank,19);assert.equal(adjusted[19].wins,null);assert.equal(adjusted[19].points,20);
  const euro={39:{teams:parseEuropeanStandings(data),cycle:'2026-12-30',season:2026,at:Date.parse('2026-12-30T20:00:00Z'),items:full},140:{teams:['a','b','c','d','e'],cycle:'2026-12-30',season:2026}};
  assert.equal(needsEuropeanRefresh(euro[39],'2026-12-30',2026),false);
  assert.equal(needsEuropeanRefresh(euro[140],'2026-12-30',2026),true);

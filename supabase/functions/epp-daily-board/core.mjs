@@ -95,14 +95,20 @@ export function parseEuropeanStandings(data){
 export function parseEuropeanTable(data){
  const table=data?.standings?.find(s=>s.type==='TOTAL')?.table;
  if(!Array.isArray(table)||table.length<16||table.length>22)throw Error('Unexpected league table');
- const rows=table.slice().sort((a,b)=>a.position-b.position).map((r,i)=>{
+ const rows=table.slice().sort((a,b)=>a.position-b.position);
+ const names=new Set();
+ const nonnegative=v=>Number.isInteger(v)&&v>=0?v:null;
+ return rows.map((r,i)=>{
   const team=String(r.team?.name||'').trim();
-  const values=[r.playedGames,r.won,r.draw,r.lost,r.goalsFor,r.goalsAgainst,r.goalDifference,r.points];
-  if(r.position!==i+1||!team||values.some(v=>!Number.isInteger(v))||values.slice(0,6).some(v=>v<0)
-    ||r.playedGames!==r.won+r.draw+r.lost||r.goalsFor-r.goalsAgainst!==r.goalDifference)throw Error('Invalid table row');
-  return {rank:r.position,team:team.slice(0,120),played:r.playedGames,wins:r.won,draws:r.draw,losses:r.lost,gf:r.goalsFor,ga:r.goalsAgainst,gd:r.goalDifference,points:r.points};
+  const gf=nonnegative(r.goalsFor),ga=nonnegative(r.goalsAgainst);
+  const gd=Number.isInteger(r.goalDifference)?r.goalDifference:gf!==null&&ga!==null?gf-ga:null;
+  // Preserve provider positions (including ties), awarded match records and points deductions.
+  // Only the displayed rank, team, played, difference and points are required.
+  if(!Number.isInteger(r.position)||r.position<1||r.position>table.length||(i===0&&r.position!==1)
+    ||!team||names.has(team)||nonnegative(r.playedGames)===null||gd===null||!Number.isInteger(r.points))throw Error('Invalid table row');
+  names.add(team);
+  return {rank:r.position,team:team.slice(0,120),played:r.playedGames,wins:nonnegative(r.won),draws:nonnegative(r.draw),losses:nonnegative(r.lost),gf,ga,gd,points:r.points};
  });
- return rows;
 }
 export function needsEuropeanRefresh(entry,cycle,season){
  return !entry||entry.cycle!==cycle||entry.season!==season||!Array.isArray(entry.items)||entry.items.length<16;
