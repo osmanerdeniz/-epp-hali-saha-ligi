@@ -1,6 +1,8 @@
 import {useBrand} from './Brand';
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
+import {useLeagueId} from './LeagueScope';
+import {loadBalanceProfiles, teamBalanceSummary, formationRowRole, formationRoleLabels, positionPower, formatStrength, teamStrengthText} from './teamBalance.mjs';
 
 function checked(result) {
   if (result.error) throw result.error;
@@ -61,11 +63,11 @@ function FormationPicker({team,style,onChange,disabled}) {
     </div>
   </fieldset>;
 }
-export function Shirt({team}) {
+export function Shirt({team,power}) {
   const uid=React.useId().replace(/:/g,'');
   const red=team==='A',body=uid+'body',sleeve=uid+'sleeve',shade=uid+'shade';
   const jersey=red?['#f04448','#a70e23','#45000b']:['#4275dc','#143b9c','#051440'];
-  return <svg viewBox="0 0 90 72" className="epp-formation-shirt" aria-hidden="true">
+  return <svg viewBox="0 0 90 72" className="epp-formation-shirt" aria-hidden={power===undefined?true:undefined} role={power===undefined?undefined:'img'} aria-label={power===undefined?undefined:'Mevki gücü: '+formatStrength(power)}>
     <defs>
       <linearGradient id={body} x1="0" x2="1" y1="0" y2=".2"><stop stopColor={jersey[2]}/><stop offset=".22" stopColor={jersey[0]}/><stop offset=".45" stopColor={jersey[1]}/><stop offset=".65" stopColor={jersey[2]}/><stop offset=".84" stopColor={jersey[1]}/><stop offset="1" stopColor={jersey[2]}/></linearGradient>
       <linearGradient id={sleeve} x1="0" x2=".5" y1="0" y2="1"><stop stopColor={jersey[0]}/><stop offset="1" stopColor={jersey[2]}/></linearGradient>
@@ -78,6 +80,7 @@ export function Shirt({team}) {
     <path d="M28 17Q35 30 33 65M62 17Q55 30 57 65M43 22L41 67M48 22L50 67" fill="none" stroke="#000" strokeOpacity=".22" strokeWidth="3"/>
     <path d="M31 5Q22 6 13 12L2 37 21 46 26 35 25 67Q45 73 65 67L64 35 69 46 88 37 77 12Q68 6 59 5L51 8H39Z" fill={'url(#'+shade+')'}/>
     <path d="M3 37L21 45M69 45L87 37" stroke="#fff" strokeWidth="2.3"/>
+    {power!==undefined&&<text className="epp-jersey-power" x="45" y="47" textAnchor="middle" fontSize={formatStrength(power).length>4?16:18}>{formatStrength(power)}</text>}
   </svg>;
 }
 export function TeamCrest({team,name}) {
@@ -116,7 +119,10 @@ export function PitchLines() {
 }
 export default function MatchFormation({match,session,players=[],editable=false,refreshToken=0}) {
   const {brand}=useBrand();
+  const leagueId=useLeagueId();
   const [roster,setRoster]=useState(emptyLineup);
+  const [powerProfiles,setPowerProfiles]=useState(null);
+  const [powerError,setPowerError]=useState(false);
   const [saved,setSaved]=useState(null);
   const [draft,setDraft]=useState(null);
   const [savedStyles,setSavedStyles]=useState({A:null,B:null});
@@ -155,6 +161,18 @@ export default function MatchFormation({match,session,players=[],editable=false,
     .finally(()=>{if(active)setBusy(false);});
     return()=>{active=false;pointer.current=null;};
   },[match.id,match.status,session?.user?.id,refreshToken,reload]);
+
+  useEffect(()=>{
+    let active=true;
+    setPowerProfiles(null);setPowerError(false);
+    const ids=[...new Set([...roster.A,...roster.B])];
+    if(match.status!=='planned'||!session?.user?.id||!ids.length||!supabase)return;
+    const people=new Map(players.map(p=>[p.id,p]));
+    loadBalanceProfiles(supabase,leagueId,match.season_id,ids.map(id=>people.get(id)||{id}))
+      .then(profiles=>{if(active)setPowerProfiles(profiles);})
+      .catch(()=>{if(active)setPowerError(true);});
+    return()=>{active=false;};
+  },[match.id,match.status,match.season_id,leagueId,session?.user?.id,roster,players]);
 
   const name=id=>{
     const p=players.find(p=>p.id===id);
@@ -218,8 +236,11 @@ export default function MatchFormation({match,session,players=[],editable=false,
   const valid=saved && validLineup(saved,roster);
   const lineup=draft || (valid?saved:null);
   const total=roster.A.length+roster.B.length;
+  const showPower=match.status==='planned';
+  const strengthRoster=lineup||roster;
+  const summary=showPower && powerProfiles ? teamBalanceSummary(Object.fromEntries(teamKeys.flatMap(team=>strengthRoster[team].map(id=>[id,team]))),powerProfiles) : null;
   if(busy && !canEdit)return null;
-  if(!canEdit && !lineup && !saved && !notice)return null;
+  if(!canEdit && !lineup && !saved && !notice && !(showPower&&total))return null;
   if(match.status==='cancelled')return null;
   function renderTeam(team){
     const ids=lineup[team],style=normalizeStyle(ids.length,(draft?draftStyles:savedStyles)[team]),sizes=rowSizes(ids.length,style);
@@ -227,7 +248,8 @@ export default function MatchFormation({match,session,players=[],editable=false,
     const rows=sizes.map((count,index)=>{
       const row=ids.slice(offset,offset+count).map((id,i)=>({id,index:offset+i}));
       offset+=count;
-      return {row,label:index===0?'Kaleci':index===sizes.length-1?'Forvet':index===1?'Savunma':'Orta saha'};
+      const role=formationRowRole(index,sizes.length);
+      return {row,role,label:formationRoleLabels[role]};
     }).reverse();
     return <div className={'epp-formation-team team-'+team.toLowerCase()} key={team}>
       <div className="epp-formation-banner">
@@ -241,6 +263,7 @@ export default function MatchFormation({match,session,players=[],editable=false,
         }
       }}/>}
       <div className="epp-pro-team-meta"><span>{ids.length} oyuncu</span><span>{sizes.join(' - ')||'—'}</span></div>
+      {showPower&&<div className="epp-formation-team-power"><span>Takım ortalama gücü</span><strong>{teamStrengthText(summary?.[team])}</strong></div>}
       <div className="epp-formation-pitch">
         <PitchLines/>
         <div className="epp-formation-rows">
@@ -249,9 +272,10 @@ export default function MatchFormation({match,session,players=[],editable=false,
             {row.row.map(({id,index})=>{
               const cls='epp-formation-slot'+(selected?.team===team && selected.index===index?' is-selected':'');
               const player=players.find(p=>p.id===id);
-              const inner=<><Shirt team={team}/><span className="epp-formation-name">{player?<>{player.first_name}<b>{player.last_name}</b></>:name(id)}</span></>;
+              const power=showPower?positionPower(powerProfiles?.[id],row.role):undefined;
+              const inner=<><Shirt team={team} power={power}/><span className="epp-formation-name">{player?<>{player.first_name}<b>{player.last_name}</b></>:name(id)}</span></>;
               return draft?<button type="button" className={cls} key={index}
-                data-formation-slot="" data-team={team} data-index={index} aria-label={row.label+': '+name(id)}
+                data-formation-slot="" data-team={team} data-index={index} aria-label={row.label+': '+name(id)+(showPower?' · Mevki gücü: '+formatStrength(power):'')}
                 onPointerDown={e=>pointerDown(e,team,index,id)} onPointerMove={pointerMove}
                 onPointerUp={pointerEnd} onPointerCancel={pointerCancel}
                 onClick={e=>{if(e.detail===0)tap(team,index);}} disabled={saving}>{inner}</button>
@@ -273,6 +297,10 @@ export default function MatchFormation({match,session,players=[],editable=false,
     {!busy && !total && canEdit?<p className="muted">Önce maç kadrosuna oyuncu ekleyip kaydet.</p>:null}
     {!busy && !lineup && saved && <p className="muted">Kadro değişti. Diziliş yeniden düzenlenmeli.</p>}
     {!busy && !lineup && !saved && total>0 && canEdit && <p className="muted">Kayıtlı diziliş yok. Oyuncuları sahaya yerleştirip kaydet.</p>}
+    {!busy&&!lineup&&showPower&&total>0&&<div className="epp-formation-power-overview">
+      {teamKeys.map(team=><div className="epp-formation-team-power" key={team}><span>{(team==='A'?match.team_a_name:match.team_b_name)||team+' Takımı'} · Ort. güç</span><strong>{teamStrengthText(summary?.[team])}</strong></div>)}
+      {powerError&&<p className="muted" role="status">Güç puanları alınamadı.</p>}
+    </div>}
     {draft && <p className="muted">İsmi aynı takımda başka bir mevkiye sürükle ve bırak. İstersen iki oyuncuya sırayla dokunarak yerlerini değiştir.</p>}
     {lineup && <div className="epp-formation-poster epp-formation-pro">
       <div className="epp-pro-masthead">
@@ -288,6 +316,7 @@ export default function MatchFormation({match,session,players=[],editable=false,
         <p>{roster.A.length===roster.B.length?roster.A.length+"'e "+roster.B.length:roster.A.length+" - "+roster.B.length} · {draft?'Diziliş düzenleme':match.status==='completed'?'Maç dizilişi':'Planlanan diziliş'}</p>
       </div>
       <div className="epp-formation-grid">{teamKeys.map(renderTeam)}</div>
+      {showPower&&<p className="epp-formation-power-note">{powerError?'Güç puanları alınamadı.':!powerProfiles?'Güç puanları yükleniyor…':'Forma: dizilişteki mevki gücü / 100. Takım: genel yetenek ortalaması.'}{!powerError&&summary&&teamKeys.some(team=>summary[team].average!=null&&summary[team].estimated>0)?' Tahmini ortalama, puanı olmayan oyuncular için mevcut oyuncuların ortalamasını kullanır.':''}</p>}
       <div className="epp-pro-footer"><span>{brand.league_name.toLocaleUpperCase("tr-TR")}</span><span>TAKTİK TAHTASI</span></div>
     </div>}
     {draft && <div className="actions"><button type="button" className="primary" disabled={saving} onClick={save}>Dizilişi kaydet</button>

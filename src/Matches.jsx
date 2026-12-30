@@ -7,7 +7,7 @@ import MatchFee from './MatchFee';
 import MatchFormation from './MatchFormation';
 import { CompletedMatchFeature } from './MatchDayFeature';
 import { validateTeamGoalTotals } from './matchScoreValidation.mjs';
-import { balanceTeams, buildBalanceProfiles, teamBalanceSummary } from './teamBalance.mjs';
+import { balanceTeams, loadBalanceProfiles, teamBalanceSummary, teamStrengthText, formatStrength, positionPower } from './teamBalance.mjs';
 
 
 const halfHourTimes = Array.from({ length: 48 }, (_, index) =>
@@ -662,16 +662,10 @@ export default function Matches({
   }
 
   async function fetchBalanceProfiles(match, candidates, members) {
-    const [skills,categories,preferences,progress] = (await Promise.all([
-      supabase.rpc('get_initial_rating_groups',{p_league_id:LEAGUE_ID}),
-      supabase.rpc('get_card_category_averages_v2',{p_league_id:LEAGUE_ID}),
-      supabase.from('player_preferred_positions').select('player_id,position,players!inner(league_id)').eq('players.league_id',LEAGUE_ID),
-      match.season_id ? supabase.rpc('get_season_skill_progress',{p_league_id:LEAGUE_ID,p_season_id:match.season_id}) : Promise.resolve({data:[]})
-    ])).map(checkResult);
     const ids = new Set(members.map(m=>m.player_id));
     const relevant = new Map(players.filter(p=>ids.has(p.id)).map(p=>[p.id,p]));
     candidates.forEach(p=>relevant.set(p.id,p));
-    return buildBalanceProfiles([...relevant.values()],{skills,categories,preferences,progress});
+    return loadBalanceProfiles(supabase, LEAGUE_ID, match.season_id, [...relevant.values()]);
   }
 
   function generateBalancedDraft(editor) {
@@ -708,7 +702,11 @@ export default function Matches({
       if (autoBalance) {
         editor.balanceProfiles=await fetchBalanceProfiles(freshMatch,source.candidates,details.members);
         setTeamEditor(generateBalancedDraft(editor));
-      } else setTeamEditor(editor);
+      } else {
+        try {editor.balanceProfiles=await fetchBalanceProfiles(freshMatch,source.candidates,details.members);}
+        catch {editor.balanceProfileError=true;}
+        setTeamEditor(editor);
+      }
     } catch(error) {setMessage(error.message);}
     finally {setLoading(false);}
   }
@@ -911,16 +909,17 @@ export default function Matches({
                     {teamEditor?.matchId===match.id?'Anket listesini yenile':'Anketten oyuncu seç'}
                   </button>
                   <button type="button" className="primary" disabled={loading} onClick={()=>openTeamEditor(match,true)}>
-                    {teamEditor?.matchId===match.id && teamEditor.balanceProfiles ? 'Yeniden dengeli takım oluştur' : 'Dengeli takım oluştur'}
+                    {teamEditor?.matchId===match.id && teamEditor.balanceHistory?.length ? 'Yeniden dengeli takım oluştur' : 'Dengeli takım oluştur'}
                   </button>
                   {teamEditor?.matchId===match.id && <button type="button" disabled={loading} onClick={()=>setTeamEditor(null)}>Vazgeç</button>}
                 </div>
               )}
               {teamEditor?.matchId===match.id && <p className="muted">{teamEditor.candidates.length} aktif oyuncu Geliyorum listesinde. Değişiklikler kaydedilene kadar taslak olarak kalır.</p>}
               {teamEditor?.matchId===match.id && teamEditor.balanceProfiles && <>
-                <p className="notice" role="status">{teamEditor.balanceNotice}</p>
+                {teamEditor.balanceNotice&&<p className="notice" role="status">{teamEditor.balanceNotice}</p>}
                 {Object.values(balanceSummary).some(t=>t.estimated>0) && <p className="muted">Puanı olmayan oyuncular için varsa mevcut puanların ortalaması kullanılır. Hiç puan yoksa yalnızca sayı ve mevki dengelenir; profil puanları değişmez.</p>}
               </>}
+              {teamEditor?.matchId===match.id && teamEditor.balanceProfileError && <p className="muted">Güç puanları alınamadı. Takımları elle seçmeye devam edebilirsin.</p>}
               <div className="grid">
                 {['A', 'B'].map(team => (
                   <section className="panel" key={team}>
@@ -933,7 +932,7 @@ export default function Matches({
                     {teamEditor?.matchId===match.id ? <>
                       <p className="muted">{Object.values(teamEditor.draft).filter(t=>t===team).length} oyuncu</p>
                       {balanceSummary && <p className="muted">
-                        <strong>Ortalama güç: {balanceSummary[team].average==null?'—':(balanceSummary[team].average*10).toLocaleString('tr-TR',{maximumFractionDigits:2})}{balanceSummary[team].average!=null && balanceSummary[team].estimated>0?' (tahmini)':''}</strong>
+                        <strong>Ortalama güç: {teamStrengthText(balanceSummary[team])}</strong>
                         {' · '}{Object.entries(roleLabels).map(([role,label])=>label+' '+balanceSummary[team].roles[role]).join(' · ')}
                         {balanceSummary[team].unknownRole>0?' · Mevki belirsiz '+balanceSummary[team].unknownRole:''}
                       </p>}
@@ -943,7 +942,7 @@ export default function Matches({
                         const p=teamEditor.candidates.find(p=>p.id===id);
                         return <div key={id} className="tile">
                           <strong>{p?p.first_name+' '+p.last_name:playerName(id)}</strong>
-                          {teamEditor.balanceProfiles && <small className="muted"> · {roleLabels[teamEditor.balanceProfiles[id]?.role] || 'Mevki belirsiz'}</small>}
+                          {teamEditor.balanceProfiles && <small className="muted"> · {roleLabels[teamEditor.balanceProfiles[id]?.role] || 'Mevki belirsiz'} · {formatStrength(positionPower(teamEditor.balanceProfiles[id]))}</small>}
                           {!p && <p className="muted">Mevcut kadro · Anket listesinde değil</p>}
                           {changed && <button type="button" disabled={loading} onClick={()=>undoTeamChoice(id)}>Seçimi geri al</button>}
                         </div>;

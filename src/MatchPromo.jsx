@@ -2,6 +2,8 @@ import {useBrand} from './Brand';
 import React,{useEffect,useRef,useState} from 'react';
 import {supabase} from './supabase';
 import MatchComments from './MatchComments';
+import {useLeagueId} from './LeagueScope';
+import {loadBalanceProfiles, teamBalanceSummary, formationRowRole, formationRoleLabels, positionPower, formatStrength, teamStrengthText} from './teamBalance.mjs';
 const duration=18;
 const scenes=[{start:0,end:3},{start:3,end:6},{start:6,end:10},{start:10,end:14},{start:14,end:18}];
 const styles=['1-3-2-1','1-2-3-1','1-3-1-2','1-2-2-2','1-1-3-2'];
@@ -27,24 +29,27 @@ export function Crest({team,name}){
     <path d="m55 95 4 8 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1Z" fill="#dbbe77"/>
   </svg>;
 }
-function Shirt({team}){
-  return <svg viewBox="0 0 64 54" className={'epp-promo-shirt team-'+team.toLowerCase()} aria-hidden="true">
+function Shirt({team,power}){
+  return <svg viewBox="0 0 64 54" className={'epp-promo-shirt team-'+team.toLowerCase()+' has-power'} role="img" aria-label={'Mevki gücü: '+formatStrength(power)}>
     <path d="M22 4 7 10 1 26 13 32 17 25 17 50Q32 54 47 50V25L51 32 63 26 57 10 42 4 37 8H27Z" fill="var(--promo-team)" stroke="#f7f4e9" strokeWidth="1.5" strokeLinejoin="round"/>
     <path d="M22 4Q32 22 42 4M17 13V25M47 13V25M3 26 13 31M51 31 61 26" fill="none" stroke="#e9e9e9" strokeWidth="1.6"/>
     <path d="M23 16V48M40 16V48" stroke="#000" opacity=".19" strokeWidth="6"/>
+    <text className="epp-jersey-power" x="32" y="35" textAnchor="middle" fontSize={formatStrength(power).length>4?12:14}>{formatStrength(power)}</text>
   </svg>;
 }
-function TeamRoster({team,name,roster,formation,unavailable}){
+function TeamRoster({team,name,roster,formation,profiles,summary,unavailable}){
   const list=roster||[], valid=sameIds(formation?.ids,list.map(p=>p.id)), ordered=valid?formation.ids.map(id=>list.find(p=>p.id===id)):list;
   let offset=0;
-  const rows=valid?sizes(list.length,formation.style).map(n=>{const row=ordered.slice(offset,offset+n);offset+=n;return row;}).reverse():[];
+  const shape=valid?sizes(list.length,formation.style):[];
+  const rows=shape.map((n,index)=>{const row=ordered.slice(offset,offset+n);offset+=n;return {row,role:formationRowRole(index,shape.length)};}).reverse();
+  const shirt=(p,role)=><Shirt team={team} power={positionPower(profiles?.[p.id],role)}/>;
   return <div className={'epp-promo-roster team-'+team.toLowerCase()}>
-    <div className="epp-promo-roster-heading"><Crest team={team} name={name}/><div><small>{valid?'TAKIM DİZİLİŞİ':'TAKIM KADROSU'}</small><h3>{name}</h3>{valid&&<p>{sizes(list.length,formation.style).join(' - ')}</p>}</div></div>
+    <div className="epp-promo-roster-heading"><Crest team={team} name={name}/><div><small>{valid?'TAKIM DİZİLİŞİ':'TAKIM KADROSU'}</small><h3>{name}</h3>{valid&&<p>{shape.join(' - ')}</p>}{list.length>0&&<p className="epp-promo-team-power">Ort. güç: <strong>{teamStrengthText(summary)}</strong></p>}</div></div>
     {valid&&list.length>0?<div className="epp-promo-pitch">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="epp-promo-pitch-lines"><g fill="none" stroke="#e5f6dc" strokeWidth=".6"><rect x="3" y="3" width="94" height="94"/><path d="M3 50H97M30 3V18H70V3M30 97V82H70V97"/><ellipse cx="50" cy="50" rx="13" ry="10"/></g></svg>
-      {rows.map((row,i)=><div className="epp-promo-pitch-row" key={i}>{row.map(p=><div className="epp-promo-player" key={p.id}><Shirt team={team}/><span>{p.name}</span></div>)}</div>)}
-    </div>:list.length?<div className="epp-promo-roster-list">{list.map(p=><div key={p.id}><Shirt team={team}/><span>{p.name}</span></div>)}</div>:<p className="epp-promo-empty">{unavailable?'Kadro bilgisi alınamadı.':'Kadro henüz açıklanmadı.'}</p>}
-    {!valid&&list.length>0&&<small className="epp-promo-roster-note">Saha dizilişi henüz kaydedilmedi.</small>}
+      {rows.map(({row,role},i)=><div className="epp-promo-pitch-row" key={i} aria-label={formationRoleLabels[role]}>{row.map(p=><div className="epp-promo-player" key={p.id}>{shirt(p,role)}<span>{p.name}</span></div>)}</div>)}
+    </div>:list.length?<div className="epp-promo-roster-list">{list.map(p=><div key={p.id}>{shirt(p,profiles?.[p.id]?.role)}<span>{p.name}</span></div>)}</div>:<p className="epp-promo-empty">{unavailable?'Kadro bilgisi alınamadı.':'Kadro henüz açıklanmadı.'}</p>}
+    {!valid&&list.length>0&&<small className="epp-promo-roster-note">Saha dizilişi henüz kaydedilmedi. Forma puanları tercih edilen veya en güçlü mevkiye aittir.</small>}
   </div>;
 }
 const PromoDeck=React.memo(function PromoDeck({a,b,date,time,venue,data,error,stage}){
@@ -57,13 +62,14 @@ const PromoDeck=React.memo(function PromoDeck({a,b,date,time,venue,data,error,st
       <div className="epp-promo-duel"><div><Crest team="A" name={a}/><h3>{a}</h3></div><strong>VS</strong><div><Crest team="B" name={b}/><h3>{b}</h3></div></div>
       <div className="epp-promo-when">{date}{time?' · '+time:''} · {venue}</div>
     </div></div>
-    <div {...attrs(2)}><div className="epp-promo-scene epp-promo-roster-scene"><TeamRoster team="A" name={a} roster={data?.roster.A} formation={data?.formations.A} unavailable={error}/></div></div>
-    <div {...attrs(3)}><div className="epp-promo-scene epp-promo-roster-scene"><TeamRoster team="B" name={b} roster={data?.roster.B} formation={data?.formations.B} unavailable={error}/></div></div>
+    <div {...attrs(2)}><div className="epp-promo-scene epp-promo-roster-scene"><TeamRoster team="A" name={a} roster={data?.roster.A} formation={data?.formations.A} profiles={data?.profiles} summary={data?.summary?.A} unavailable={error}/></div></div>
+    <div {...attrs(3)}><div className="epp-promo-scene epp-promo-roster-scene"><TeamRoster team="B" name={b} roster={data?.roster.B} formation={data?.formations.B} profiles={data?.profiles} summary={data?.summary?.B} unavailable={error}/></div></div>
     <div {...attrs(4)}><div className="epp-promo-final epp-promo-scene"><div className="epp-promo-kicker">{brand.league_name.toLocaleUpperCase("tr-TR")}</div><h3>MAÇ GÜNÜ</h3><div className="epp-promo-final-duel"><Crest team="A" name={a}/><span>{a} <b>VS</b> {b}</span><Crest team="B" name={b}/></div><strong>{date}{time?' · '+time:''}</strong><p>{venue}</p></div></div>
   </div>;
 });
 export default function MatchPromo({match,session,playerId,isAdmin,active=true,onDetails}){
   const {brand}=useBrand();
+  const leagueId=useLeagueId();
   const [playing,setPlaying]=useState(false);
   const [muted,setMuted]=useState(false);
   const [audioNotice,setAudioNotice]=useState('');
@@ -182,13 +188,18 @@ export default function MatchPromo({match,session,playerId,isAdmin,active=true,o
         ]);
         const members=checked(membersResult)||[];
         const ids=[...new Set(members.map(p=>p.player_id))];
-        const people=ids.length?checked(await supabase.from('players').select('id,first_name,last_name').in('id',ids)):[];
+        const people=ids.length?checked(await supabase.from('players').select('id,first_name,last_name,rented_keeper_slot').eq('league_id',leagueId).in('id',ids)):[];
         const names=new Map((people||[]).map(p=>[p.id,[p.first_name,p.last_name].filter(Boolean).join(' ')]));
         const f=formationResult.error?null:formationResult.data;
         const roster={A:[],B:[]};
         members.forEach(p=>{if(roster[p.team])roster[p.team].push({id:p.player_id,name:names.get(p.player_id)||'Oyuncu'});});
+        let profiles=null,summary=null;
+        try {
+          profiles=await loadBalanceProfiles(supabase,leagueId,match.season_id,people||[]);
+          summary=teamBalanceSummary(Object.fromEntries(members.filter(p=>p.team==='A'||p.team==='B').map(p=>[p.player_id,p.team])),profiles);
+        } catch { /* A score fetch must never block the match promotion. */ }
         if(request!==generation.current)return;
-        setData({roster,formations:{A:{ids:f?.team_a,style:f?.formation_a},B:{ids:f?.team_b,style:f?.formation_b}}});
+        setData({roster,profiles,summary,formations:{A:{ids:f?.team_a,style:f?.formation_a},B:{ids:f?.team_b,style:f?.formation_b}}});
       }catch(e){if(request===generation.current)setError(true);}
       finally{if(request===generation.current){setLoading(false);loadingRef.current=false;}}
       if(request!==generation.current)return;

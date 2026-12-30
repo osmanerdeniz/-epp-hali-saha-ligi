@@ -2161,3 +2161,33 @@ html { scroll-padding-top: calc(var(--epp-sticky-header-height, 120px) + 12px); 
  .epp-mvp-vote-line .epp-mvp-reaction-pair button.epp-mvp-reaction-action{min-width:20px;padding-inline:2px;border-radius:5px 0 0 5px}
  .epp-mvp-vote-line .epp-mvp-reaction-pair button.epp-mvp-reaction-people{min-width:18px;padding-inline:2px;border-radius:0 5px 5px 0}
 }
+
+
+/* Position-specific power on planned formations and the match promotion. */
+.epp-jersey-power {
+  fill:#ffe155;stroke:#0c1720;stroke-width:1.6px;paint-order:stroke fill;
+  font-family:system-ui,sans-serif;font-weight:900;font-variant-numeric:tabular-nums;
+  stroke-linejoin:round;pointer-events:none;
+}
+.epp-formation-team-power {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:4px 8px;margin:0 2% 8px;padding:7px 10px;border-radius:5px;
+  background:#0b1924d9;border:1px solid var(--team-accent);color:#edf6ef;
+  font-size:12px;font-weight:700;
+}
+.epp-formation-team-power strong {color:#ffe155;font-size:15px;font-variant-numeric:tabular-nums;}
+.epp-formation-power-note {margin:0 17px 10px;color:#dce5de;font-size:11px;line-height:1.4;}
+.epp-promo-shirt.has-power {width:45px;height:38px;}
+.epp-promo-roster-heading .epp-promo-team-power {font-size:12px;color:#e9eee5;line-height:1.25;}
+.epp-promo-team-power strong {color:#ffe155;font-variant-numeric:tabular-nums;}
+/* Preserve enough room for all four rows and score labels on phones. */
+.epp-promo-smooth {min-height:350px;}
+@media(max-width:680px){
+  .epp-promo-smooth {min-height:400px;}
+  .epp-promo-roster-heading .epp-promo-team-power {font-size:11px;}
+}
+
+.epp-formation-power-overview {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;--team-accent:#b7d0bc;}
+.epp-formation-power-overview .epp-formation-team-power {margin:0;min-width:0;overflow-wrap:anywhere;}
+.epp-formation-power-overview>p {grid-column:1/-1;}
+@media(max-width:480px){.epp-formation-power-overview{grid-template-columns:1fr;}}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { balanceTeams, buildBalanceProfiles, teamBalanceSummary } from '../src/teamBalance.mjs';
+import { balanceTeams, buildBalanceProfiles, teamBalanceSummary, formationRowRole, positionPower, formatStrength, teamStrengthText, loadBalanceProfiles } from '../src/teamBalance.mjs';
 
 const names = n => Array.from({length:n},(_,i)=>({id:'p'+String(i).padStart(2,'0')}));
 const profilesOf = (players, role = 'DF') => Object.fromEntries(players.map((p,i)=>[p.id,{id:p.id,role,overall:5+i%4,rolePower:5+i%4,rented:false}]));
@@ -84,4 +84,57 @@ test('large roster uses bounded allocation, preserves all players and equal team
   const draft=balanceTeams(players,[],profiles);
   assert.equal(Object.keys(draft).length,32);
   assert.equal(Object.values(draft).filter(t=>t==='A').length,16);
+});
+
+
+test('lineup shirt uses actual assigned role, not the preferred or strongest role',()=>{
+  const current={...allCriteria(4),shooting:10,attack:10,speed:9,dribbling:9,overall:7.2};
+  const profiles=buildBalanceProfiles([{id:'p'},{id:'unrated'},{id:'rented',rented_keeper_slot:1}],{
+    skills:[{player_id:'p',is_ready:true},{player_id:'unrated',is_ready:false},{player_id:'rented',is_ready:true}],
+    categories:[{player_id:'unrated',...allCriteria(9)}],
+    progress:[{player_id:'p',current_scores:current,initial_scores:allCriteria(5)}],
+    preferences:[{player_id:'p',position:'FV'}]
+  });
+  assert.equal(profiles.p.role,'FV');
+  assert.equal(positionPower(profiles.p,'FV'),profiles.p.rolePower);
+  assert.notEqual(positionPower(profiles.p,'DF'),positionPower(profiles.p,'FV'));
+  assert.equal(positionPower(profiles.unrated,'DF'),null);
+  assert.equal(positionPower(profiles.rented,'KL'),null);
+  assert.equal(formatStrength(7.23),'72,3');
+  assert.equal(formatStrength(7),'70,0');
+  assert.equal(formatStrength(10),'100,0');
+  assert.equal(formatStrength(null),'—');
+  assert.deepEqual([0,1,2,3].map(i=>formationRowRole(i,4)),['KL','DF','OS','FV']);
+  assert.deepEqual([0,1].map(i=>formationRowRole(i,2)),['KL','FV']);
+});
+
+test('team power summary uses the same general average and explicitly marks balancing estimates',()=>{
+  const profiles={
+    a:{id:'a',role:'DF',overall:7,rolePower:9,rented:false},
+    b:{id:'b',role:'KL',overall:null,rolePower:null,rented:true},
+    c:{id:'c',role:'FV',overall:8,rolePower:10,rented:false},
+    d:{id:'d',role:'OS',overall:6,rolePower:6,rented:false}
+  };
+  const summary=teamBalanceSummary({a:'A',b:'A',c:'B',d:'B'},profiles);
+  assert.equal(summary.A.average,7);
+  assert.equal(summary.B.average,7);
+  assert.equal(teamStrengthText(summary.A),'70,0 (tahmini)');
+  assert.equal(teamStrengthText(summary.B),'70,0');
+  assert.equal(teamStrengthText({average:null,estimated:2}),'—');
+  assert.equal(teamStrengthText(null),'—');
+});
+
+test('shared profile loader scopes every query to the chosen league and match season',async()=>{
+  const calls=[];
+  const client={
+    rpc(name,args){calls.push({name,args});return Promise.resolve({data:[]});},
+    from(name){return {select(columns){return {eq(column,value){calls.push({name,columns,column,value});return Promise.resolve({data:[]});}};}};}
+  };
+  const result=await loadBalanceProfiles(client,'league-two','season-two',[{id:'p'}]);
+  assert.equal(result.p.overall,null);
+  assert.equal(calls.length,4);
+  assert.ok(calls.filter(c=>c.args).every(c=>c.args.p_league_id==='league-two'));
+  assert.equal(calls.find(c=>c.name==='get_season_skill_progress').args.p_season_id,'season-two');
+  assert.equal(calls.find(c=>c.name==='player_preferred_positions').column,'players.league_id');
+  assert.equal(calls.find(c=>c.name==='player_preferred_positions').value,'league-two');
 });

@@ -20,9 +20,44 @@ export function buildBalanceProfiles(players, { skills, categories, progress, pr
     const role = rented ? 'KL' : roles.includes(preferred) ? preferred : positions[0]?.code || null;
     const overall = ready ? validScore(season?.current_scores?.overall ?? season?.initial_scores?.overall ?? skill?.average_rating) : null;
     const rolePower = positions.find(position => position.code === role)?.fit ?? null;
-    return [id, { id, role, overall, rolePower, rented }];
+    const positionPowers = Object.fromEntries(positions.map(position => [position.code, position.fit]));
+    return [id, { id, role, overall, rolePower, positionPowers, rented }];
   }));
   return profiles;
+}
+
+ 
+// Use identical, league-scoped profile data in the balancing editor, saved formation
+// and match promotion. The score readiness and coefficients remain unchanged.
+export async function loadBalanceProfiles(client, leagueId, seasonId, players) {
+  if (!players.length) return {};
+  const [skills,categories,preferences,progress] = (await Promise.all([
+    client.rpc('get_initial_rating_groups',{p_league_id:leagueId}),
+    client.rpc('get_card_category_averages_v2',{p_league_id:leagueId}),
+    client.from('player_preferred_positions').select('player_id,position,players!inner(league_id)').eq('players.league_id',leagueId),
+    seasonId ? client.rpc('get_season_skill_progress',{p_league_id:leagueId,p_season_id:seasonId}) : Promise.resolve({data:[]})
+  ])).map(result => { if (result.error) throw result.error; return result.data; });
+  return buildBalanceProfiles(players,{skills,categories,preferences,progress});
+}
+
+// The rows are ordered from goalkeeper to attack (before they are reversed for display).
+export function formationRowRole(rowIndex, rowCount) {
+  return rowIndex === 0 ? 'KL' : rowIndex === rowCount-1 ? 'FV' : rowIndex === 1 ? 'DF' : 'OS';
+}
+
+export const formationRoleLabels = {KL:'Kaleci',DF:'Savunma',OS:'Orta saha',FV:'Forvet'};
+export function positionPower(profile, role = profile?.role) {
+  if (!profile || !role || profile.rented) return null;
+  const value = profile.positionPowers?.[role] ?? (profile.role === role ? profile.rolePower : null);
+  return value != null && Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 10 ? Number(value) : null;
+}
+
+// Player cards use the 100-point scale; use one decimal consistently on lineups.
+export function formatStrength(value) {
+  return value == null || !Number.isFinite(Number(value)) ? '—' : (Number(value)*10).toLocaleString('tr-TR',{minimumFractionDigits:1,maximumFractionDigits:1});
+}
+export function teamStrengthText(summary) {
+  return formatStrength(summary?.average)+(summary?.average!=null && summary.estimated>0?' (tahmini)':'');
 }
 
 // Unrated players are not given fake permanent ratings. The available participants'
