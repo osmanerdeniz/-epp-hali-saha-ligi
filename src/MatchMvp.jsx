@@ -29,7 +29,7 @@ export function useMvp(matchId,session,active=true,homeDisplay=false){
      // open votes and interactive reaction state always come from the server.
      if(homeDisplay){
       const finalResult=data?.visible&&data?.closed&&Array.isArray(data.winners)?{
-       visible:true,closed:true,winners:data.winners.map(({player_id,name,team,votes})=>({player_id,name,team,votes}))
+       visible:true,closed:true,closed_reason:data.closed_reason,winners:data.winners.map(({player_id,name,team,votes})=>({player_id,name,team,votes}))
       }:null;
       writeViewSnapshot(userId,cacheKey,finalResult,generation);
      }
@@ -49,7 +49,10 @@ const dateText=value=>value?new Date(value).toLocaleString('tr-TR',{timeZone:'Eu
 function Trophy(){return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3h8v6a4 4 0 0 1-8 0V3ZM8 5H4v2a5 5 0 0 0 5 5M16 5h4v2a5 5 0 0 1-5 5M12 13v6M8 21h8M9 19h6"/></svg>}
 function VoteStatus({data}){
  return <><p className="epp-mvp-progress"><strong>{data.total_votes}/{data.eligible_count}</strong> oy kullanıldı</p>
- {!data.closed&&<><progress value={data.total_votes} max={Math.max(1,data.eligible_count)} aria-label="Kullanılan oylar"/><small>Oylama: {dateText(data.deadline)} tarihine kadar veya herkes oy kullanana kadar.</small></>}</>;
+ {!data.closed&&<><progress value={data.total_votes} max={Math.max(1,data.eligible_count)} aria-label="Kullanılan oylar"/><small>Oylama: {dateText(data.deadline)} tarihine kadar veya sonuç kesinleşene kadar.</small></>}</>;
+}
+function ClinchedNotice({data}){
+ return data.closed_reason==='clinched'?<p className="notice" role="status">Sonuç matematiksel olarak kesinleşti.</p>:null;
 }
 function WinnerCelebration(){
  return <span className="epp-mvp-celebration" aria-hidden="true">
@@ -177,7 +180,7 @@ export function MvpVote({match,session}){
  if(error&&!data)return <p role="status">Maçın oyuncusu bilgisi alınamadı: {error}</p>;
  if(!data)return <p>Maçın oyuncusu oylaması yükleniyor…</p>;
  if(!data.visible)return null;
- return <section className="epp-mvp-card"><h3><Trophy/> Maçın Oyuncusu</h3><VoteStatus data={data}/>
+ return <section className="epp-mvp-card"><h3><Trophy/> Maçın Oyuncusu</h3><VoteStatus data={data}/><ClinchedNotice data={data}/>
  {data.closed?(data.winners.length?<Winners key={match?.id+':'+session?.user?.id} data={data} session={session} match={match}/>:<p>Oylama tamamlandı; oy kullanılmadı.</p>):
  data.own_vote?<p className="notice">Oyun kaydedildi.{ownName?' '+ownName:''}</p>:
  data.can_vote?<><p>Maçta en iyi performans gösteren oyuncuyu seç. Yalnızca bir oy kullanabilirsin.</p>
@@ -195,7 +198,7 @@ export function MvpResult({match,session,data,error,settled,onVote}){
     <div className="epp-mvp-photo epp-mvp-loading-avatar" aria-hidden="true"/>
     <div className="epp-mvp-winner-main"><span className="epp-mvp-loading-line" aria-hidden="true"/><small>Sonuç yükleniyor…</small><span className="epp-mvp-loading-line is-short" aria-hidden="true"/></div>
    </div>:!data?.visible?<p className="epp-mvp-empty-state" role={error?'status':undefined}>{error?'Maçın oyuncusu bilgisi alınamadı.':'Bu maç için henüz gösterilecek bir sonuç yok.'}</p>:
-    data.closed?(data.winners.length?<Winners key={match?.id+':'+session?.user?.id} data={data} session={session} match={match} celebrate/>:<p>Oylama tamamlandı; oy kullanılmadı.</p>):<><VoteStatus data={data}/><p>Sonuç, oylama tamamlandığında açıklanacak.</p>{data.can_vote&&onVote&&<button type="button" onClick={onVote}>Oyunu kullan</button>}</>}
+    data.closed?(data.winners.length?<><ClinchedNotice data={data}/><Winners key={match?.id+':'+session?.user?.id} data={data} session={session} match={match} celebrate/></>:<p>Oylama tamamlandı; oy kullanılmadı.</p>):<><VoteStatus data={data}/><p>Sonuç, oylama tamamlandığında açıklanacak.</p>{data.can_vote&&onVote&&<button type="button" onClick={onVote}>Oyunu kullan</button>}</>}
   </div>
  </section>;
 }
