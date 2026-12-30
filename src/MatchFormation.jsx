@@ -2,6 +2,7 @@ import {useBrand} from './Brand';
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 import {useLeagueId} from './LeagueScope';
+import {canEditMatchFormation, formationRoster} from './formationRules.mjs';
 import {loadBalanceProfiles, teamBalanceSummary, formationRowRole, formationRoleLabels, positionPower, formatStrength, teamStrengthText} from './teamBalance.mjs';
 
 function checked(result) {
@@ -144,14 +145,12 @@ export default function MatchFormation({match,session,players=[],editable=false,
     setSavedStyles({A:null,B:null});setDraftStyles({A:null,B:null});
     if(!session?.user?.id || !supabase) {setBusy(false);return;}
     Promise.all([
-      supabase.from('match_players').select('player_id,team').eq('match_id',match.id).order('created_at'),
+      supabase.from('match_players').select('player_id,team,attendance_status').eq('match_id',match.id).order('created_at'),
       supabase.from('match_formations').select('team_a,team_b,formation_a,formation_b,revision').eq('match_id',match.id).maybeSingle()
     ]).then(results=>{
       if(!active)return;
       const [members,formation]=results.map(checked);
-      const next=emptyLineup();
-      (members||[]).forEach(m=>{if(teamKeys.includes(m.team))next[m.team].push(m.player_id);});
-      setRoster(next);
+      setRoster(formationRoster(match.status,members));
       if(formation){
         setSaved({A:formation.team_a||[],B:formation.team_b||[]});
         setSavedStyles({A:formation.formation_a,B:formation.formation_b});
@@ -216,7 +215,7 @@ export default function MatchFormation({match,session,players=[],editable=false,
   }
   function pointerCancel(){pointer.current=null;setDrag(null);}
   async function save(){
-    if(!editable || match.status!=='planned' || !draft || saving || !validLineup(draft,roster))return;
+    if(!canEditMatchFormation(match.status,editable) || !draft || saving || !validLineup(draft,roster))return;
     setSaving(true);setNotice('');
     try{
       const fields={team_a:draft.A,team_b:draft.B,
@@ -232,7 +231,7 @@ export default function MatchFormation({match,session,players=[],editable=false,
     }catch(error){setNotice('Kaydedilemedi: '+error.message);}
     finally{setSaving(false);}
   }
-  const canEdit=editable && match.status==='planned';
+  const canEdit=canEditMatchFormation(match.status,editable);
   const valid=saved && validLineup(saved,roster);
   const lineup=draft || (valid?saved:null);
   const total=roster.A.length+roster.B.length;
@@ -294,14 +293,14 @@ export default function MatchFormation({match,session,players=[],editable=false,
         setNotice('');}}>{valid?'Dizilişi düzenle':'Dizilişi oluştur'}</button>}
     </div>
     {busy?<p role="status">Diziliş yükleniyor…</p>:null}
-    {!busy && !total && canEdit?<p className="muted">Önce maç kadrosuna oyuncu ekleyip kaydet.</p>:null}
+    {!busy && !total && canEdit?<p className="muted">{match.status==='completed'?'Bu maçta katıldı olarak kayıtlı oyuncu yok.':'Önce maç kadrosuna oyuncu ekleyip kaydet.'}</p>:null}
     {!busy && !lineup && saved && <p className="muted">Kadro değişti. Diziliş yeniden düzenlenmeli.</p>}
     {!busy && !lineup && !saved && total>0 && canEdit && <p className="muted">Kayıtlı diziliş yok. Oyuncuları sahaya yerleştirip kaydet.</p>}
     {!busy&&!lineup&&showPower&&total>0&&<div className="epp-formation-power-overview">
       {teamKeys.map(team=><div className="epp-formation-team-power" key={team}><span>{(team==='A'?match.team_a_name:match.team_b_name)||team+' Takımı'} · Ort. güç</span><strong>{teamStrengthText(summary?.[team])}</strong></div>)}
       {powerError&&<p className="muted" role="status">Güç puanları alınamadı.</p>}
     </div>}
-    {draft && <p className="muted">İsmi aynı takımda başka bir mevkiye sürükle ve bırak. İstersen iki oyuncuya sırayla dokunarak yerlerini değiştir.</p>}
+    {draft && <p className="muted">{match.status==='completed'?'Tamamlanan maçta sadece oynanan diziliş düzenlenir; skor, oyuncuların takımları ve istatistikleri değişmez. ':''}İsmi aynı takımda başka bir mevkiye sürükle ve bırak. İstersen iki oyuncuya sırayla dokunarak yerlerini değiştir.</p>}
     {lineup && <div className="epp-formation-poster epp-formation-pro">
       <div className="epp-pro-masthead">
         <div className="epp-pro-brand"><img src={brand.logoUrl} alt="" width="36" height="36"/><span>{brand.mark}<span className="epp-pro-brand-secondary">{(brand.league_name.startsWith(brand.mark+" ")?brand.league_name.slice(brand.mark.length+1):brand.league_name).toLocaleUpperCase("tr-TR")}</span></span></div>
