@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {supabase,readViewSnapshot,writeViewSnapshot,viewSnapshotGeneration} from './supabase';
 import {Portrait} from './RankingPodium';
+import {MatchBestButton} from './MatchBestPlayers';
 
 export function useMvp(matchId,session,active=true,homeDisplay=false){
  const userId=session?.user?.id;
@@ -47,6 +48,9 @@ export function useMvp(matchId,session,active=true,homeDisplay=false){
 }
 const dateText=value=>value?new Date(value).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}):'';
 function Trophy(){return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3h8v6a4 4 0 0 1-8 0V3ZM8 5H4v2a5 5 0 0 0 5 5M16 5h4v2a5 5 0 0 1-5 5M12 13v6M8 21h8M9 19h6"/></svg>}
+function MvpHeading({match,session,multiple=false}){
+ return <div className="epp-mvp-heading"><h3><Trophy/> {multiple?'Maçın Oyuncuları':'Maçın Oyuncusu'}</h3><MatchBestButton key={match?.id+':'+session?.user?.id} match={match} session={session}/></div>;
+}
 function VoteStatus({data}){
  return <><p className="epp-mvp-progress"><strong>{data.total_votes}/{data.eligible_count}</strong> oy kullanıldı</p>
  {!data.closed&&<><progress value={data.total_votes} max={Math.max(1,data.eligible_count)} aria-label="Kullanılan oylar"/><small>Oylama: {dateText(data.deadline)} tarihine kadar veya sonuç kesinleşene kadar.</small></>}</>;
@@ -180,7 +184,7 @@ export function MvpVote({match,session}){
  if(error&&!data)return <p role="status">Maçın oyuncusu bilgisi alınamadı: {error}</p>;
  if(!data)return <p>Maçın oyuncusu oylaması yükleniyor…</p>;
  if(!data.visible)return null;
- return <section className="epp-mvp-card"><h3><Trophy/> Maçın Oyuncusu</h3><VoteStatus data={data}/><ClinchedNotice data={data}/>
+ return <section className="epp-mvp-card"><MvpHeading match={match} session={session}/><VoteStatus data={data}/><ClinchedNotice data={data}/>
  {data.closed?(data.winners.length?<Winners key={match?.id+':'+session?.user?.id} data={data} session={session} match={match}/>:<p>Oylama tamamlandı; oy kullanılmadı.</p>):
  data.own_vote?<p className="notice">Oyun kaydedildi.{ownName?' '+ownName:''}</p>:
  data.can_vote?<><p>Maçta en iyi performans gösteren oyuncuyu seç. Yalnızca bir oy kullanabilirsin.</p>
@@ -192,7 +196,7 @@ export function MvpVote({match,session}){
 export function MvpResult({match,session,data,error,settled,onVote}){
  const pending=!settled;
  return <section className="epp-mvp-card epp-mvp-result" aria-busy={pending}>
-  <h3><Trophy/> {data?.visible&&data.closed&&data.winners.length>1?'Maçın Oyuncuları':'Maçın Oyuncusu'}</h3>
+  <MvpHeading match={match} session={session} multiple={Boolean(data?.visible&&data.closed&&data.winners.length>1)}/>
   <div className="epp-mvp-result-body">
    {pending?<div className="epp-mvp-winner epp-mvp-loading" role="status">
     <div className="epp-mvp-photo epp-mvp-loading-avatar" aria-hidden="true"/>

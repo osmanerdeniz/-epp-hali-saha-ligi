@@ -40,10 +40,7 @@ export async function loadBalanceProfiles(client, leagueId, seasonId, players) {
   return buildBalanceProfiles(players,{skills,categories,preferences,progress});
 }
 
-// The rows are ordered from goalkeeper to attack (before they are reversed for display).
-export function formationRowRole(rowIndex, rowCount) {
-  return rowIndex === 0 ? 'KL' : rowIndex === rowCount-1 ? 'FV' : rowIndex === 1 ? 'DF' : 'OS';
-}
+export {formationRowRole} from './formationRules.mjs';
 
 export const formationRoleLabels = {KL:'Kaleci',DF:'Savunma',OS:'Orta saha',FV:'Forvet'};
 export function positionPower(profile, role = profile?.role) {

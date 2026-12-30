@@ -32,14 +32,15 @@ export function summarizeMatchVotes(votes, members, players) {
   }
   return new Map([...totals].map(([id,{sum,count}])=>[id,{score:Math.round(sum/count*1000)/100,count}]));
 }
-async function loadBoard(matchId) {
+export async function loadBoard(matchId,signal) {
+  const request=query=>signal?query.abortSignal(signal):query;
   const [members, formation] = (await Promise.all([
-    supabase.from('match_players').select('player_id,team,attendance_status').eq('match_id',matchId).order('created_at'),
-    supabase.from('match_formations').select('team_a,team_b,formation_a,formation_b').eq('match_id',matchId).maybeSingle()
+    request(supabase.from('match_players').select('player_id,team,attendance_status').eq('match_id',matchId).order('created_at')),
+    request(supabase.from('match_formations').select('team_a,team_b,formation_a,formation_b').eq('match_id',matchId).maybeSingle())
   ])).map(checked);
   const ids=[...new Set((members||[]).filter(m=>m.attendance_status==='attended').map(m=>m.player_id))];
-  const people=ids.length ? checked(await supabase.from('players').select('id,first_name,last_name,is_guest').in('id',ids))||[] : [];
-  const summary=checked(await supabase.rpc('epp_match_rating_summary',{p_match_id:matchId}))||[];
+  const people=ids.length ? checked(await request(supabase.from('players').select('id,first_name,last_name,is_guest').in('id',ids)))||[] : [];
+  const summary=checked(await request(supabase.rpc('epp_match_rating_summary',{p_match_id:matchId})))||[];
   const scores=new Map(summary.map(row=>[row.player_id,{score:Number(row.average_rating)*10,count:Number(row.vote_count)}]));
   return {members:members||[],formation,people,scores};
 }

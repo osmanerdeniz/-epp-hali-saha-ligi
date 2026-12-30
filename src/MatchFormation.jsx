@@ -2,7 +2,8 @@ import {useBrand} from './Brand';
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 import {useLeagueId} from './LeagueScope';
-import {canEditMatchFormation, formationRoster} from './formationRules.mjs';
+import {canEditMatchFormation, formationRoster, formationOptions, normalizeStyle, rowSizes} from './formationRules.mjs';
+export {rowSizes} from './formationRules.mjs';
 import {loadBalanceProfiles, teamBalanceSummary, formationRowRole, formationRoleLabels, positionPower, formatStrength, teamStrengthText} from './teamBalance.mjs';
 
 function checked(result) {
@@ -11,11 +12,6 @@ function checked(result) {
 }
 
 const teamKeys = ['A','B'];
-const formationOptions = ['1-3-2-1','1-2-3-1','1-3-1-2','1-2-2-2','1-1-3-2'];
-const defaultFormation = formationOptions[0];
-function normalizeStyle(n, style) {
-  return n===7 ? (formationOptions.includes(style)?style:defaultFormation) : null;
-}
 const emptyLineup = () => ({ A:[], B:[] });
 function samePlayers(a,b) {
   return a.length === b.length && new Set(a).size === a.length && a.every(id=>b.includes(id));
@@ -28,22 +24,6 @@ function arrange(roster,saved) {
     const kept=(saved?.[team]||[]).filter(id=>roster[team].includes(id));
     return [team,[...kept,...roster[team].filter(id=>!kept.includes(id))]];
   }));
-}
-// From goalkeeper towards attack. Seven-player matches use the approved 1-3-2-1.
-export function rowSizes(n,style) {
-  if (n===0) return [];
-  if (n===1) return [1];
-  if (n===2) return [1,1];
-  if (n===3) return [1,1,1];
-  if (n===4) return [1,1,1,1];
-  if (n===5) return [1,2,1,1];
-  if (n===6) return [1,2,2,1];
-  if (n===7) return normalizeStyle(n,style).split('-').map(Number);
-  if (n===8) return [1,3,3,1];
-  const left=n-1;
-  const attack=Math.max(1,Math.floor(left/4));
-  const defense=Math.ceil((left-attack)/2);
-  return [1,defense,left-attack-defense,attack].filter(Boolean);
 }
 function FormationPicker({team,style,onChange,disabled}) {
   return <fieldset className="epp-pro-formation-picker">
