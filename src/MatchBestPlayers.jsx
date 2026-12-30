@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Portrait} from './RankingPodium';
 import {loadBoard} from './MatchPerformanceBoard';
-import {selectMatchBestPlayers,formatBestScore,canPublishMatchBest,minimumBestEvaluations} from './matchBestPlayers.mjs';
+import {selectMatchBestPlayers,formatBestScore,canPublishMatchBest} from './matchBestPlayers.mjs';
 
 function MatchBestDialog({match,session,published,onClose}){
  const dialog=useRef(null);
@@ -21,7 +21,7 @@ function MatchBestDialog({match,session,published,onClose}){
    running=true;controller=new AbortController();
    const timer=setTimeout(()=>controller.abort(),10000);
    try{
-    const next=selectMatchBestPlayers(await loadBoard(match.id,controller.signal));
+    const next=selectMatchBestPlayers(await loadBoard(match.id,controller.signal,'epp_match_best_rating_summary'));
     if(alive){setResult(next);setError(false);}
    }catch{if(alive)setError(true);}
    finally{clearTimeout(timer);running=false;}
@@ -39,10 +39,10 @@ function MatchBestDialog({match,session,published,onClose}){
    {!result&&!error&&<p className="epp-best-message" role="status">Maçın en iyileri hesaplanıyor…</p>}
    {result?.status==='formation_missing'&&<p className="epp-best-message" role="status">Geçerli maç dizilişi kayıtlı olmadığı için mevkiler belirlenemedi.</p>}
    {result?.status==='ready'&&<>
-    <p className="epp-best-method">Bu maçın performans ortalamaları · En az {minimumBestEvaluations} değerlendirme · Yeni puanlarla güncellenir.</p>
+    <p className="epp-best-method">Bu maçın performans ortalamaları · En az 2 değerlendirme veya güvenilir değerlendiriciden 1 oy · Yeni puanlarla güncellenir.</p>
     <div className="epp-best-categories">{result.categories.map(category=><section className="epp-best-category" key={category.role} aria-label={category.label}>
      <h4>{category.label}</h4>
-     {!category.winners.length?<p className="epp-best-message">Henüz en az {minimumBestEvaluations} değerlendirme alan oyuncu yok.</p>:category.winners.map(winner=><article key={winner.player_id} className="epp-best-player">
+     {!category.winners.length?<p className="epp-best-message">Henüz seçim koşulunu sağlayan oyuncu yok.</p>:category.winners.map(winner=><article key={winner.player_id} className="epp-best-player">
       <div className="epp-best-photo"><Portrait playerId={winner.player_id} userId={userId} name={winner.name}/></div>
       <div className="epp-best-name"><strong>{winner.name}</strong><small>{winner.team==='A'?(match.team_a_name||'A Takımı'):(match.team_b_name||'B Takımı')} · {winner.count} değerlendirme</small></div>
       <div className="epp-best-score"><strong>{formatBestScore(winner.score)}</strong><small>/ 10</small></div>

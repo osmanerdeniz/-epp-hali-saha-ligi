@@ -43,6 +43,7 @@ import HomePollPrompt,{isPollAvailable} from './HomePollPrompt';
 import { useBrand } from './Brand';
 import BrandSettings from './BrandSettings';
 import AccountActions from './AccountActions';
+import {RatingQualityCard} from './RatingQuality';
 import {ActivityNotice,ActivityPrivacyInfo} from './ActivityTracking';
 const loadUserActivity=()=>import('./UserActivity');
 const UserActivity=lazy(loadUserActivity);
@@ -1149,6 +1150,7 @@ export default function App({workspace=null}={}) {
           showAdminTools={false}
           profilePlayer={account.isMember&&!accountLoading&&!authLoading?account.player:null}
         />
+        {session && account.isMember && !authLoading && !accountLoading && account.player?.is_active && !account.player?.is_guest && <RatingQualityCard key={LEAGUE_ID+'-'+session.user.id} leagueId={LEAGUE_ID} userId={session.user.id}/>}
         {session && account.isMember && !accountLoading && <>{(!multiLeague||workspace?.pushEnabled)&&<PushSettings key={session.user.id} session={session} leagueId={LEAGUE_ID} multiLeague={multiLeague}/>}<NotificationPreferences key={'pref-'+session.user.id} session={session} leagueId={LEAGUE_ID}/></>}
         {session && account.isMember && !accountLoading && <ActivityPrivacyInfo key={'usage-privacy-'+session.user.id} leagueId={LEAGUE_ID} userId={session.user.id}/>}
         {session && account.isBrandOwner && !accountLoading && <section className="panel"><h3>Kurucu ayarları</h3><button type="button" className="primary" onClick={()=>navigate('Marka Ayarları')}>Marka Ayarları</button></section>}

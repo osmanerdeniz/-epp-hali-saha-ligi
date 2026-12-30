@@ -33,7 +33,7 @@ export function selectMatchBestPlayers({members=[],formation,people=[],scores=ne
   for(const [id,position] of roles){
    if(position.role!==category.role||!validPlayers.has(id))continue;
    const rating=scores.get(id),score=rating?.score,count=rating?.count;
-   if(!Number.isFinite(score)||score<10||score>100||!Number.isInteger(count)||count<minimumBestEvaluations)continue;
+   if(!Number.isFinite(score)||score<10||score>100||!Number.isInteger(count)||(count<minimumBestEvaluations&&!(count===1&&rating.trustedSingle===true)))continue;
    const person=validPlayers.get(id);
    candidates.push({player_id:id,team:position.team,name:[person.first_name,person.last_name].filter(Boolean).join(' ')||'Oyuncu',score,count});
   }

@@ -6,6 +6,7 @@ import { Portrait } from './RankingPodium';
 import { MvpVote } from './MatchMvp';
 import AdminRatingDetails from './AdminRatingDetails';
 import AdminPerformanceDetails from './AdminPerformanceDetails';
+import {RatingQualityMatrix} from './RatingQuality';
 import { skillCategories as categories } from './skillCategories';
 
 
@@ -615,6 +616,7 @@ export default function Ratings({ session, isAdmin = false, isMainAdmin = false,
         </section>
       )}
       {initialLocked && mode==='initial' && (extraOpen ? <div className="notice" role="status"><strong>48 saatlik ek değerlendirme süresi</strong><p>Son tarih: {new Date(newInitial.extra_until).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',dateStyle:'medium',timeStyle:'short'})} (Türkiye saati)</p><p>Yalnızca eksik başlangıç değerlendirmelerini tamamlayabilirsin. Önceden verdiğin puanlar değiştirilemez; ek değerlendirmeler başlangıç puanına dahil edilir.</p></div> : <p className="notice">Genel başlangıç oylaması kapalı. Yeni oyuncuların bireysel oylaması 15 değerlendirmeye kadar açıktır. Sabitlenmiş başlangıç puanları değişmez.</p>)}
+      {isAdmin && <RatingQualityMatrix key={LEAGUE_ID+'-'+session?.user?.id} leagueId={LEAGUE_ID} userId={session?.user?.id}/>}
       {isAdmin && mode === 'initial' && <AdminRatingDetails key={session?.user?.id} players={players} session={session}/>}
       {isAdmin && mode === 'performance' && <AdminPerformanceDetails key={session?.user?.id} players={players} matches={matches} session={session}/>}
 

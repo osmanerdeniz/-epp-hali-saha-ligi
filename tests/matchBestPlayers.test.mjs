@@ -42,7 +42,7 @@ test('invalid or missing saved roster never invents positional awards; absent pl
  assert.equal(selectMatchBestPlayers(duplicate).status,'formation_missing');
 });
 
-test('a single evaluation cannot win, two qualifies, and categories with no qualified candidates stay empty',()=>{
+test('an untrusted single evaluation cannot win, two qualifies, and categories with no qualified candidates stay empty',()=>{
  const data=fixture();
  assert.equal(minimumBestEvaluations,2);
  data.scores.set('A7',{score:100,count:1});
@@ -59,4 +59,11 @@ test('best awards publish only when the server marks the same match MVP election
  assert.equal(canPublishMatchBest({visible:true,closed:true,closed_reason:'clinched'}),true);
  assert.equal(canPublishMatchBest({visible:true,closed:true,closed_reason:'deadline'}),true);
  assert.equal(canPublishMatchBest({visible:true,closed:true,closed_reason:'all_voted'}),true);
+});
+
+test('a server-approved trusted single evaluation can win; client score alone cannot qualify',()=>{
+ const data=fixture();
+ data.scores.set('A7',{score:96,count:1,trustedSingle:true});
+ data.scores.set('B7',{score:100,count:1,trustedSingle:false});
+ assert.deepEqual(selectMatchBestPlayers(data).categories[0].winners.map(w=>w.player_id),['A7']);
 });
