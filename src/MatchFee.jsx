@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {supabase} from './supabase';
 const money=n=>n==null?'—':Number(n).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' TL';
-const round50=n=>Math.ceil(n/50)*50;
+import {roundMatchFee} from './matchFeeRounding.mjs';
 export default function MatchFee({matchId,session,isAdmin=false,compact=false,manageCosts=false}){
  const [data,setData]=useState(null),[manual,setManual]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const generation=useRef(0);
@@ -15,7 +15,7 @@ export default function MatchFee({matchId,session,isAdmin=false,compact=false,ma
  const draft=Boolean(d.roster_changed&&d.can_publish), n=draft?current:savedN, waterN=draft?currentWater:Number(d.water_participant_count??n), keeperCount=draft?currentKeepers:Number(d.keeper_count??0);
  const fieldFee=Number(draft?(d.draft_field_fee??d.field_fee):d.field_fee), waterFee=Number(draft?(d.draft_water_fee??d.water_fee):d.water_fee), keeperFee=Number(draft?(d.draft_keeper_fee??d.keeper_fee):d.keeper_fee);
  const revisedTotal=draft?fieldFee+waterFee*currentWater+keeperFee*currentKeepers:Number(d.total_fee);
- const proposed=draft?(current>0?round50(revisedTotal/current):null):d.collect_fee;
+ const proposed=draft?(current>0?roundMatchFee(revisedTotal,current):null):d.collect_fee;
  const collect=manual.trim()!==''?Number(manual):proposed;
  const waterInput=waterEdit??String(d.draft_water_fee??d.water_fee??0), keeperInput=keeperEdit??String(d.draft_keeper_fee??d.keeper_fee??0);
  const validCosts=[waterInput,keeperInput].every(x=>x.trim()!==''&&Number.isFinite(Number(x))&&Number(x)>=0&&Number(x)<=9999999999&&Math.abs(Number(x)*100-Math.round(Number(x)*100))<0.00001);
