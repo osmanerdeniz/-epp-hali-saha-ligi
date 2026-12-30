@@ -38,3 +38,18 @@ test('Turkish sponsor names and European aliases match independent feeds',async(
  assert.deepEqual(selectMatches(matches,{203:[teamKey('GALATASARAY A.Ş.')],140:['real madrid']},[],'2026-12-30',{unfilteredLeagues:[39]}).map(m=>m.id),[1,3,5]);
  assert.deepEqual(selectMatches(matches,{203:[teamKey('GALATASARAY A.Ş.')],39:['arsenal'],140:['real madrid']},[],'2026-12-30').map(m=>m.id),[1]);
 });
+
+test('European full table validates all rows and retains top-five fixture aliases',async()=>{
+ const {parseEuropeanTable,parseEuropeanStandings,europeanTables,needsEuropeanRefresh,MAJOR_LEAGUES}=await import('../supabase/functions/epp-daily-board/core.mjs');
+ const rows=Array.from({length:20},(_,i)=>({position:i+1,team:{name:'Team '+(i+1),shortName:'T '+(i+1)},playedGames:12,won:7,draw:3,lost:2,goalsFor:20,goalsAgainst:12,goalDifference:8,points:24}));
+ const data={standings:[{type:'TOTAL',table:rows}]};
+ const full=parseEuropeanTable(data);assert.equal(full.length,20);assert.deepEqual(full[19],{rank:20,team:'Team 20',played:12,wins:7,draws:3,losses:2,gf:20,ga:12,gd:8,points:24});
+ assert.equal(parseEuropeanStandings(data).length,10);
+ assert.throws(()=>parseEuropeanTable({standings:[{type:'TOTAL',table:rows.map((r,i)=>i===19?{...r,playedGames:13}:r)}]}));
+ const euro={39:{teams:parseEuropeanStandings(data),cycle:'2026-12-30',season:2026,at:Date.parse('2026-12-30T20:00:00Z'),items:full},140:{teams:['a','b','c','d','e'],cycle:'2026-12-30',season:2026}};
+ assert.equal(needsEuropeanRefresh(euro[39],'2026-12-30',2026),false);
+ assert.equal(needsEuropeanRefresh(euro[140],'2026-12-30',2026),true);
+ const published=europeanTables(euro,'2026-12-31',2026);
+ assert.deepEqual(published.map(t=>t.league_id),MAJOR_LEAGUES.slice(1));assert.equal(published[0].items.length,20);assert.equal(published[0].status,'error');assert.equal(published[1].status,'pending');
+ assert.equal(europeanTables(euro,'2027-08-01',2027)[0].items.length,0);
+});

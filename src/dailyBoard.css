@@ -50,3 +50,25 @@
 .epp-board-score span:last-child{text-align:right;}
 .epp-board-score strong{font-size:18px;font-variant-numeric:tabular-nums;color:#fff;}
 .epp-board-live-text{color:#ff7777;}
+
+/* Standings slide independently of the main application; each slide occupies exactly one viewport. */
+.epp-board-standings{display:grid;gap:8px;min-width:0;}
+.epp-board-league-navigation{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;gap:8px;align-items:center;}
+.epp-board-league-navigation button{height:36px;min-width:36px;padding:0;border:1px solid #468075;background:#19493c;color:white;border-radius:7px;font-size:24px;line-height:1;}
+.epp-board-league-navigation button:disabled{opacity:.35;}
+.epp-board-league-title{text-align:center;display:grid;gap:2px;min-width:0;}
+.epp-board-league-title strong{font-size:17px;color:#fff;line-height:1.2;}
+.epp-board-league-title small{color:#b2c8c2;font-size:11px;}
+.epp-board-league-rail{min-width:0;display:flex;align-items:flex-start;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;}
+.epp-board-league-rail::-webkit-scrollbar{display:none;}
+.epp-board-league-panel{box-sizing:border-box;flex:0 0 100%;min-width:0;max-width:100%;scroll-snap-align:start;display:flex;flex-direction:column;gap:8px;padding:2px;}
+.epp-board-league-tablewrap{overflow-x:hidden;min-width:0;}
+.epp-board-league-tablewrap.is-expanded{max-height:min(46dvh,380px);overflow-y:auto;overscroll-behavior-y:contain;}
+.epp-board-league-tablewrap.is-expanded thead{position:sticky;top:0;background:#0b2825;z-index:1;}
+.epp-board-league-panel .epp-board-link{font-size:11px;overflow-wrap:anywhere;}
+.epp-board-league-panel .epp-board-table th[scope=row]{overflow-wrap:anywhere;}
+.epp-board-league-dots{display:flex;justify-content:center;gap:3px;}
+.epp-board-league-dots button{display:grid;place-items:center;width:26px;height:26px;padding:0;background:transparent;border:0;}
+.epp-board-league-dots span{width:7px;height:7px;border-radius:50%;background:#688580;}
+.epp-board-league-dots button[aria-current=true] span{width:12px;height:8px;border-radius:5px;background:#d7ffeb;}
+.epp-board-league-navigation button:focus-visible,.epp-board-league-dots button:focus-visible,.epp-board-league-rail:focus-visible{outline:2px solid #a3edaa;outline-offset:2px;}

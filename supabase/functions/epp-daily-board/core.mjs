@@ -91,6 +91,30 @@ export function parseEuropeanStandings(data){
  if(top.some((r,i)=>r.position!==i+1||!r.team?.name))throw Error('Invalid league ranks');
  return [...new Set(top.flatMap(r=>[r.team.name,r.team.shortName].map(teamKey)).filter(Boolean))];
 }
+// Keep the actual full table alongside the existing top-five fixture-name cache.
+export function parseEuropeanTable(data){
+ const table=data?.standings?.find(s=>s.type==='TOTAL')?.table;
+ if(!Array.isArray(table)||table.length<16||table.length>22)throw Error('Unexpected league table');
+ const rows=table.slice().sort((a,b)=>a.position-b.position).map((r,i)=>{
+  const team=String(r.team?.name||'').trim();
+  const values=[r.playedGames,r.won,r.draw,r.lost,r.goalsFor,r.goalsAgainst,r.goalDifference,r.points];
+  if(r.position!==i+1||!team||values.some(v=>!Number.isInteger(v))||values.slice(0,6).some(v=>v<0)
+    ||r.playedGames!==r.won+r.draw+r.lost||r.goalsFor-r.goalsAgainst!==r.goalDifference)throw Error('Invalid table row');
+  return {rank:r.position,team:team.slice(0,120),played:r.playedGames,wins:r.won,draws:r.draw,losses:r.lost,gf:r.goalsFor,ga:r.goalsAgainst,gd:r.goalDifference,points:r.points};
+ });
+ return rows;
+}
+export function needsEuropeanRefresh(entry,cycle,season){
+ return !entry||entry.cycle!==cycle||entry.season!==season||!Array.isArray(entry.items)||entry.items.length<16;
+}
+export function europeanTables(euro,cycle,season,ids=MAJOR_LEAGUES.filter(id=>id!==203)){
+ return ids.map(league_id=>{
+  const entry=euro[league_id];
+  const items=entry?.season===season&&Array.isArray(entry.items)&&entry.items.length>=16?entry.items:[];
+  const updated_at=items.length&&Number.isFinite(entry.at)?new Date(entry.at).toISOString():null;
+  return {league_id,items,updated_at,status:items.length?(entry.cycle===cycle?'ready':'error'):'pending'};
+ });
+}
 const matchesTeam=(team,values)=>values?.some(x=>typeof x==='number'?x===team.id:x===teamKey(team.name))||false;
 export function selectMatches(raw,topByLeague,allTurkey,day,{unfilteredLeagues=[]}={}){
   const allTop=Object.values(topByLeague).flat();

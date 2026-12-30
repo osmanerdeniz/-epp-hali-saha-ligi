@@ -1,5 +1,5 @@
 import {createClient} from "npm:@supabase/supabase-js@2.49.1";
-import {NEWS_URL,TFF_URL,MAJOR_LEAGUES,teamKey,parseEuropeanStandings,parseNews,parseStandings,decodeTff,istanbulDay,seasonFor,selectMatches,needsLivePoll,liveInterval} from "./core.mjs";
+import {NEWS_URL,TFF_URL,MAJOR_LEAGUES,teamKey,parseEuropeanStandings,parseEuropeanTable,needsEuropeanRefresh,europeanTables,parseNews,parseStandings,decodeTff,istanbulDay,seasonFor,selectMatches,needsLivePoll,liveInterval} from "./core.mjs";
 
 const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false,autoRefreshToken:false}});
 const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
@@ -52,21 +52,27 @@ async function rankingState(meta:any,now:Date,day:string){
  let euro=meta.euro_rankings||{},checked=Number(meta.euro_checked||0);
  // A separate free standings service. Check at most every 15 minutes until configured.
  const cycle=istanbulDay(new Date(time-22.5*3600000)),season=seasonFor(day);
- if(time-checked>=15*60000&&Object.keys(EUROPE_CODES).some(id=>euro[id]?.cycle!==cycle||euro[id]?.season!==season)){
+ if(time-checked>=15*60000&&Object.keys(EUROPE_CODES).some(id=>needsEuropeanRefresh(euro[id],cycle,season))){
   checked=time;
   const rankingKey=await rpc("epp_daily_board_rankings_key");
   if(rankingKey){
    for(const [id,code] of Object.entries(EUROPE_CODES)){
-    if(euro[id]?.cycle===cycle&&euro[id]?.season===season)continue;
+    if(!needsEuropeanRefresh(euro[id],cycle,season))continue;
     try{
      const r=await fetch("https://api.football-data.org/v4/competitions/"+code+"/standings",{headers:{"X-Auth-Token":rankingKey},signal:AbortSignal.timeout(6500)});
      if(!r.ok)continue;
      const data=await r.json();
      if(Number(String(data.season?.startDate||"").slice(0,4))!==season)continue;
-     euro[id]={teams:parseEuropeanStandings(data),cycle,season,at:time};
+     euro[id]={teams:parseEuropeanStandings(data),items:parseEuropeanTable(data),cycle,season,at:time};
     }catch{/* Keep a recent confirmed ranking instead of blocking the score feed. */}
    }
   }
+ }
+ // This is a separate public read-only cache; leave the TFF and live-score timestamps untouched.
+ const tables=europeanTables(euro,cycle,season);
+ const tablesFingerprint=JSON.stringify(tables.map(t=>[t.league_id,t.updated_at,t.status]));
+ if(meta.europe_tables_fingerprint!==tablesFingerprint){
+  await published("standings_europe",{tables,source:"Football-Data.org"},tables.some(t=>t.items.length)?"ready":"pending");
  }
  const stale:number[]=[];
  for(const id of Object.keys(EUROPE_CODES)){
@@ -77,7 +83,7 @@ async function rankingState(meta:any,now:Date,day:string){
  }
  const unfiltered=MAJOR_LEAGUES.filter(id=>!top[id]?.length);
  const fingerprint=JSON.stringify({top,allTurkey,unfiltered,stale});
- return {meta:{...meta,euro_rankings:euro,euro_checked:checked},top,allTurkey,unfiltered,stale,fingerprint};
+ return {meta:{...meta,euro_rankings:euro,euro_checked:checked,europe_tables_fingerprint:tablesFingerprint},top,allTurkey,unfiltered,stale,fingerprint};
 }
 async function refreshMatches(){
  if(!await rpc("epp_daily_board_worker_claim"))return;
@@ -86,7 +92,6 @@ async function refreshMatches(){
   if(!key){await published("matches",{items:[],configured:false},"unconfigured");return;}
   const now=new Date(),time=now.getTime(),day=istanbulDay(now);
   let state=await loadState(),meta=state.meta||{};
-  if(meta.retry_after>time)return;
   const current=await db.from("epp_daily_board").select("payload").eq("kind","matches").single();
   if(current.error)throw Error("Match cache unreadable");
   if(current.data.payload?.configured!==true){
@@ -97,6 +102,7 @@ async function refreshMatches(){
    const rankings=await rankingState(meta,now,day);
    meta=rankings.meta;
    await saveMeta(meta);
+   if(meta.retry_after>time)return;
    const {data:board,error}=await db.from("epp_daily_board").select("payload,status,updated_at").eq("kind","matches").single();
    if(error)throw Error("Match cache unreadable");
    const old=Array.isArray(board.payload?.items)?board.payload.items:[];
