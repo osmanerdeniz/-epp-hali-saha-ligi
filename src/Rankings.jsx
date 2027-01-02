@@ -6,6 +6,7 @@ import RankingPodium from './RankingPodium';
 import {RankMovement} from './RankingMovement';
 import SeasonReport from './SeasonReport';
 import {activePlayers,activePlayerIds,onlyActiveRows} from './activeRoster.mjs';
+import {currentSkillRating} from './currentSkillRanking.mjs';
 
 
 const rankingTypes = [
@@ -105,6 +106,8 @@ export default function Rankings({ session }) {
 
   const [players, setPlayers] = useState([]);
   const [skillRatings, setSkillRatings] = useState([]);
+  const [currentSkill, setCurrentSkill] = useState(null);
+  const [currentSkillError, setCurrentSkillError] = useState('');
   const [performance, setPerformance] = useState([]);
   const [consistency, setConsistency] = useState([]);
   const [seasonStats, setSeasonStats] = useState([]);
@@ -126,6 +129,8 @@ export default function Rankings({ session }) {
     setSelectedPeriod('');
     setPlayers([]);
     setSkillRatings([]);
+    setCurrentSkill(null);
+    setCurrentSkillError('');
     setPerformance([]);
     setConsistency([]);
     setSeasonStats([]);
@@ -201,7 +206,51 @@ export default function Rankings({ session }) {
     return () => {
       cancelled = true;
     };
-  }, [session?.user?.id]);
+  }, [session?.user?.id, LEAGUE_ID]);
+
+  // Ability is league-wide, with current progression from the same default season as profile cards.
+  // Keep this independent of the historical season selected for performance and other statistics.
+  const skillSeason = periods.find(period => period.status === 'active') || periods.find(period => period.status === 'planned') || periods[0];
+  const skillSeasonId = skillSeason?.id || '';
+  useEffect(() => {
+    let cancelled = false;
+    let running = false;
+    setCurrentSkill(null);
+    setCurrentSkillError('');
+    if (!supabase || !session || !skillSeasonId) return;
+
+    async function loadCurrentSkill(background = false) {
+      if (running || cancelled || (background && document.hidden)) return;
+      running = true;
+      try {
+        const params = {p_league_id: LEAGUE_ID, p_season_id: skillSeasonId};
+        const [progressResult, previousResult] = await Promise.all([
+          supabase.rpc('get_season_skill_progress', params),
+          supabase.rpc('get_previous_ranking_positions', params).then(result => result.error ? null : result.data, () => null)
+        ]);
+        const progress = checkResult(progressResult);
+        if (cancelled) return;
+        setCurrentSkill({leagueId: LEAGUE_ID, userId: session.user.id, seasonId: skillSeasonId, progress, previous: previousResult});
+        setCurrentSkillError('');
+      } catch (error) {
+        if (!cancelled && !background) setCurrentSkillError(error.message || 'Güncel yetenek puanları yüklenemedi.');
+      } finally {
+        running = false;
+      }
+    }
+    void loadCurrentSkill();
+    const timer = setInterval(() => void loadCurrentSkill(true), 30000);
+    const onFocus = () => void loadCurrentSkill(true);
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
+  }, [session?.user?.id, LEAGUE_ID, skillSeasonId]);
+
+  const skillSnapshot = currentSkill?.leagueId === LEAGUE_ID && currentSkill?.userId === session?.user?.id && currentSkill?.seasonId === skillSeasonId ? currentSkill : null;
+  const skillProgressById = new Map((skillSnapshot?.progress || []).map(row => [row.player_id, row]));
 
   useEffect(() => {
     let cancelled = false;
@@ -270,7 +319,7 @@ export default function Rankings({ session }) {
       clearInterval(timer);
       document.removeEventListener('visibilitychange',onFocus);
     };
-  }, [session?.user?.id, selectedPeriod]);
+  }, [session?.user?.id, LEAGUE_ID, selectedPeriod]);
 
   const activeIds = activePlayerIds(players);
   const activePerformance = onlyActiveRows(performance,activeIds);
@@ -305,7 +354,7 @@ export default function Rankings({ session }) {
       if (!player || player.is_guest) return null;
 
       return {
-        ...rating,
+        ...currentSkillRating(rating, skillProgressById.get(rating.player_id)),
         first_name: player.first_name,
         last_name: player.last_name
       };
@@ -353,16 +402,19 @@ export default function Rankings({ session }) {
   );
 
   function previousRanks(category) {
+    if(category==='skill') {
+      const previous=skillSnapshot?.previous;
+      return previous?.current_skill_match_date && previous.current_skill_reliable ? previous.ranks?.current_skill || {} : null;
+    }
     if(!previousRankings)return null;
-    if(category==='skill')return previousRankings.skill_match_date && previousRankings.skill_reliable ? previousRankings.ranks?.skill || {} : null;
     if(!previousRankings.has_prior_matches && !previousRankings.ranks?.[category])return null;
     return previousRankings.ranks?.[category] || {};
   }
   function rankingComparison() {
-    if(rankingType==='report'||seasonLoading||loading)return null;
+    if(rankingType==='report'||loading||(rankingType==='skill' ? (skillSeasonId&&!skillSnapshot) : seasonLoading))return null;
     const oldRanks=previousRanks(rankingType);
     if(!oldRanks)return <p className="muted epp-ranking-comparison">Önceki sıralama karşılaştırması henüz yok.</p>;
-    const date=rankingType==='skill'?previousRankings.skill_match_date:previousRankings.match_date;
+    const date=rankingType==='skill'?skillSnapshot.previous.current_skill_match_date:previousRankings.match_date;
     return <p className="muted epp-ranking-comparison">Karşılaştırma: {date?.split('-').reverse().join('.')} maçı öncesi · ↑ Yükseliş · ↓ Düşüş · — Aynı · Yeni</p>;
   }
   const previousPlayedRanks=previousRankings?.has_prior_matches?Object.fromEntries(sortByScore(activeSeasonStats.map(row=>({...row,matches_played:previousRankings.played?.[row.player_id]??0})),'matches_played').map((row,index)=>[row.player_id,index+1])):null;
@@ -393,12 +445,15 @@ export default function Rankings({ session }) {
     if(rankingType==='report' && selectedPeriod)return <SeasonReport leagueId={LEAGUE_ID} periodId={selectedPeriod} activeIds={activeIds}/>;
 
     if (rankingType === 'skill') {
+      if (skillSeasonId && !skillSnapshot) {
+        return currentSkillError ? <p role="alert">Güncel yetenek puanları yüklenemedi: {currentSkillError}</p> : <p>Güncel yetenek puanları yükleniyor…</p>;
+      }
       return (
         <>
           <h3>Yetenek sıralaması</h3>
 
           <p className="muted">
-            11 yetenek kategorisinin eşit ağırlıklı ortalaması. Kurtarış yalnızca kaleci gücünde kullanılır.
+            {skillSeason?.name ? `${skillSeason.name} · ` : ''}Profil kartındaki güncel genel yetenek puanına göre sıralanır. Başlangıç puanı, tamamlanan maç değerlendirmeleriyle güncellenir. Kurtarış yalnızca kaleci gücünde kullanılır.
           </p>
 
           <p>
@@ -417,7 +472,7 @@ export default function Rankings({ session }) {
             columns={[
               {
                 key: 'average_rating',
-                label: 'Yetenek / 100'
+                label: 'Güncel yetenek / 100'
               },
               {
                 key: 'vote_count',
@@ -425,7 +480,7 @@ export default function Rankings({ session }) {
               },
               {
                 key: 'rating_group',
-                label: 'Yetenek seviyesi'
+                label: 'Başlangıç yetenek seviyesi'
               }
             ]}
           />
