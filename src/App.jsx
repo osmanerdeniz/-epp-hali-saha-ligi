@@ -6,6 +6,7 @@ import React, {
   useEffect,
   useLayoutEffect,
   useState,
+  useSyncExternalStore,
   useCallback,
   useRef,
   lazy,
@@ -15,6 +16,7 @@ import React, {
 import {
   supabase,
   isSupabaseConfigured,
+  passwordRecovery,
   clearViewSnapshots
 } from './supabase';
 
@@ -56,7 +58,7 @@ const loadRatings = () => import('./Ratings');
 const Ratings = lazy(loadRatings);
 
 
-const APP_VERSION = '2.83';
+const APP_VERSION = '2.84';
 
 // Warm code only, never mount hidden pages or start their data subscriptions.
 const pageLoaders = {
@@ -142,6 +144,7 @@ function initialSection() {
   );
 
   if (
+    passwordRecovery.getSnapshot() ||
     params.has('invite') ||
     params.has('reset') ||
     hash.get('type') === 'recovery'
@@ -243,6 +246,10 @@ export default function App({workspace=null}={}) {
   },[]);
 
   const [session, setSession] = useState(null);
+  const recoveryUserId = useSyncExternalStore(passwordRecovery.subscribe, passwordRecovery.getSnapshot);
+  useEffect(() => {
+    if (recoveryUserId && recoveryUserId === session?.user?.id) setSection('Giriş');
+  }, [recoveryUserId, session?.user?.id]);
 
   const [authLoading, setAuthLoading] =
     useState(Boolean(supabase));
@@ -446,10 +453,6 @@ export default function App({workspace=null}={}) {
 
           setSession(nextSession);
           setAuthLoading(false);
-
-          if (event === 'PASSWORD_RECOVERY') {
-            setSection('Giriş');
-          }
 
           if (event === 'SIGNED_OUT') {
             if(!multiLeague)void unsubscribeLocalPush().catch(()=>{});

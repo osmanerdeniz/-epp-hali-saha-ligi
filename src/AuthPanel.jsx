@@ -1,6 +1,6 @@
 import {useLeagueId} from './LeagueScope';
-import React, { useEffect, useState, useRef } from 'react';
-import { supabase } from './supabase';
+import React, { useEffect, useState, useRef, useSyncExternalStore } from 'react';
+import { supabase, passwordRecovery, clearPasswordRecoveryMarker } from './supabase';
 import AccountProfile from './AccountProfile';
 
 
@@ -25,7 +25,6 @@ function makeInviteCode() {
 function getInitialMode() {
   const params = new URLSearchParams(window.location.search);
 
-  if (params.has('reset')) return 'update';
   if (params.has('invite')) return 'register';
 
   return 'login';
@@ -59,6 +58,9 @@ export default function AuthPanel({
   const [mode, setMode] = useState(getInitialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const recoveryUserId = useSyncExternalStore(passwordRecovery.subscribe, passwordRecovery.getSnapshot);
+  const recoveryActive = Boolean(recoveryUserId && recoveryUserId === session?.user?.id);
+  useEffect(() => { setPassword(''); }, [recoveryActive]);
 
   const [inviteInput, setInviteInput] = useState(
     () =>
@@ -192,22 +194,6 @@ export default function AuthPanel({
       cancelled = true;
     };
   }, [session?.user?.id]);
-
-  useEffect(() => {
-    if (!supabase) return;
-
-    const { data } =
-      supabase.auth.onAuthStateChange(event => {
-        if (event === 'PASSWORD_RECOVERY') {
-          setPassword('');
-          setMode('update');
-        }
-      });
-
-    return () => {
-      data.subscription.unsubscribe();
-    };
-  }, []);
 
   async function fetchInviteHistory() {
     const [history, names] = await Promise.all([
@@ -455,7 +441,7 @@ export default function AuthPanel({
     if (
       !session?.user?.id ||
       !session.user.email_confirmed_at ||
-      mode === 'update'
+      recoveryActive
     ) return;
 
     const code = new URLSearchParams(
@@ -468,7 +454,8 @@ export default function AuthPanel({
   }, [
     session?.user?.id,
     session?.user?.email_confirmed_at,
-    mode
+    mode,
+    recoveryActive
   ]);
 
   async function handleForgotPassword(event) {
@@ -495,10 +482,15 @@ export default function AuthPanel({
     event.preventDefault();
 
     await runAction(async () => {
-      if (!session?.user) {
-        throw new Error(
-          'Geçerli şifre yenileme oturumu bulunamadı.'
-        );
+      const userId = session?.user?.id;
+      if (!passwordRecovery.isActiveFor(userId)) {
+        throw new Error('Geçerli şifre yenileme oturumu bulunamadı.');
+      }
+
+      // Check again against the SDK's current session before sending the password.
+      const currentSession = checkResult(await supabase.auth.getSession())?.session;
+      if (currentSession?.user?.id !== userId || !passwordRecovery.isActiveFor(userId)) {
+        throw new Error('Şifre yenileme oturumu değişti. Yeni bir bağlantı iste.');
       }
 
       if (password.length < 8) {
@@ -513,7 +505,8 @@ export default function AuthPanel({
         })
       );
 
-      removeQueryParameter('reset');
+      passwordRecovery.clear(userId);
+      clearPasswordRecoveryMarker();
 
       setPassword('');
       setMode('login');
@@ -659,58 +652,37 @@ export default function AuthPanel({
     );
   }
 
-  if (mode === 'update') {
+  if (recoveryActive) {
     return (
       <section className="panel">
         <h2>Yeni şifre belirle</h2>
-
-        {!session?.user ? (
-          <>
-            <p>
-              Şifre yenileme oturumu
-              bekleniyor veya bağlantının
-              süresi dolmuş olabilir.
-            </p>
-
-            <button
-              type="button"
-              onClick={() => {
-                removeQueryParameter('reset');
-                changeMode('forgot');
-              }}
-            >
-              Yeni şifre bağlantısı iste
-            </button>
-          </>
-        ) : (
-          <form onSubmit={handleUpdatePassword}>
-            <label>
-              Yeni şifre
-
-              <input
-                type="password"
-                value={password}
-                minLength={8}
-                autoComplete="new-password"
-                onChange={e =>
-                  setPassword(e.target.value)
-                }
-                required
-              />
-            </label>
-
+        <form onSubmit={handleUpdatePassword}>
+          <label>
+            Yeni şifre
+            <input
+              type="password"
+              value={password}
+              minLength={8}
+              autoComplete="new-password"
+              onChange={e => setPassword(e.target.value)}
+              required
+            />
+          </label>
+          <div className="actions">
             <button
               type="submit"
               className="primary"
               disabled={loading}
             >
-              {loading
-                ? 'Güncelleniyor…'
-                : 'Şifreyi güncelle'}
+              {loading ? 'Güncelleniyor…' : 'Şifreyi güncelle'}
             </button>
-          </form>
-        )}
-
+            <button type="button" disabled={loading} onClick={() => {
+              passwordRecovery.clear(session?.user?.id);
+              clearPasswordRecoveryMarker();
+              changeMode('login');
+            }}>Vazgeç</button>
+          </div>
+        </form>
         {renderMessages()}
       </section>
     );
